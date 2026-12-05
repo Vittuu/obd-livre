@@ -1,11 +1,13 @@
 # OBD Livre API num servidor Linux com Docker (um computador sempre ligado).
 # Guia: docs/SERVIDOR.md. Instalação: bash deploy/docker/instalar.sh (ele cria as pastas e o token).
 #
-# Pastas (padrão no layout /srv; para outras, ponha as variáveis num .env ao lado deste arquivo,
-# que o instalar.sh já escreve):
+# Escolhas (padrão no layout /srv). Para outras, rode o instalar.sh com as variáveis: ele as grava no
+# .env da pasta da stack, ao lado do link para este arquivo, e o Docker Compose lê de lá.
 #   OBD_LIVRE_CODIGO   /srv/projects/active/obd-livre   este repositório (montado só para leitura)
 #   OBD_LIVRE_DADOS    /srv/data/obd-livre              db.json e as cópias diárias
 #   OBD_LIVRE_SEGREDO  /srv/secrets/obd-livre.env       OBD_API_TOKEN e OBD_API_PUBLIC_URL (600, fora do git)
+#   OBD_LIVRE_PORTA    8642                             porta no 127.0.0.1 do servidor
+#   OBD_LIVRE_TZ       America/Sao_Paulo                fuso das datas enviadas sem fuso e dos avisos
 #
 # A porta fica presa ao 127.0.0.1 do servidor: celular e bot chegam pelo Tailscale Serve, com HTTPS:
 #   sudo tailscale serve --bg --https=8642 http://127.0.0.1:8642

@@ -178,7 +178,8 @@ export function createOpenApiDocument({ version = API_VERSION, serverUrl = API_B
         '(por exemplo, pelo seu bot) e calcula o consumo real entre tanques cheios, o custo por km e o fator de calibração do app.',
         '',
         '- **Autenticação:** cabeçalho `Authorization: Bearer <token>` em todas as rotas, exceto `GET /health` e `GET /openapi.json`.',
-        '  O token aparece no terminal do servidor na primeira execução e fica em `server/data/config.json`.',
+        '  O token fica no servidor: na variável `OBD_API_TOKEN` (no servidor Linux com Docker, em `/srv/secrets/obd-livre.env`)',
+        '  ou em `server/data/config.json`, criado e mostrado no terminal na primeira execução.',
         '- **Formato:** JSON UTF-8, números com ponto decimal, corpo de no máximo 1 MB.',
         '- **Datas:** ISO 8601. As respostas vêm em UTC (sufixo `Z`). Data sem fuso (ou só a data) vale no fuso do servidor.',
         '- **Erros:** `{ "error": { "code": "...", "message": "..." } }` com status 400, 401, 404, 405, 413 ou 500;',
@@ -342,7 +343,7 @@ export function createOpenApiDocument({ version = API_VERSION, serverUrl = API_B
         bearerAuth: {
           type: 'http',
           scheme: 'bearer',
-          description: 'Token mostrado pelo servidor na primeira execução (fica em server/data/config.json ou na variável OBD_API_TOKEN).',
+          description: 'Token de acesso do servidor: variável OBD_API_TOKEN (no servidor Linux, em /srv/secrets/obd-livre.env) ou server/data/config.json.',
         },
       },
       parameters: {

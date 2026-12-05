@@ -533,3 +533,14 @@ colors from CSS custom properties on the container (`--chart-grid`, `--chart-tex
   GET /summary and /calibration (tank intervals, the car's km from the fill-up odometer or the trips'
   counters, km driven without the app), `openapi.js` the OpenAPI 3.1 document every response is tested
   against.
+- **Deployment:** on Windows, `iniciar-api.bat` (restarts the server after an unexpected exit). On an
+  always-on Linux box, `deploy/docker` (docs/SERVIDOR.md): a `node:24-slim` container bound to
+  127.0.0.1:8642, the code mounted read-only, data in `/srv/data/obd-livre`, the token and
+  `OBD_API_PUBLIC_URL` in `/srv/secrets/obd-livre.env`, TZ America/Sao_Paulo (dates without an offset
+  are local time), and HTTPS for the phone and the bot through Tailscale Serve on port 8642.
+  `instalar.sh` is idempotent: choices come from the environment, then the stack `.env` of the last run
+  (found through `deploy/docker/.stack`), then the /srv defaults; the token is kept unless `--novo-token`;
+  a Windows `config.json` in the data folder is adopted only on the first install and is then renamed
+  `config.json.antigo`, so an old token never comes back. `atualizar.sh` runs inside `main` because its
+  own `git pull` may replace it. `tests/deploy.test.js` checks the compose file and the scripts agree
+  and runs the real installer against fake docker/tailscale/curl (bash needed: `OBD_TEST_BASH` on Windows).

@@ -8,7 +8,7 @@
 
 O carro agora tem um adaptador OBD2 ligado ao app **OBD Livre** no celular. Cada vez que o carro
 liga e desliga com o app conectado, o app registra uma **viagem** e envia para a **OBD Livre API**,
-um servidor no mesmo PC do OpenBot. Cada viagem traz:
+um servidor sempre ligado (no PC do SAOL), que você acessa pelo Tailscale. Cada viagem traz:
 
 - km rodados (medidos pela velocidade do carro, segundo a segundo);
 - tempo ao volante;
@@ -21,15 +21,20 @@ sempre que existirem.
 
 ## Acesso
 
-- Endereço base: `http://127.0.0.1:8642/api/v1`. Use `127.0.0.1`, não `localhost`: no Windows o
-  `localhost` tenta primeiro o IPv6 e cada chamada pode demorar 2 s ou falhar.
-- Em toda chamada, menos `/health`: cabeçalho `Authorization: Bearer <TOKEN>`. O token fica em
-  `server/data/config.json`, campo `token`, na pasta do OBD Livre, e aparece na janela do servidor na
-  primeira vez.
+- Endereço base: o que o usuário te passar, terminado em `/api/v1`. Com o servidor no PC do SAOL, ele
+  tem a forma `https://<servidor>.<rede>.ts.net:8642/api/v1` e funciona de qualquer computador
+  conectado ao Tailscale. Se o servidor rodar no mesmo PC do OpenBot, use
+  `http://127.0.0.1:8642/api/v1` (`127.0.0.1`, não `localhost`: no Windows o `localhost` tenta primeiro
+  o IPv6 e cada chamada pode demorar 2 s ou falhar).
+- Em toda chamada, menos `/health`: cabeçalho `Authorization: Bearer <TOKEN>`. O usuário te passa o
+  token. Ele fica guardado no servidor (`/srv/secrets/obd-livre.env` no servidor Linux,
+  `server/data/config.json` no Windows).
+- Se a conexão falhar (servidor desligado ou Tailscale desconectado), diga isso ao usuário. Nunca
+  invente km nem litros para cobrir a falta de resposta.
 - Respostas em JSON. Horários em ISO 8601. O app envia em UTC (final `Z`); converta para o horário
   de Brasília ao mostrar ao usuário. Nas consultas use o fuso local, ex. `2026-12-05T08:00:00-03:00`
   (o `-` do fuso não precisa de codificação na URL; um `+` precisaria virar `%2B`).
-- Nunca edite os arquivos de `server/data` (o servidor desfaz as edições); use sempre a API.
+- Nunca edite os arquivos de dados do servidor (o servidor desfaz as edições); use sempre a API.
 
 ## Quando usar
 
@@ -58,9 +63,10 @@ GET /summary?from=<início da rota>&to=<fim da rota + alguns minutos>
 **Se `trips.count` for 0** (ou vier menor que o esperado), as viagens podem **ainda estar no celular**: o
 app guarda e só envia quando alcança o servidor (no fim de cada viagem, ao abrir o app e a cada 2 minutos
 com ele aberto). Confira `GET /trips?limit=1`: se a viagem mais recente terminou antes do fim da rota, o
-celular ainda não enviou. Peça ao usuário para abrir o OBD Livre no Wi-Fi de casa (ou tocar em
-**Ajustes → Integração → Enviar agora**) e consulte de novo. Só conclua que o app não estava conectado
-se continuar vazio depois disso; aí use o km informado pelo usuário, como antes. **Nunca invente km.**
+celular ainda não enviou. Peça ao usuário para conferir se o Tailscale está conectado no celular e abrir
+o OBD Livre (ou tocar em **Ajustes → Integração → Enviar agora**), e consulte de novo. Só conclua que o
+app não estava conectado se continuar vazio depois disso; aí use o km informado pelo usuário, como antes.
+**Nunca invente km.**
 
 Para ver viagem por viagem (por exemplo, para conferir uma parada):
 `GET /trips?from=<início>&to=<fim>&limit=1000`. A lista vem da mais recente para a mais antiga; se vier
@@ -149,6 +155,8 @@ calibração do servidor → Aplicar**. Se houver avisos, explique-os e não sug
 
 - Não apague viagens nem abastecimentos sem o usuário pedir (`DELETE /trips/{id}`, `DELETE /fillups/{id}`).
 - Arredonde para mostrar: km com 1 casa, litros com 2, km/L com 1, R$ com 2.
-- Se a API não responder (`connection refused`), o servidor do OBD Livre está fechado no PC: peça ao
-  usuário para abrir o `iniciar-api.bat`. O app guarda as viagens no celular e envia quando o servidor
+- Se a API não responder (`connection refused`, tempo esgotado ou erro `502`), o servidor do OBD Livre
+  está fora do ar, ou este computador saiu do Tailscale. Avise o usuário: no PC do SAOL, o comando
+  `docker ps --filter name=obd-livre-api` mostra se o container está rodando (com o servidor no Windows,
+  ele precisa abrir o `iniciar-api.bat`). O app guarda as viagens no celular e envia quando o servidor
   voltar.

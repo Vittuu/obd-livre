@@ -17,7 +17,11 @@ o que nenhum dos lados sabe sozinho:
 
 ## Rodar o servidor
 
-Na pasta do OBD Livre, dê dois cliques em **`iniciar-api.bat`** (Windows). Ele confere o Node.js,
+**Num computador sempre ligado, com Linux e Docker** (recomendado): o instalador
+`deploy/docker/instalar.sh` sobe o container e liga o HTTPS pelo Tailscale Serve. O app e o bot usam
+`https://<servidor>.<sua-rede>.ts.net:8642`, de qualquer lugar. Passo a passo em [SERVIDOR.md](SERVIDOR.md).
+
+**No Windows:** na pasta do OBD Livre, dê dois cliques em **`iniciar-api.bat`**. Ele confere o Node.js,
 avisa se o Windows marcou a sua rede como pública e reinicia o servidor sozinho se ele parar de forma
 inesperada. **Deixe a janela aberta**: fechando, o app e o bot param de alcançar o servidor. Para abrir
 junto com o Windows, crie um atalho do `iniciar-api.bat` na pasta que abre com **Win+R → `shell:startup`**.
@@ -40,6 +44,7 @@ mostra os endereços:
 | `HOST` | `0.0.0.0` | Interface (o padrão aceita conexões da rede local, para o celular alcançar) |
 | `OBD_API_TOKEN` | gerado na primeira execução | Token de acesso (sobrescreve o do `config.json`) |
 | `OBD_API_DATA` | `server/data` | Pasta dos dados (`db.json`, `config.json` e as cópias de segurança) |
+| `OBD_API_PUBLIC_URL` | vazio | Endereço que o app e o bot usam quando o servidor fica atrás do Docker e do Tailscale Serve (ex.: `https://servidor.sua-rede.ts.net:8642`). Com ele, a mensagem de início mostra só esse endereço. O `instalar.sh` preenche. |
 
 **Windows e o celular:** numa rede marcada como **pública**, o firewall do Windows bloqueia as conexões
 que vêm do celular. Em **Configurações → Rede e Internet → Wi-Fi → (sua rede)**, escolha **Rede privada**
@@ -53,7 +58,8 @@ atualizar o OBD Livre, leve a pasta `server/data` junto.
 
 ## Regras gerais
 
-- Base: `http://<servidor>:8642/api/v1`. No mesmo PC, use `127.0.0.1` e não `localhost`: no Windows,
+- Base: `https://<servidor>.<sua-rede>.ts.net:8642/api/v1` no servidor Linux com Tailscale Serve, ou
+  `http://<servidor>:8642/api/v1` com o servidor no PC. No mesmo PC, use `127.0.0.1` e não `localhost`: no Windows,
   `localhost` tenta primeiro o IPv6, que o servidor não escuta, e alguns programas demoram 2 s em cada
   chamada por isso.
 - **Autenticação:** cabeçalho `Authorization: Bearer <token>` em todas as rotas, exceto `/`, `GET /health`
@@ -252,22 +258,26 @@ No modo webhook não há resumo, consumo real nem calibração: isso fica por co
 ## Exemplos para o bot
 
 ```bash
+# endereço do servidor: pelo Tailscale Serve (servidor Linux) ou http://127.0.0.1:8642/api/v1 no mesmo PC
+BASE="https://servidor.sua-rede.ts.net:8642/api/v1"
+
 # registrar um abastecimento (quando você contar ao bot "abasteci 38,5 L por R$ 245, enchi o tanque às 18:20")
-curl -X POST http://127.0.0.1:8642/api/v1/fillups \
+curl -X POST "$BASE/fillups" \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"id":"extra-20261205-1820","date":"2026-12-05T18:20:00-03:00","liters":38.5,"total":245.06,"fuel":"etanol","fullTank":true}'
 
 # resumo do mês, para responder "quanto gastei e qual meu consumo real?"
-curl "http://127.0.0.1:8642/api/v1/summary?from=2026-12-01&to=2027-01-01" -H "Authorization: Bearer $TOKEN"
+curl "$BASE/summary?from=2026-12-01&to=2027-01-01" -H "Authorization: Bearer $TOKEN"
 
 # últimas viagens
-curl "http://127.0.0.1:8642/api/v1/trips?limit=10" -H "Authorization: Bearer $TOKEN"
+curl "$BASE/trips?limit=10" -H "Authorization: Bearer $TOKEN"
 ```
 
 ## Segurança
 
-- O token dá acesso total aos dados: não publique. Para trocar, apague o `server/data/config.json` e
-  reinicie (ou defina `OBD_API_TOKEN`). Depois, atualize o token no app e no bot.
-- Na rede local o tráfego é HTTP comum. Se expuser o servidor na internet, use HTTPS (por exemplo,
-  um túnel do Cloudflare, o Tailscale ou um proxy reverso com certificado).
-- Os dados ficam só em `server/data`, no seu PC.
+- O token dá acesso total aos dados: não publique. Para trocar no Windows, apague o
+  `server/data/config.json` e reinicie (ou defina `OBD_API_TOKEN`); no servidor Linux, veja "Trocar o
+  token" no [SERVIDOR.md](SERVIDOR.md). Depois, atualize o token no app e no bot.
+- Na rede local o tráfego é HTTP comum. Pelo Tailscale Serve ele vai em HTTPS, só entre os aparelhos
+  da sua rede Tailscale. Não exponha o servidor na internet sem HTTPS (e prefira não expor).
+- Os dados ficam só no servidor: em `server/data` no PC, ou em `/srv/data/obd-livre` no servidor Linux.

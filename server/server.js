@@ -413,9 +413,10 @@ function printReadyBanner(handle, config) {
       ? '   Token:             definido na variável OBD_API_TOKEN'
       : `   Token:             em ${path.join(handle.dataDir, CONFIG_FILE)} (campo "token")`,
     '',
-    '  Para parar, pressione Ctrl+C ou feche esta janela.',
-    '',
   );
+  // In a container this text is only read through "docker logs", where Ctrl+C stops the log view,
+  // not the server.
+  if (!config.publicUrl) lines.push('  Para parar, pressione Ctrl+C ou feche esta janela.', '');
   console.log(lines.join('\n'));
 }
 

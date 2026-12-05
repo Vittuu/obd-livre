@@ -62,9 +62,19 @@ falha, para você conhecer todas as telas.
 ## Integração com o seu bot (OBD Livre API)
 
 O app pode enviar cada viagem (km, tempo, litros estimados, custo e o contador de km da central)
-para a **OBD Livre API**, um servidor pequeno que roda no seu PC, junto do seu bot. O bot consulta o
-km de cada rota pelo horário, registra os abastecimentos, e o servidor calcula o **km/L real entre
-tanques cheios** e a calibração que o app usa para acertar a estimativa.
+para a **OBD Livre API**, um servidor pequeno que guarda as viagens. O bot consulta o km de cada rota
+pelo horário, registra os abastecimentos, e o servidor calcula o **km/L real entre tanques cheios** e
+a calibração que o app usa para acertar a estimativa.
+
+O servidor pode rodar de dois jeitos:
+
+- **Num computador sempre ligado, com Linux e Docker** (recomendado). O celular e o bot chegam pelo
+  [Tailscale](https://tailscale.com/), com HTTPS, de qualquer lugar. A instalação são dois comandos:
+  veja [docs/SERVIDOR.md](docs/SERVIDOR.md). No app, use o endereço que o instalador mostra
+  (`https://<servidor>.<sua-rede>.ts.net:8642`). No bot, use o mesmo endereço terminado em `/api/v1`.
+- **No seu PC com Windows**, junto do bot: siga os passos abaixo.
+
+### No PC com Windows
 
 Precisa do [Node.js](https://nodejs.org/) 22 ou mais novo no PC.
 
@@ -83,26 +93,30 @@ Precisa do [Node.js](https://nodejs.org/) 22 ou mais novo no PC.
    "Mensagem para mim") e cole no celular.
 5. **No bot**, passe o [docs/BOT.md](docs/BOT.md), o endereço `http://127.0.0.1:8642/api/v1` e o token.
 
-As viagens ficam guardadas no celular e vão para o servidor no fim de cada viagem, ao abrir o app e a
-cada 2 minutos com ele aberto, sempre que o PC estiver ao alcance. Chegando em casa, abra o OBD Livre no
-Wi-Fi (ou toque em **Ajustes → Integração → Enviar agora**) antes de pedir ao bot o fechamento da rota.
-Viagens feitas no simulador nunca são enviadas.
+Com o Tailscale no PC e no celular, use no app o endereço `100.x` do PC (a janela do servidor mostra):
+assim as viagens chegam mesmo longe de casa.
 
-Com o [Tailscale](https://tailscale.com/) no PC e no celular, use no app o endereço `100.x` do PC (a
-janela do servidor mostra): as viagens chegam de qualquer lugar, até pelo 4G, logo depois de cada viagem.
-
-- [docs/API.md](docs/API.md): endpoints, formatos e o cálculo do consumo real.
-- [docs/BOT.md](docs/BOT.md): guia para passar ao seu bot (quando consultar, como interpretar cada número).
-- Se o seu bot tiver um endereço próprio para receber dados, escolha **Webhook** em Ajustes →
-  Integração: o app manda cada viagem direto para lá (veja "Modo webhook" no docs/API.md).
-
-Bom saber:
+Bom saber, no Windows:
 - O servidor faz uma cópia de segurança diária do `db.json` (`server\data\db.json.bak-AAAA-MM-DD`, 7 dias).
   Ao atualizar o OBD Livre, leve a pasta `server\data` junto.
 - Se outro programa já usar a porta 8642, o servidor avisa ao iniciar e explica como escolher outra
   (linha `PORT` do `iniciar-api.bat`).
 - Pelo terminal, de dentro da pasta: `node server\server.js` (o `npm run api` costuma ser bloqueado pela
   política de scripts do PowerShell; `npm.cmd run api` funciona).
+
+### Como as viagens chegam
+
+As viagens ficam guardadas no celular e vão para o servidor no fim de cada viagem, ao abrir o app e a
+cada 2 minutos com ele aberto, sempre que o servidor estiver ao alcance. Pelo Tailscale, isso funciona de
+qualquer lugar, até pelo 4G. Se o servidor só for alcançado no Wi-Fi de casa, abra o OBD Livre ao chegar
+(ou toque em **Ajustes → Integração → Enviar agora**) antes de pedir ao bot o fechamento da rota.
+Viagens feitas no simulador nunca são enviadas.
+
+- [docs/SERVIDOR.md](docs/SERVIDOR.md): o servidor sempre ligado (Linux, Docker e Tailscale).
+- [docs/API.md](docs/API.md): endpoints, formatos e o cálculo do consumo real.
+- [docs/BOT.md](docs/BOT.md): guia para passar ao seu bot (quando consultar, como interpretar cada número).
+- Se o seu bot tiver um endereço próprio para receber dados, escolha **Webhook** em Ajustes →
+  Integração: o app manda cada viagem direto para lá (veja "Modo webhook" no docs/API.md).
 
 ## Onde funciona
 

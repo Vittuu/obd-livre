@@ -8,9 +8,11 @@ import {
 } from '../data/sync.js';
 
 const MODE_HINTS = {
-  api: 'Ex.: http://192.168.0.10:8642 (rede de casa) ou https://… (servidor na internet). O servidor guarda viagens e abastecimentos e calcula o consumo real.',
+  api: 'Ex.: https://servidor.sua-rede.ts.net:8642 (pelo Tailscale, de qualquer lugar) ou http://192.168.0.10:8642 (rede de casa). O servidor guarda viagens e abastecimentos e calcula o consumo real.',
   webhook: 'URL completa de um endpoint do seu bot. Cada viagem é enviada por POST como JSON { "type": "trip", "source": "obd-livre", "trip": { … } } — o formato da viagem está em docs/API.md.',
 };
+
+const API_PLACEHOLDER = 'https://servidor.sua-rede.ts.net:8642';
 
 const notConfiguredText = (cfg) => (cfg.mode === 'webhook' ? 'Informe a URL do webhook.' : 'Informe o endereço e o token do servidor.');
 
@@ -22,7 +24,7 @@ export function createIntegrationCard(app) {
     { id: 'webhook', label: 'Webhook (seu bot)' },
   ], loadSyncConfig().mode, (id) => { saveSyncConfig({ mode: id }); refresh(); }, { label: 'Destino das viagens' });
   const url = el('input', {
-    class: 'input', type: 'url', inputmode: 'url', placeholder: 'http://192.168.0.10:8642',
+    class: 'input', type: 'url', inputmode: 'url', placeholder: API_PLACEHOLDER,
     autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false',
   });
   const token = el('input', {
@@ -146,7 +148,7 @@ export function createIntegrationCard(app) {
     const cfg = loadSyncConfig();
     modeSeg.set(cfg.mode);
     urlHint.textContent = MODE_HINTS[cfg.mode];
-    url.placeholder = cfg.mode === 'webhook' ? 'https://meu-bot.exemplo/obd' : 'http://192.168.0.10:8642';
+    url.placeholder = cfg.mode === 'webhook' ? 'https://meu-bot.exemplo/obd' : API_PLACEHOLDER;
     tokenLabel.textContent = cfg.mode === 'webhook' ? 'Token (opcional, enviado como Bearer)' : 'Token';
     calBtn.hidden = cfg.mode === 'webhook';
     if (document.activeElement !== url) url.value = cfg.url;

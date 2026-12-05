@@ -1210,7 +1210,7 @@ test('the ready banner shows only OBD_API_PUBLIC_URL when it is set', async () =
       const timer = setTimeout(() => reject(new Error(`no banner in 10 s:\n${out}`)), 10_000);
       child.stdout.on('data', (chunk) => {
         out += chunk;
-        if (out.includes('Para parar')) {
+        if (/Token: .*\n/.test(out)) {
           clearTimeout(timer);
           resolve();
         }
@@ -1226,6 +1226,7 @@ test('the ready banner shows only OBD_API_PUBLIC_URL when it is set', async () =
   assert.match(out, /Endereço do bot: {3}https:\/\/servidor\.exemplo\.ts\.net:8642\/api\/v1\n/);
   assert.match(out, /Especificação: {5}https:\/\/servidor\.exemplo\.ts\.net:8642\/api\/v1\/openapi\.json/);
   assert.doesNotMatch(out, /Na rede local|Neste computador|192\.168/, 'no local addresses behind a proxy');
+  assert.doesNotMatch(out, /Ctrl\+C|janela/, 'in a container Ctrl+C only stops "docker logs"');
   assert.doesNotMatch(out, new RegExp(TOKEN), 'the token is never printed');
 });
 
