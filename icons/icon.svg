@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<title>OBD Livre</title>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16233c"/><stop offset="1" stop-color="#0b1220"/></linearGradient>
+<linearGradient id="arc" gradientUnits="userSpaceOnUse" x1="147.39" y1="387.65" x2="371.22" y2="177.46"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#4ade80"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="115.2" fill="url(#bg)"/>
+<rect x="3.07" y="3.07" width="505.86" height="505.86" rx="112.13" fill="none" stroke="#2b3c5f" stroke-opacity="0.7" stroke-width="6.14"/>
+<path d="M147.39 387.65A153.6 153.6 0 1 1 364.61 387.65" fill="none" stroke="#1d2b47" stroke-width="40.96" stroke-linecap="round"/>
+<path d="M147.39 387.65A153.6 153.6 0 1 1 371.22 177.46" fill="none" stroke="url(#arc)" stroke-width="40.96" stroke-linecap="round"/>
+<path transform="translate(256 279.04) rotate(228.6)" d="M17.32 1.78L6.11 110.71A6.14 6.14 0 0 1 -6.11 110.71L-17.32 1.78A17.41 17.41 0 1 1 17.32 1.78Z" fill="#ecfeff"/>
+<circle cx="256" cy="279.04" r="30.72" fill="#ecfeff"/>
+<circle cx="256" cy="279.04" r="11.26" fill="#0b1220"/>
+</svg>

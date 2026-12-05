@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1220">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="App OBD-II livre e sem anúncios para adaptadores ELM327: painel ao vivo, gravação com exportação para Excel, códigos de falha em português e consumo para carros flex.">
+  <title>OBD Livre</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/app.css">
+  <script>
+    // Surface module load errors (missing file, old browser) instead of a blank screen.
+    window.__bootErrors = [];
+    window.addEventListener('error', function (e) {
+      window.__bootErrors.push((e && e.message) || 'erro ao carregar');
+    }, true);
+  </script>
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <div id="app">
+    <div class="boot">
+      <img src="icons/icon.svg" alt="" width="64" height="64">
+      <p id="boot-msg">Carregando o OBD Livre…</p>
+      <noscript><p>Este app precisa de JavaScript ligado.</p></noscript>
+    </div>
+  </div>
+  <script>
+    setTimeout(function () {
+      if (window.obdLivre) return;
+      var msg = document.getElementById('boot-msg');
+      if (!msg) return;
+      msg.textContent = 'Não foi possível iniciar o app. Use o Chrome atualizado (Android) ou Chrome/Edge (computador).'
+        + (window.__bootErrors.length ? ' Detalhe: ' + window.__bootErrors[0] : '');
+    }, 6000);
+  </script>
+</body>
+</html>

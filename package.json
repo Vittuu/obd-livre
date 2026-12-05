@@ -1,0 +1,12 @@
+{
+  "name": "obd-livre",
+  "version": "0.1.0",
+  "private": true,
+  "description": "App OBD-II livre e sem anuncios para adaptadores ELM327 (PWA para Chrome no Android e no PC)",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "start": "node tools/serve.mjs",
+    "icons": "node tools/make-icons.mjs"
+  }
+}
