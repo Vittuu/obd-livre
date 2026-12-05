@@ -310,6 +310,7 @@ table.stats { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 table.stats th, table.stats td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left; }
 table.stats th { color: var(--muted); font-weight: 650; font-size: 0.8rem; }
 table.stats td.num, table.stats th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.stats td:first-child { overflow-wrap: anywhere; }
 
 /* ------------------------------------------------------------------ DTC */
 .mil-box { margin-top: 12px; }
@@ -357,6 +358,19 @@ table.stats td.num, table.stats th:not(:first-child) { text-align: right; font-v
 .pid-option:last-child { border-bottom: 0; }
 .pid-option input { width: 18px; height: 18px; accent-color: var(--accent); }
 .pid-unit { color: var(--faint); font-size: 0.8rem; }
+
+/* ------------------------------------------------------------------ Android: paired devices */
+.device-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
+.device {
+  width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; text-align: left;
+  border-radius: 12px; border: 1px solid var(--line-2); background: var(--card-2); cursor: pointer;
+}
+.device:hover, .device:focus-visible { border-color: var(--accent); }
+.device.obd { border-color: rgba(52, 211, 153, 0.45); }
+.device > .icon { flex: none; color: var(--accent); }
+.device-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.device-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.device-addr { color: var(--faint); font-size: 0.8rem; font-family: var(--mono); }
 
 /* ------------------------------------------------------------------ modal */
 .modal {

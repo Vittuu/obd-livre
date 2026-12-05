@@ -11,7 +11,9 @@ const SW_SOURCE = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
 const PROJECT_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const ORIGIN = 'https://example.test';
 const SCOPE = `${ORIGIN}/app/`;
-const CACHE_NAME = `obd-livre-v1@${SCOPE}`;
+// The version is bumped on every release: read it from sw.js instead of hardcoding it.
+const VERSION = /const CACHE_VERSION = '([^']+)'/.exec(SW_SOURCE)?.[1] ?? 'unknown';
+const CACHE_NAME = `${VERSION}@${SCOPE}`;
 
 /** App shell per docs/ARCHITECTURE.md sections 2 and 4.14 (no tests, docs, tools or sw.js). */
 const EXPECTED_SHELL = [
@@ -19,11 +21,12 @@ const EXPECTED_SHELL = [
   './js/obd/pids.js', './js/obd/dtc.js', './js/obd/dtc-db.js', './js/obd/obd.js', './js/obd/fuel.js',
   './js/elm/parse.js', './js/elm/elm327.js', './js/elm/identify.js',
   './js/sim/simulator.js', './js/transport/sim.js', './js/transport/serial.js', './js/transport/ble.js',
-  './js/transport/util.js',
+  './js/transport/util.js', './js/transport/android.js',
   './js/data/store.js', './js/data/export.js', './js/data/stats.js', './js/data/settings.js',
   './js/ui/chart.js', './js/ui/chart-math.js', './js/ui/dom.js', './js/ui/connect-view.js',
   './js/ui/dashboard-view.js', './js/ui/charts-view.js', './js/ui/dtc-view.js', './js/ui/trip-view.js',
   './js/ui/terminal-view.js', './js/ui/settings-view.js', './js/ui/diag-wizard.js', './js/ui/gauges.js',
+  './js/ui/device-picker.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/icon.svg',
 ].map((p) => new URL(p, SCOPE).href);
 
@@ -345,8 +348,8 @@ test('GET_VERSION replies through the message port, or to the source client', as
     source: { postMessage: (message) => replies.push(message) },
   });
   assert.deepEqual(plain(replies), [
-    { type: 'VERSION', version: 'obd-livre-v1' },
-    { type: 'VERSION', version: 'obd-livre-v1' },
+    { type: 'VERSION', version: VERSION },
+    { type: 'VERSION', version: VERSION },
   ]);
 });
 

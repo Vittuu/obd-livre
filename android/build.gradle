@@ -1,0 +1,5 @@
+// Root build file. The app is plain Java + the Android SDK: no AndroidX, no Kotlin, no other
+// libraries, so the build only needs the Android Gradle Plugin.
+plugins {
+    id 'com.android.application' version '8.7.3' apply false
+}

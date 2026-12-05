@@ -202,13 +202,22 @@ export function createChartsView(app) {
     }
   }
 
+  /** Saves a file; in the Android app it lands in Downloads/OBD Livre and we say where. */
+  function save(filename, text, mime) {
+    try {
+      const path = downloadText(filename, text, mime);
+      if (typeof path === 'string') toast(`Arquivo salvo em ${path}`, { type: 'ok', ms: 6000 });
+    } catch (err) {
+      toast(err?.message || 'Não foi possível salvar o arquivo.', { type: 'error' });
+    }
+  }
+
   function exportCsv(meta, frames, variant) {
-    const csv = framesToCsv(meta, frames, { variant });
-    downloadText(csvFilename(meta, variant), csv, 'text/csv;charset=utf-8');
+    save(csvFilename(meta, variant), framesToCsv(meta, frames, { variant }), 'text/csv;charset=utf-8');
   }
 
   function exportJson(meta, frames) {
-    downloadText(csvFilename(meta, 'intl').replace(/\.csv$/i, '') + '.json', sessionToJson(meta, frames), 'application/json');
+    save(csvFilename(meta, 'intl').replace(/\.csv$/i, '') + '.json', sessionToJson(meta, frames), 'application/json');
   }
 
   async function shareCsv(meta, frames) {
@@ -216,8 +225,8 @@ export function createChartsView(app) {
     let ok = false;
     try { ok = await shareText(csvFilename(meta, 'br'), csv, 'text/csv'); } catch { ok = false; }
     if (!ok) {
-      downloadText(csvFilename(meta, 'br'), csv, 'text/csv;charset=utf-8');
-      toast('Compartilhamento indisponível aqui; o arquivo foi baixado.');
+      save(csvFilename(meta, 'br'), csv, 'text/csv;charset=utf-8');
+      toast('Compartilhamento indisponível aqui; o arquivo foi salvo.');
     }
   }
 

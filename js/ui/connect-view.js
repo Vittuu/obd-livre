@@ -1,6 +1,7 @@
 // "Início": connection, status, simulator controls, vehicle identity, diagnostic and link log.
 import { el, icon, card, kvRow, segmented, select, toggle, toast, clear, fmtNum, badge, replaceChildren, rafThrottle } from './dom.js';
 import { describeEnvironment, environmentInputs } from '../transport/util.js';
+import { isAndroidApp, lastDevice } from '../transport/android.js';
 import { PIDS, PSEUDO, OBD_STANDARDS, FUEL_TYPES } from '../obd/pids.js';
 import { createDiagWizard, ecuLabel, carChecklist } from './diag-wizard.js';
 
@@ -37,14 +38,21 @@ function stepText(key, info) {
 }
 
 export function createConnectView(app) {
+  // Inside the Android app: native Bluetooth + simulator only (no Web Serial / Web Bluetooth there).
+  const native = isAndroidApp();
   let env = null;
-  try { env = describeEnvironment(environmentInputs(navigator, window)); } catch { env = null; }
-  const isAndroid = env ? env.platform === 'android' : /android/i.test(navigator.userAgent);
-  const hasSerial = env ? env.canSerial : 'serial' in navigator;
-  const hasBle = env ? env.canBle : 'bluetooth' in navigator;
+  if (!native) {
+    try { env = describeEnvironment(environmentInputs(navigator, window)); } catch { env = null; }
+  }
+  const isAndroid = native || (env ? env.platform === 'android' : /android/i.test(navigator.userAgent));
+  const hasSerial = native || (env ? env.canSerial : 'serial' in navigator);
+  const hasBle = !native && (env ? env.canBle : 'bluetooth' in navigator);
 
-  const methods = METHODS
-    .filter((m) => !(m.id === 'serial-any' && isAndroid))
+  const methods = (native
+    ? METHODS.filter((m) => m.id === 'serial-bt' || m.id === 'sim').map((m) => (m.id === 'serial-bt'
+      ? { ...m, hint: 'Escolha o adaptador pareado. Se ele não aparecer na lista, pareie nas configurações de Bluetooth do Android (procure "OBDII"; senha 1234 ou 0000). Feche outros apps de OBD antes.' }
+      : m))
+    : METHODS.filter((m) => !(m.id === 'serial-any' && isAndroid)))
     .map((m) => ({ ...m, disabled: (m.needs === 'serial' && !hasSerial) || (m.needs === 'ble' && !hasBle) }));
   const usable = (id) => methods.some((m) => m.id === id && !m.disabled);
   let method = app.settings.connection.method;
@@ -156,6 +164,14 @@ export function createConnectView(app) {
     const m = methods.find((x) => x.id === method);
     hint.textContent = m?.hint || '';
     reconnectBtn.hidden = true;
+    if (native) {
+      const last = lastDevice();
+      if (method === 'serial-bt' && last && app.status === 'disconnected') {
+        replaceChildren(reconnectBtn, icon('bluetooth'), `Reconectar a ${last.name || last.address}`);
+        reconnectBtn.hidden = false;
+      }
+      return;
+    }
     if ((method === 'serial-bt' || method === 'serial-any') && navigator.serial?.getPorts && app.status === 'disconnected') {
       navigator.serial.getPorts().then((ports) => { reconnectBtn.hidden = !ports?.length || app.status !== 'disconnected'; }).catch(() => {});
     }

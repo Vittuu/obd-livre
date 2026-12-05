@@ -5,6 +5,7 @@ import { identifyAdapter } from '../elm/identify.js';
 import { PROTOCOL_NAMES } from '../elm/parse.js';
 import { diagnosticReportText } from '../data/export.js';
 import { describeEnvironment, environmentInputs } from '../transport/util.js';
+import { isAndroidApp, bluetoothStatus } from '../transport/android.js';
 
 const PLATFORM_NAMES = { android: 'Android', ios: 'iPhone/iPad', windows: 'Windows', mac: 'macOS', macos: 'macOS', linux: 'Linux', chromeos: 'ChromeOS' };
 import { PIDS, formatValue } from '../obd/pids.js';
@@ -124,6 +125,16 @@ export function createDiagWizard(app, { getMethod }) {
     try {
       // 1. Browser / device
       mark('env', 'run');
+      if (isAndroidApp()) {
+        const bt = bluetoothStatus();
+        report.environment = { platform: 'android', browserName: 'App Android OBD Livre', version: window.AndroidApp?.version?.() || '', canSerial: true, bluetooth: bt };
+        if (method !== 'sim' && bt.supported && !bt.enabled) {
+          mark('env', 'fail', 'O Bluetooth do celular está desligado. Ligue o Bluetooth e rode o diagnóstico de novo.');
+          problems.push('navegador');
+          throw STOP;
+        }
+        mark('env', 'ok', `App Android ${report.environment.version} · Bluetooth nativo${method === 'sim' ? ' · usando o simulador' : ''}`.replace('  ', ' '));
+      } else {
       const env = describeEnvironment(environmentInputs(navigator, window));
       report.environment = env;
       const needSerial = method === 'serial-bt' || method === 'serial-any';
@@ -135,6 +146,7 @@ export function createDiagWizard(app, { getMethod }) {
       const browser = [env.browserName || env.browser || 'Navegador', env.version].filter(Boolean).join(' ');
       const platform = PLATFORM_NAMES[env.platform] || env.platform || 'aparelho';
       mark('env', 'ok', `${browser} · ${platform}${method === 'sim' ? ' · usando o simulador' : ''}`);
+      }
 
       // 2. Link (the connect call must stay inside this click's user activation)
       if (!app.linkOpen) {

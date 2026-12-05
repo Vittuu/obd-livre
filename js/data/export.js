@@ -450,6 +450,15 @@ function safeFilename(name) {
  * @throws {Error} (pt-BR) when the environment cannot download files
  */
 export function downloadText(filename, text, mime) {
+  // Android app: real file in Downloads/OBD Livre through the native bridge.
+  const native = /** @type {any} */ (globalThis).AndroidFiles;
+  if (native && typeof native.saveText === 'function') {
+    const name = safeFilename(filename);
+    let r;
+    try { r = JSON.parse(native.saveText(name, mime || mimeFor(name), String(text ?? ''))); } catch { r = null; }
+    if (!r || !r.ok) throw new Error(`Não foi possível salvar o arquivo${r?.error ? `: ${r.error}` : '.'}`);
+    return r.path || name;
+  }
   const doc = globalThis.document;
   const url = globalThis.URL;
   if (!doc || typeof globalThis.Blob !== 'function' || !url || typeof url.createObjectURL !== 'function') {
@@ -483,6 +492,12 @@ export function downloadText(filename, text, mime) {
  *   user); false when file sharing is unavailable or failed — then fall back to {@link downloadText}
  */
 export async function shareText(filename, text, mime) {
+  // Android app: saves to Downloads/OBD Livre and opens the Android share sheet.
+  const native = /** @type {any} */ (globalThis).AndroidFiles;
+  if (native && typeof native.shareText === 'function') {
+    const name = safeFilename(filename);
+    try { return !!JSON.parse(native.shareText(name, mime || mimeFor(name), String(text ?? ''))).ok; } catch { return false; }
+  }
   const nav = /** @type {any} */ (globalThis.navigator);
   if (!nav || typeof nav.share !== 'function' || typeof nav.canShare !== 'function' ||
       typeof globalThis.File !== 'function') return false;

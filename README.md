@@ -1,9 +1,20 @@
 # OBD Livre
 
 App OBD-II **gratuito, sem anúncios e sem cadastro** para adaptadores ELM327, inclusive os clones
-azuis baratos. Roda no **Chrome do Android** (Bluetooth) e no **Chrome/Edge do computador**
-(Bluetooth ou USB). Pode ser instalado como app e funciona sem internet.
-Os dados ficam só no seu aparelho.
+azuis baratos. É um **app Android (APK)** com Bluetooth nativo e também roda no **Chrome/Edge do
+computador** (Bluetooth ou USB). Funciona sem internet, e os dados ficam só no seu aparelho.
+
+## Instalar no celular (APK)
+
+1. No celular, abra **[a última versão](https://github.com/Vittuu/obd-livre/releases/latest)** e toque
+   em **obd-livre.apk** para baixar.
+2. Abra o arquivo. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador ou o
+   app Arquivos. Se o Play Protect avisar, toque em **"Mais detalhes" → "Instalar mesmo assim"**.
+3. Pareie o adaptador nas configurações de Bluetooth (senha `1234` ou `0000`), ligue a ignição, abra o
+   **OBD Livre** e toque em **Conectar**.
+
+Cada alteração enviada para o GitHub gera um APK novo automaticamente (GitHub Actions). As versões novas
+instalam por cima da anterior, sem perder dados. Requer Android 10 ou mais novo.
 
 ## O que ele faz
 
@@ -20,13 +31,16 @@ Os dados ficam só no seu aparelho.
 central do motor e não espera respostas de outras centrais. É a "otimização de solicitação" que outros
 apps oferecem. Tudo é testado na conexão e desligado sozinho se o adaptador não suportar.
 
-## Como usar no celular (Android)
+## Como usar no celular
 
 1. **Pareie o adaptador:** Configurações → Bluetooth → procure "OBDII" (ou parecido) → senha `1234` ou `0000`.
 2. Plugue o adaptador na tomada OBD (embaixo do painel) e **ligue a ignição**.
-3. Abra o endereço do app no **Chrome** (versão 138 ou mais nova).
-4. Na tela **Início** escolha **Bluetooth** → **Conectar** → selecione o adaptador.
-5. Opcional: no menu do Chrome, toque em **Instalar app** para ter o ícone na tela inicial.
+3. Abra o **OBD Livre**, toque em **Conectar** e escolha o adaptador na lista. Na primeira vez, permita
+   o acesso a **"Dispositivos próximos"**.
+4. Nas próximas vezes, use **"Reconectar a OBDII"**.
+
+O app tenta três formas de conexão Bluetooth, já que alguns clones só aceitam uma delas. As exportações
+vão para **Downloads/OBD Livre** e o botão **Compartilhar** manda o CSV direto para WhatsApp, Drive ou e-mail.
 
 Dicas:
 - **Feche outros apps de OBD** (Car Scanner, Torque…): o adaptador só conversa com um app por vez.
@@ -42,40 +56,20 @@ Dicas:
 Sem o carro por perto, use o **Simulador**: ele imita um ELM327 e um carro andando, com códigos de
 falha, para você conhecer todas as telas.
 
-## Como abrir no celular (hospedagem)
-
-No celular o navegador só libera o Bluetooth para páginas em **HTTPS**. O jeito gratuito é o
-**GitHub Pages**:
-
-```powershell
-git init; git add .; git commit -m "OBD Livre"
-```
-
-```powershell
-gh repo create obd-livre --public --source . --push
-```
-
-```powershell
-gh api -X POST "repos/{owner}/obd-livre/pages" -f "source[branch]=main" -f "source[path]=/"
-```
-
-Em um ou dois minutos, o app fica em `https://<seu-usuario>.github.io/obd-livre/`. Abra esse
-endereço no Chrome do Android.
-
 ## Onde funciona
 
 | Aparelho | Funciona? |
 |---|---|
-| Android + Chrome 138 ou mais novo | Sim (Bluetooth clássico e LE) |
-| Windows/Mac/Linux + Chrome ou Edge | Sim (Bluetooth, USB e LE) |
+| **Android 10+ com o APK** | Sim: Bluetooth clássico nativo (o adaptador azul comum) |
+| Windows/Mac/Linux + Chrome ou Edge | Sim, abrindo o app no navegador (Bluetooth, USB e LE) |
+| Android + Chrome 138+ (sem instalar o APK) | Sim, se o app estiver publicado em HTTPS (ex.: GitHub Pages) |
 | iPhone / iPad | **Não** com adaptadores Bluetooth clássico: o iOS não deixa nenhum app usar esse tipo de Bluetooth. Só o simulador funciona. |
-| Samsung Internet, Firefox | Não: use o Chrome |
 
 ## Privacidade
 
 - Nada sai do aparelho: sem servidor, sem conta, sem estatísticas de uso, sem anúncios.
-- Gravações e ajustes ficam no armazenamento do navegador (IndexedDB e localStorage).
-- O único acesso à rede é o carregamento do próprio app. Depois de instalado, ele funciona offline.
+- O APK não acessa a internet: as telas vêm de dentro do próprio APK e qualquer outro endereço é bloqueado no código. Links externos, como "pesquisar" um código de falha, abrem no seu navegador.
+- Gravações e ajustes ficam no armazenamento do app (IndexedDB e localStorage); as exportações vão para Downloads.
 
 ## Limitações conhecidas
 
@@ -85,7 +79,10 @@ endereço no Chrome do Android.
 
 ## Desenvolvimento
 
-Sem dependências e sem etapa de build: HTML, CSS e JavaScript puros (módulos ES).
+As telas e toda a lógica são HTML, CSS e JavaScript puros (módulos ES), sem dependências nem etapa
+de build. O APK é um app Android em Java que carrega essas telas offline e liga o Bluetooth nativo a
+elas. O GitHub Actions ([.github/workflows/android.yml](.github/workflows/android.yml)) roda os
+testes, compila o APK e publica em Releases a cada envio para a `main`.
 
 ```powershell
 npm test
@@ -95,9 +92,13 @@ npm test
 npm start
 ```
 
+Com o `npm start` rodando, `http://localhost:8080/tools/android-preview.html` mostra as telas do APK
+com o Bluetooth nativo imitado pelo simulador.
+
 | Pasta | Conteúdo |
 |---|---|
-| `js/transport/` | Conexões: Web Serial (Bluetooth/USB), Web Bluetooth (LE) e o transporte do simulador |
+| `android/` | App Android (Java): WebView com as telas, Bluetooth clássico (3 formas de conexão), arquivos em Downloads |
+| `js/transport/` | Conexões: Bluetooth nativo do APK, Web Serial (Bluetooth/USB), Web Bluetooth (LE) e o simulador |
 | `js/elm/` | Driver do ELM327: fila de comandos, inicialização, parser de respostas (CAN 11/29 bit, ISO-TP, linha K) e identificação de clones |
 | `js/obd/` | Serviço OBD (modos 01/02/03/04/07/09/0A), leitura contínua, tabela de PIDs, códigos de falha e cálculo de consumo |
 | `js/sim/` | Simulador de ELM327 + carro (usado nos testes e no modo Simulador) |

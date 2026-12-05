@@ -12,7 +12,9 @@ import { openStore, Recorder } from './data/store.js';
 import { requestSerialTransport, getGrantedSerialTransports } from './transport/serial.js';
 import { requestBleTransport } from './transport/ble.js';
 import { createSimTransport } from './transport/sim.js';
+import { isAndroidApp, createAndroidTransport, lastDevice } from './transport/android.js';
 import { friendlyError } from './transport/util.js';
+import { pickPairedDevice } from './ui/device-picker.js';
 import { registerServiceWorker, applyUpdate, listenInstallPrompt } from './pwa.js';
 import { createConnectView } from './ui/connect-view.js';
 import { createDashboardView } from './ui/dashboard-view.js';
@@ -174,8 +176,14 @@ export class App extends Emitter {
     return this.attach(transport);
   }
 
-  /** Reconnect to a serial port the user already granted (no chooser). */
+  /** Reconnect without the chooser: last adapter (Android app) or a serial port already granted. */
   async reconnectGranted() {
+    if (isAndroidApp()) {
+      const device = lastDevice();
+      if (!device) return null;
+      if (this.transport) await this.disconnect({ quiet: true });
+      return this.attach(createAndroidTransport(device));
+    }
     try {
       const list = await getGrantedSerialTransports({ baudRate: this.settings.connection.baudRate });
       if (!list?.length) return null;
@@ -190,7 +198,18 @@ export class App extends Emitter {
   async createTransport(method) {
     const baudRate = Number(this.settings.connection.baudRate) || 38400;
     switch (method) {
-      case 'serial-bt': return requestSerialTransport({ mode: 'bluetooth', baudRate });
+      case 'serial-bt': {
+        if (isAndroidApp()) {
+          const device = await pickPairedDevice();
+          if (!device) {
+            const err = new Error('Nenhum dispositivo escolhido.');
+            err.code = 'NO_DEVICE';
+            throw err;
+          }
+          return createAndroidTransport(device);
+        }
+        return requestSerialTransport({ mode: 'bluetooth', baudRate });
+      }
       case 'serial-any': return requestSerialTransport({ mode: 'any', baudRate });
       case 'ble': return requestBleTransport();
       case 'sim':
@@ -223,11 +242,12 @@ export class App extends Emitter {
     try {
       await this.elm.open();
     } catch (err) {
-      this.log('error', err?.message || String(err));
-      await this.safeClose();
+      this.log('error', [err?.message || String(err), err?.detail].filter(Boolean).join(' — '));
+      this._closing = true; // the transport's close event is not a "link lost" here
+      try { await this.safeClose(); } finally { this._closing = false; }
       this.cleanupLink();
       this.setStatus('disconnected');
-      toast(friendlyError(err, 'open'), { type: 'error', ms: 9000 });
+      toast(err?.name === 'TransportError' ? err.message : friendlyError(err, 'open'), { type: 'error', ms: 9000 });
       return null;
     }
     return this.runInit();
@@ -612,6 +632,10 @@ export class App extends Emitter {
     const want = !!this.settings.ui?.keepScreenOn
       && (this.status === 'connected' || this.status === 'connecting')
       && document.visibilityState === 'visible';
+    if (window.AndroidApp?.setKeepScreenOn) {
+      try { window.AndroidApp.setKeepScreenOn(want || (this.status === 'no-ecu' && !!this.settings.ui?.keepScreenOn)); } catch { /* ignore */ }
+      return;
+    }
     try {
       if (want && !this.wakeLock && 'wakeLock' in navigator) {
         const lock = await navigator.wakeLock.request('screen');
@@ -727,6 +751,11 @@ function boot() {
     console.error(e.reason);
     app.log('error', `Erro inesperado: ${e.reason?.message || e.reason}`);
   });
+  // Inside the Android app the pages come from the APK itself: no service worker or install prompt.
+  if (isAndroidApp()) {
+    document.documentElement.classList.add('native-app');
+    return;
+  }
   try {
     registerServiceWorker({
       onUpdateReady: () => {

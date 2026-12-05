@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <base href="../">
+  <title>OBD Livre — prévia do app Android</title>
+  <link rel="stylesheet" href="css/app.css">
+  <script type="module">
+    // Development only (not bundled in the APK): fakes the Java bridges of the Android app
+    // (window.AndroidBluetooth / AndroidFiles / AndroidApp) on top of the simulator, to preview the
+    // app flows — device picker, native connection, files saved to Downloads — in a desktop browser.
+    // Open http://localhost:8080/tools/android-preview.html with `npm start` running.
+    import { CarSimulator } from './js/sim/simulator.js';
+
+    const emit = (type, payload, ms = 5) => setTimeout(() => window.__obdNative?.(type, payload), ms);
+    let sim = null;
+    let pending = '';
+    let granted = false;
+    window.AndroidBluetooth = {
+      status: () => JSON.stringify({ supported: true, enabled: true, permission: granted, connected: !!sim, sdk: 35 }),
+      requestPermission() { granted = true; emit('permission', { granted: true }, 300); },
+      pairedDevices: () => JSON.stringify({
+        ok: true,
+        devices: [
+          { name: 'JBL Flip 7', address: '11:22:33:44:55:66', type: 1 },
+          { name: 'OBDII', address: '00:1D:A5:68:98:8A', type: 1 },
+          { name: 'Galaxy Watch', address: 'AA:00:11:22:33:44', type: 2 },
+        ],
+      }),
+      connect() {
+        sim = new CarSimulator({ protocol: '6' });
+        pending = '';
+        emit('open', { ok: true, name: 'OBDII' }, 700);
+      },
+      write(text) {
+        if (!sim) return;
+        pending += text;
+        let i;
+        while ((i = pending.indexOf('\r')) >= 0) {
+          const cmd = pending.slice(0, i);
+          pending = pending.slice(i + 1);
+          const { response, delayMs } = sim.handle(cmd);
+          emit('data', response, delayMs);
+        }
+      },
+      disconnect() { sim = null; },
+      openSettings() { console.log('[prévia] abrir configurações de Bluetooth'); },
+    };
+    window.AndroidFiles = {
+      saveText(name, mime, text) {
+        console.log('[prévia] salvar', name, mime, `${text.length} caracteres`);
+        return JSON.stringify({ ok: true, path: `Download/OBD Livre/${name}` });
+      },
+      shareText(name) { return JSON.stringify({ ok: true, path: `Download/OBD Livre/${name}` }); },
+    };
+    window.AndroidApp = {
+      version: () => '0.2.prévia',
+      setKeepScreenOn(on) { console.log('[prévia] tela sempre ligada:', on); },
+      openAppSettings() { console.log('[prévia] abrir configurações do app'); },
+    };
+  </script>
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <div id="app"><div class="boot"><p>Carregando a prévia do app Android…</p></div></div>
+</body>
+</html>

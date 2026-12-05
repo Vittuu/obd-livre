@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same gauge as icons/icon.svg (512×512 space), scaled into the 66dp safe zone of a 108dp
+     adaptive icon: x' = 0.17·x + 10.48, y' = 0.17·y + 8.56 (gauge centre 256,279 → 54,56). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.17"
+        android:scaleY="0.17"
+        android:translateX="10.48"
+        android:translateY="8.56">
+        <!-- track -->
+        <path
+            android:pathData="M147.39,387.65A153.6,153.6 0,1 1,364.61 387.65"
+            android:strokeColor="#FF1D2B47"
+            android:strokeWidth="40.96"
+            android:strokeLineCap="round" />
+        <!-- value arc (cyan → green) -->
+        <path
+            android:pathData="M147.39,387.65A153.6,153.6 0,1 1,371.22 177.46"
+            android:strokeWidth="40.96"
+            android:strokeLineCap="round">
+            <aapt:attr name="android:strokeColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="147.39"
+                    android:startY="387.65"
+                    android:endX="371.22"
+                    android:endY="177.46"
+                    android:startColor="#FF22D3EE"
+                    android:endColor="#FF4ADE80" />
+            </aapt:attr>
+        </path>
+        <!-- needle -->
+        <group
+            android:translateX="256"
+            android:translateY="279.04"
+            android:rotation="228.6">
+            <path
+                android:pathData="M17.32,1.78L6.11,110.71A6.14,6.14 0,0 1,-6.11 110.71L-17.32,1.78A17.41,17.41 0,1 1,17.32 1.78Z"
+                android:fillColor="#FFECFEFF" />
+        </group>
+        <!-- hub -->
+        <path
+            android:pathData="M256,248.32a30.72,30.72 0,1 0,0 61.44a30.72,30.72 0,1 0,0 -61.44Z"
+            android:fillColor="#FFECFEFF" />
+        <path
+            android:pathData="M256,267.78a11.26,11.26 0,1 0,0 22.52a11.26,11.26 0,1 0,0 -22.52Z"
+            android:fillColor="#FF0B1220" />
+    </group>
+</vector>

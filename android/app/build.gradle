@@ -1,0 +1,72 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Version: CI passes the run number so every APK can be installed over the previous one.
+def buildNumber = (System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int
+
+// Optional permanent signing key (GitHub secrets). Without it the APK is signed with the debug key
+// (the CI caches it, so updates keep installing over the previous version).
+def keystorePath = System.getenv('OBD_KEYSTORE')
+
+// The web app (repository root) is bundled inside the APK under assets/www.
+def webRoot = rootProject.projectDir.parentFile
+def webAssetsDir = layout.buildDirectory.dir('generated/webassets').get().asFile
+
+def copyWebAssets = tasks.register('copyWebAssets', Copy) {
+    from(webRoot) {
+        include 'index.html', 'manifest.webmanifest', 'css/**', 'js/**', 'icons/**'
+    }
+    into new File(webAssetsDir, 'www')
+}
+
+android {
+    namespace 'io.github.vittuu.obdlivre'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'io.github.vittuu.obdlivre'
+        minSdk 29
+        targetSdk 35
+        versionCode buildNumber
+        versionName "0.2.${buildNumber}"
+    }
+
+    signingConfigs {
+        release {
+            if (keystorePath) {
+                storeFile file(keystorePath)
+                storePassword System.getenv('OBD_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('OBD_KEY_ALIAS')
+                keyPassword System.getenv('OBD_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig keystorePath ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main {
+            assets.srcDirs += [webAssetsDir]
+        }
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+tasks.named('preBuild') {
+    dependsOn copyWebAssets
+}

@@ -57,7 +57,9 @@ export function createSettingsView(app) {
           on: { click: () => { app.saveSettings({ dashboard: { pids: [...DEFAULT_DASHBOARD] } }); app.updatePollSet(); toast('Painel restaurado.'); } },
         }, 'Restaurar painel padrão'),
         installBtn, updateBtn),
-      el('p', { class: 'hint', text: `Versão ${app.version}.` }));
+      el('p', { class: 'hint', text: window.AndroidApp?.version
+        ? `App Android ${window.AndroidApp.version()} · telas ${app.version}.`
+        : `Versão ${app.version}.` }));
 
     renderData();
   }

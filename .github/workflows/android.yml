@@ -1,0 +1,82 @@
+name: APK Android
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-android
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Testes e APK
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEYSTORE: ${{ secrets.KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Testes (node --test)
+        run: npm test
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      # Same debug key on every build, so a new APK installs over the previous one (keeps the data).
+      - name: Chave de assinatura de depuração (cache)
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: obd-livre-debug-keystore-v1
+
+      - name: Chave de assinatura definitiva (opcional, via secrets)
+        if: env.HAS_KEYSTORE == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/obd-livre.jks"
+          echo "OBD_KEYSTORE=$RUNNER_TEMP/obd-livre.jks" >> "$GITHUB_ENV"
+
+      - name: Compilar o APK
+        working-directory: android
+        env:
+          OBD_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          OBD_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          OBD_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle --no-daemon --stacktrace assembleRelease
+
+      - name: Preparar o arquivo
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk obd-livre.apk
+          ls -l obd-livre.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: obd-livre-apk-${{ github.run_number }}
+          path: obd-livre.apk
+
+      - name: Publicar em Releases
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v0.2.${{ github.run_number }}"
+          gh release create "$TAG" obd-livre.apk \
+            --title "OBD Livre ${TAG} (APK Android)" \
+            --notes-file .github/release-notes.md \
+            --latest
