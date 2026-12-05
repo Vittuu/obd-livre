@@ -13,6 +13,7 @@ import {
   startServer,
   resolveConfig,
   parsePort,
+  parsePublicUrl,
   checkToken,
   REPO_ROOT,
   DEFAULT_DATA_DIR,
@@ -1158,13 +1159,16 @@ test('resolveConfig reads PORT, HOST, OBD_API_DATA and OBD_API_TOKEN', () => {
   assert.equal(DEFAULT_DATA_DIR, path.join(ROOT, 'server', 'data'));
   assert.equal(DEFAULT_PORT, 8642);
   assert.equal(DEFAULT_HOST, '0.0.0.0');
-  assert.deepEqual(resolveConfig({}), { port: 8642, host: '0.0.0.0', dataDir: DEFAULT_DATA_DIR, token: null });
+  assert.deepEqual(resolveConfig({}), { port: 8642, host: '0.0.0.0', dataDir: DEFAULT_DATA_DIR, token: null, publicUrl: null });
   assert.deepEqual(resolveConfig({ PORT: ' 9000 ', HOST: ' 127.0.0.1 ', OBD_API_DATA: 'dados/api', OBD_API_TOKEN: '  abc123XYZ-_.~+/=  ' }), {
     port: 9000,
     host: '127.0.0.1',
     dataDir: path.join(ROOT, 'dados', 'api'),
     token: 'abc123XYZ-_.~+/=',
+    publicUrl: null,
   });
+  assert.equal(resolveConfig({ OBD_API_PUBLIC_URL: ' https://servidor.exemplo.ts.net:8642/ ' }).publicUrl, 'https://servidor.exemplo.ts.net:8642');
+  assert.throws(() => resolveConfig({ OBD_API_PUBLIC_URL: 'servidor:8642' }), /OBD_API_PUBLIC_URL inválido/);
   const absolute = path.join(os.tmpdir(), 'obd-dados');
   assert.equal(resolveConfig({ OBD_API_DATA: absolute }).dataDir, absolute);
   assert.equal(resolveConfig({ PORT: '', HOST: '', OBD_API_TOKEN: '   ' }).port, 8642);
@@ -1177,6 +1181,52 @@ test('resolveConfig reads PORT, HOST, OBD_API_DATA and OBD_API_TOKEN', () => {
   assert.equal(checkToken('ok-token'), null);
   assert.match(checkToken('tôken'), /sem espaços/);
   assert.match(checkToken(''), /vazio/);
+});
+
+test('parsePublicUrl keeps only the server address and refuses anything else', () => {
+  assert.equal(parsePublicUrl(undefined), null);
+  assert.equal(parsePublicUrl('   '), null);
+  assert.equal(parsePublicUrl('https://servidor.exemplo.ts.net:8642'), 'https://servidor.exemplo.ts.net:8642');
+  assert.equal(parsePublicUrl('https://servidor.exemplo.ts.net:8642/api/v1/'), 'https://servidor.exemplo.ts.net:8642', 'drops /api/v1');
+  assert.equal(parsePublicUrl('HTTPS://Servidor.Exemplo.ts.net:443/'), 'https://servidor.exemplo.ts.net', 'normalized origin');
+  assert.equal(parsePublicUrl('http://100.75.1.2:8642'), 'http://100.75.1.2:8642');
+  assert.equal(parsePublicUrl('https://exemplo.com/obd/api/v1'), 'https://exemplo.com/obd', 'keeps a path prefix');
+  for (const bad of ['servidor.exemplo.ts.net:8642', 'ftp://exemplo.com', 'https://user:senha@exemplo.com', 'https://exemplo.com/?a=1', 'https://exemplo.com/#x', 'não é url']) {
+    assert.throws(() => parsePublicUrl(bad), /OBD_API_PUBLIC_URL inválido: .*https:\/\/servidor\.exemplo\.ts\.net:8642/, bad);
+  }
+});
+
+test('the ready banner shows only OBD_API_PUBLIC_URL when it is set', async () => {
+  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'obd-banner-'));
+  const script = path.join(ROOT, 'server', 'server.js');
+  const { spawn } = await import('node:child_process');
+  const child = spawn(process.execPath, [script], {
+    env: { ...process.env, PORT: '0', HOST: '0.0.0.0', OBD_API_DATA: dir, OBD_API_TOKEN: TOKEN, OBD_API_PUBLIC_URL: 'https://servidor.exemplo.ts.net:8642/' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let out = '';
+  try {
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`no banner in 10 s:\n${out}`)), 10_000);
+      child.stdout.on('data', (chunk) => {
+        out += chunk;
+        if (out.includes('Para parar')) {
+          clearTimeout(timer);
+          resolve();
+        }
+      });
+      child.stderr.on('data', (chunk) => (out += chunk));
+      child.once('exit', (code) => reject(new Error(`exited with ${code}:\n${out}`)));
+    });
+  } finally {
+    child.kill();
+    await fsp.rm(dir, { recursive: true, force: true });
+  }
+  assert.match(out, /Endereço do app: {3}https:\/\/servidor\.exemplo\.ts\.net:8642 {2}\(Ajustes → Integração\)/);
+  assert.match(out, /Endereço do bot: {3}https:\/\/servidor\.exemplo\.ts\.net:8642\/api\/v1\n/);
+  assert.match(out, /Especificação: {5}https:\/\/servidor\.exemplo\.ts\.net:8642\/api\/v1\/openapi\.json/);
+  assert.doesNotMatch(out, /Na rede local|Neste computador|192\.168/, 'no local addresses behind a proxy');
+  assert.doesNotMatch(out, new RegExp(TOKEN), 'the token is never printed');
 });
 
 test('parseIsoDate accepts ISO 8601 forms and rejects impossible dates', () => {

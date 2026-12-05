@@ -4,8 +4,10 @@
  *
  *   node server/server.js        → http://0.0.0.0:8642/api/v1 (reachable from the phone on the LAN)
  *
- * Environment: PORT (8642), HOST (0.0.0.0), OBD_API_TOKEN (overrides the token in config.json) and
- * OBD_API_DATA (data folder, default server/data; relative paths start at the project folder).
+ * Environment: PORT (8642), HOST (0.0.0.0), OBD_API_TOKEN (overrides the token in config.json),
+ * OBD_API_DATA (data folder, default server/data; relative paths start at the project folder) and
+ * OBD_API_PUBLIC_URL (the address the phone and the bot use, when the server sits behind Docker and
+ * Tailscale Serve: see deploy/docker and docs/SERVIDOR.md; the banner then shows only that address).
  * On the first run a random token is created, saved to <data>/config.json and printed once.
  *
  * Importing this module starts nothing: tests call startServer() in-process.
@@ -64,9 +66,36 @@ export function checkToken(token) {
 }
 
 /**
+ * Parses OBD_API_PUBLIC_URL, the address the phone and the bot use when the server sits behind a proxy
+ * (Tailscale Serve in front of a Docker container). A trailing "/" or "/api/v1" is dropped.
+ * @param {unknown} value
+ * @returns {string|null} e.g. "https://servidor.exemplo.ts.net:8642", or null when empty
+ * @throws {ConfigError} when it is not a plain http(s) address
+ */
+export function parsePublicUrl(value) {
+  const text = String(value ?? '').trim();
+  if (text === '') return null;
+  let url = null;
+  try {
+    url = new URL(text);
+  } catch {
+    // reported below
+  }
+  if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:') || url.username || url.password || url.search || url.hash) {
+    throw new ConfigError(
+      `OBD_API_PUBLIC_URL inválido: "${text.slice(0, 200)}". Use só o endereço, como https://servidor.exemplo.ts.net:8642`,
+    );
+  }
+  let pathname = url.pathname.replace(/\/+$/, '');
+  if (pathname.endsWith(API_BASE_PATH)) pathname = pathname.slice(0, -API_BASE_PATH.length);
+  return `${url.origin}${pathname}`;
+}
+
+/**
  * Reads the configuration from environment variables.
  * @param {Record<string, string|undefined>} [env=process.env]
- * @returns {{ port: number, host: string, dataDir: string, token: string|null }} token null = use config.json
+ * @returns {{ port: number, host: string, dataDir: string, token: string|null, publicUrl: string|null }}
+ *   token null = use config.json; publicUrl null = show the local addresses in the banner
  * @throws {ConfigError} with a pt-BR message
  */
 export function resolveConfig(env = process.env) {
@@ -80,7 +109,8 @@ export function resolveConfig(env = process.env) {
     const problem = checkToken(tokenText);
     if (problem) throw new ConfigError(`OBD_API_TOKEN inválido: ${problem}`);
   }
-  return { port, host, dataDir, token: tokenText || null };
+  const publicUrl = parsePublicUrl(env.OBD_API_PUBLIC_URL);
+  return { port, host, dataDir, token: tokenText || null, publicUrl };
 }
 
 /** Letters and digits that cannot be mistaken for one another on a phone keyboard (no 0/o, 1/l/i). */
@@ -364,6 +394,33 @@ function printReadyBanner(handle, config) {
   const base = (hostname) => `http://${hostname}:${handle.port}${API_BASE_PATH}`;
   const lines = ['', `  OBD Livre API ${API_VERSION} no ar.`];
   const wildcard = config.host === '0.0.0.0' || config.host === '::';
+  let spec = `${base(wildcard ? '127.0.0.1' : connectHost(config.host))}/openapi.json`;
+  if (config.publicUrl) {
+    // Behind Docker and Tailscale Serve the container's own addresses would mislead: show only the
+    // address the phone and the bot really use.
+    lines.push(
+      `   Endereço do app:   ${config.publicUrl}  (Ajustes → Integração)`,
+      `   Endereço do bot:   ${config.publicUrl}${API_BASE_PATH}`,
+    );
+    spec = `${config.publicUrl}${API_BASE_PATH}/openapi.json`;
+  } else {
+    pushLocalAddresses(lines, base, config, wildcard);
+  }
+  lines.push(
+    `   Especificação:     ${spec}`,
+    `   Dados:             ${handle.dataDir}`,
+    config.token
+      ? '   Token:             definido na variável OBD_API_TOKEN'
+      : `   Token:             em ${path.join(handle.dataDir, CONFIG_FILE)} (campo "token")`,
+    '',
+    '  Para parar, pressione Ctrl+C ou feche esta janela.',
+    '',
+  );
+  console.log(lines.join('\n'));
+}
+
+/** Banner lines with the addresses of this machine (the server runs straight on the PC). */
+function pushLocalAddresses(lines, base, config, wildcard) {
   // 127.0.0.1, not "localhost": on Windows "localhost" resolves to ::1 first, where this server
   // (IPv4) does not listen, and some clients do not retry on IPv4.
   if (wildcard || isLoopback(config.host)) lines.push(`   Neste computador:  ${base('127.0.0.1')}  (use este no bot)`);
@@ -392,17 +449,6 @@ function printReadyBanner(handle, config) {
   } else {
     lines.push(`   Endereço:          ${base(config.host.includes(':') ? `[${config.host}]` : config.host)}`);
   }
-  lines.push(
-    `   Especificação:     ${base(wildcard ? '127.0.0.1' : connectHost(config.host))}/openapi.json`,
-    `   Dados:             ${handle.dataDir}`,
-    config.token
-      ? '   Token:             definido na variável OBD_API_TOKEN'
-      : `   Token:             em ${path.join(handle.dataDir, CONFIG_FILE)} (campo "token")`,
-    '',
-    '  Para parar, pressione Ctrl+C ou feche esta janela.',
-    '',
-  );
-  console.log(lines.join('\n'));
 }
 
 function timestampedLog(line) {

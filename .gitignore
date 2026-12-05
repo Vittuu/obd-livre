@@ -4,6 +4,8 @@ node_modules/
 
 # OBD Livre API: data and token stay on the machine that runs it
 server/data/
+deploy/docker/.env
+*.env
 
 # Android build
 android/.gradle/

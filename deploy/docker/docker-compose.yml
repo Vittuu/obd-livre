@@ -1,0 +1,51 @@
+# OBD Livre API num servidor Linux com Docker (um computador sempre ligado).
+# Guia: docs/SERVIDOR.md. Instalação: bash deploy/docker/instalar.sh (ele cria as pastas e o token).
+#
+# Pastas (padrão no layout /srv; para outras, ponha as variáveis num .env ao lado deste arquivo,
+# que o instalar.sh já escreve):
+#   OBD_LIVRE_CODIGO   /srv/projects/active/obd-livre   este repositório (montado só para leitura)
+#   OBD_LIVRE_DADOS    /srv/data/obd-livre              db.json e as cópias diárias
+#   OBD_LIVRE_SEGREDO  /srv/secrets/obd-livre.env       OBD_API_TOKEN e OBD_API_PUBLIC_URL (600, fora do git)
+#
+# A porta fica presa ao 127.0.0.1 do servidor: celular e bot chegam pelo Tailscale Serve, com HTTPS:
+#   sudo tailscale serve --bg --https=8642 http://127.0.0.1:8642
+name: obd-livre
+
+services:
+  api:
+    image: node:24-slim
+    container_name: obd-livre-api
+    restart: unless-stopped
+    init: true
+    user: "${OBD_LIVRE_UID:-1000}:${OBD_LIVRE_GID:-1000}"
+    working_dir: /app
+    command: ["node", "server/server.js"]
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "8642"
+      OBD_API_DATA: /data
+      # Datas sem fuso (ex.: 2026-12-05T08:00) valem no horário deste fuso.
+      TZ: "${OBD_LIVRE_TZ:-America/Sao_Paulo}"
+    env_file:
+      - path: "${OBD_LIVRE_SEGREDO:-/srv/secrets/obd-livre.env}"
+        required: false
+    volumes:
+      - "${OBD_LIVRE_CODIGO:-/srv/projects/active/obd-livre}:/app:ro"
+      - "${OBD_LIVRE_DADOS:-/srv/data/obd-livre}:/data"
+    ports:
+      - "127.0.0.1:${OBD_LIVRE_PORTA:-8642}:8642"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8642/api/v1/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5m
+      timeout: 10s
+      start_period: 30s
+      start_interval: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "3"
