@@ -14,6 +14,7 @@ import {
   MIN_COVERAGE,
   LOW_COVERAGE,
   MAX_CALIBRATION_INTERVALS,
+  MAX_LISTED_INTERVALS,
   DEFAULT_PERIOD_DAYS,
 } from '../server/summary.js';
 
@@ -98,6 +99,10 @@ test('two full tanks with a partial fill-up in between: real consumption, cost p
     trips: {
       count: 3,
       distanceKm: 400,
+      carKm: null, // these trips carry no counter readings
+      kmWithoutApp: null,
+      kmWithoutAppBefore: null,
+      kmWithoutAppAfter: null,
       durationH: 1.5, // 3 × 1800 s
       estimatedFuel: 35,
       estimatedKmPerUnit: 11.43, // 400 / 35
@@ -108,6 +113,25 @@ test('two full tanks with a partial fill-up in between: real consumption, cost p
     fillups: { count: 3, liters: 75, total: 460, avgPricePerLiter: 6.133 }, // 460 / 75
     real: { kmPerUnit: 10, costPerKm: 0.625, intervals: 1 },
     calibration: { suggestedCorrection: 1.143, basedOnIntervals: 1, coverage: 1 },
+    intervals: [
+      {
+        from: nov(1),
+        to: nov(8),
+        status: 'ok',
+        trips: 3,
+        km: 400, // odometer 10400 − 10000
+        appKm: 400,
+        kmWithoutApp: 0,
+        fuel: 40,
+        estimatedFuel: 35,
+        kmPerUnit: 10,
+        total: 250,
+        costPerKm: 0.625,
+        coverage: 1,
+        reference: 'odometer',
+      },
+    ],
+    intervalsTotal: 1,
     warnings: [],
   });
 
@@ -131,7 +155,8 @@ test('two full tanks with a partial fill-up in between: real consumption, cost p
 });
 
 test('trips count in (A, B] by endedAt, and the period needs both full tanks inside it', () => {
-  const { fillups } = scenarioTwoFullTanks();
+  // Without odometer readings, so the km of the consumption are the trips' own.
+  const fillups = scenarioTwoFullTanks().fillups.map((fillup) => ({ ...fillup, odometerKm: null }));
   const trips = [
     trip(nov(1), 70, 6), // ends exactly at A: belongs to the interval before A
     trip(nov(2), 120, 10.5),
@@ -197,28 +222,36 @@ test(`intervals with less than ${MIN_INTERVAL_KM} km of trips are ignored, with 
   assert.ok(noTrips.warnings.some((w) => w.includes('não teve viagens registradas pelo app')), noTrips.warnings.join('\n'));
 });
 
-test(`coverage with odometers: warning below ${LOW_COVERAGE * 100}%, interval discarded below ${MIN_COVERAGE * 100}%`, () => {
+test(`km driven without the app by the odometer: the consumption uses the odometer km, the factor discounts them, under ${MIN_COVERAGE * 100}% the interval is discarded`, () => {
   const fillups = [
     fill(nov(1), 30, { odometerKm: 20000 }),
-    fill(nov(8), 40, { odometerKm: 20400 }), // 340 km of trips over 400 km of odometer: 85 %
+    fill(nov(8), 40, { odometerKm: 20400 }), // 340 km of trips over 400 km of odometer: 85 %, 60 km without the app
     fill(nov(15), 80, { odometerKm: 21400 }), // 400 km of trips over 1000 km of odometer: 40 %
   ];
   const trips = [trip(nov(3), 200, 17), trip(nov(6), 140, 13), trip(nov(10), 250, 21), trip(nov(13), 150, 14)];
   const summary = computeSummary({ trips, fillups, ...NOVEMBER });
-  // Only Nov 1 → Nov 8 counts: 340 km / 40 L = 8.5 km/L; factor 40 / 30 = 1.333.
-  assert.deepEqual(summary.real, { kmPerUnit: 8.5, costPerKm: null, intervals: 1 });
-  assert.deepEqual(summary.calibration, { suggestedCorrection: 1.333, basedOnIntervals: 1, coverage: 0.85 });
+  // Only Nov 1 → Nov 8 counts. The car drove 400 km on 40 L: 10 km/L. The app estimated 30 L for the
+  // 340 km it saw, which took about 40 × 340/400 = 34 L of the pump: factor 34 / 30 = 1.133.
+  assert.deepEqual(summary.real, { kmPerUnit: 10, costPerKm: null, intervals: 1 });
+  assert.deepEqual(summary.calibration, { suggestedCorrection: 1.133, basedOnIntervals: 1, coverage: 0.85 });
+  assert.deepEqual(
+    summary.intervals.map(({ status, km, appKm, kmWithoutApp, kmPerUnit, coverage, reference }) => ({ status, km, appKm, kmWithoutApp, kmPerUnit, coverage, reference })),
+    [
+      { status: 'ok', km: 400, appKm: 340, kmWithoutApp: 60, kmPerUnit: 10, coverage: 0.85, reference: 'odometer' },
+      { status: 'low_coverage', km: 1000, appKm: 400, kmWithoutApp: 600, kmPerUnit: null, coverage: 0.4, reference: 'odometer' },
+    ],
+  );
   const low = summary.warnings.find((w) => w.includes('85%'));
   assert.ok(low, summary.warnings.join('\n'));
-  assert.match(low, /trajetos sem o app/);
-  assert.match(low, /pior que o verdadeiro/);
+  assert.match(low, /cerca de 60 km sem o app \(pelo hodômetro; o app registrou 85% dos km do hodômetro\)/);
+  assert.match(low, /O consumo real já usa os km do carro, e o fator sugerido desconta esses trechos, mas fica menos confiável\./);
   const discarded = summary.warnings.find((w) => w.includes('40%'));
   assert.ok(discarded, summary.warnings.join('\n'));
   assert.match(discarded, /ficou fora do cálculo/);
   assert.match(discarded, /mínimo de 50%/);
 
   const calibration = computeCalibration({ trips, fillups });
-  assert.equal(calibration.suggestedCorrection, 1.333);
+  assert.equal(calibration.suggestedCorrection, 1.133);
   assert.equal(calibration.coverage, 0.85);
   assert.deepEqual(
     calibration.warnings.map((w) => w.includes('85%')),
@@ -233,44 +266,69 @@ test(`coverage with odometers: warning below ${LOW_COVERAGE * 100}%, interval di
     reason: 'O intervalo entre os dois tanques cheios não serve para calibrar: o app registrou menos de 50% dos km do hodômetro.',
   });
 
-  // Odometer readings that make no sense are reported instead of producing a coverage.
+  // Odometer readings that make no sense are reported and not used: the app's km are.
   const backwards = computeSummary({
     trips: trips.slice(0, 2),
     fillups: [fill(nov(1), 30, { odometerKm: 20500 }), fill(nov(8), 40, { odometerKm: 20400 })],
     ...NOVEMBER,
   });
   assert.equal(backwards.calibration.coverage, null);
+  assert.deepEqual(backwards.real, { kmPerUnit: 8.5, costPerKm: null, intervals: 1 }); // 340 km / 40 L
   assert.ok(backwards.warnings.some((w) => w.includes('não é maior que o do tanque cheio anterior')), backwards.warnings.join('\n'));
+  // Fewer odometer km than the app recorded (340 / 300 = 113 %): a typo, so the odometer is ignored.
   const tooHigh = computeSummary({
     trips: trips.slice(0, 2),
-    fillups: [fill(nov(1), 30, { odometerKm: 20000 }), fill(nov(8), 40, { odometerKm: 20300 })], // 340 / 300 = 113 %
+    fillups: [fill(nov(1), 30, { odometerKm: 20000 }), fill(nov(8), 40, { odometerKm: 20300 })],
     ...NOVEMBER,
   });
-  assert.equal(tooHigh.calibration.coverage, 1.13);
-  assert.ok(tooHigh.warnings.some((w) => w.includes('superam em 13%')), tooHigh.warnings.join('\n'));
+  assert.equal(tooHigh.calibration.coverage, null);
+  assert.deepEqual(tooHigh.real, { kmPerUnit: 8.5, costPerKm: null, intervals: 1 });
+  assert.ok(
+    tooHigh.warnings.some((w) => w.includes('(300 km) é menor que os 340 km registrados pelo app: confira as leituras')),
+    tooHigh.warnings.join('\n'),
+  );
+  // With the car's counter on the trips, the typo falls back to the counter.
+  const counted = [
+    { ...trips[0], carDistanceStartKm: 7000, carDistanceEndKm: 7200 },
+    { ...trips[1], carDistanceStartKm: 7200, carDistanceEndKm: 7340 },
+  ];
+  const fallback = computeSummary({
+    trips: counted,
+    fillups: [fill(nov(1), 30, { odometerKm: 20000 }), fill(nov(8), 40, { odometerKm: 20300 })],
+    ...NOVEMBER,
+  });
+  assert.equal(fallback.calibration.coverage, 1); // 340 / 340
+  assert.ok(fallback.warnings.some((w) => w.endsWith('O cálculo usou o contador do próprio carro.')), fallback.warnings.join('\n'));
 });
 
 test('without odometer readings on the fill-ups, the car counter the app records on each trip measures the coverage', () => {
   const fillups = [fill(nov(1), 30), fill(nov(8), 40)];
   // PID 31 counter: 5000 → 5100 on the first trip, 5200 → 5350 on the second, so 100 km were driven
   // without the app in between. The third trip has no reading and comes after the last one: it is
-  // left out of both figures. Coverage = (100 + 150) / (5350 − 5000) = 250 / 350 = 71 %.
+  // left out of the counter span. Coverage = (100 + 150) / (5350 − 5000) = 250 / 350 = 71 %.
   const trips = [
     trip(nov(2), 100, 8, { carDistanceStartKm: 5000, carDistanceEndKm: 5100 }),
     trip(nov(4), 150, 12, { carDistanceStartKm: 5200, carDistanceEndKm: 5350 }),
     trip(nov(6), 50, 4),
   ];
   const summary = computeSummary({ trips, fillups, ...NOVEMBER });
-  // All 300 km count for the consumption: 300 km / 40 L = 7.5 km/L; factor 40 / 24 = 1.667.
-  assert.deepEqual(summary.real, { kmPerUnit: 7.5, costPerKm: null, intervals: 1 });
-  assert.deepEqual(summary.calibration, { suggestedCorrection: 1.667, basedOnIntervals: 1, coverage: 0.71 });
+  // The car drove 350 km in the span plus the 50 km trip after it: 400 km / 40 L = 10 km/L. The app
+  // estimated 24 L for its 300 km, which took about 40 × 300/400 = 30 L: factor 30 / 24 = 1.25.
+  assert.deepEqual(summary.real, { kmPerUnit: 10, costPerKm: null, intervals: 1 });
+  assert.deepEqual(summary.calibration, { suggestedCorrection: 1.25, basedOnIntervals: 1, coverage: 0.71 });
   const low = summary.warnings.find((w) => w.includes('71%'));
   assert.ok(low, summary.warnings.join('\n'));
-  assert.match(low, /dos km contados pelo próprio carro: houve trajetos sem o app/);
+  assert.match(low, /cerca de 100 km sem o app \(pelo contador do próprio carro; o app registrou 71% dos km contados pelo próprio carro\)/);
   const [interval] = findIntervals(trips, fillups).intervals;
   assert.equal(interval.coverageSource, 'counter');
   assert.equal(interval.odometerKm, 350);
   assert.equal(interval.coverageKm, 250);
+  assert.equal(interval.km, 400);
+  assert.equal(interval.missingKm, 100);
+  // The same counter, over the trips of the period, gives the km of a route.
+  assert.equal(summary.trips.carKm, 400);
+  assert.equal(summary.trips.kmWithoutApp, 100);
+  assert.ok(summary.warnings.some((w) => w.startsWith('Entre as viagens do período, o carro rodou cerca de 100 km sem o app')), summary.warnings.join('\n'));
 
   // The odometer (PID A6) is preferred to the PID 31 counter when the car reports it.
   const withOdometer = [
@@ -311,6 +369,73 @@ test('without odometer readings on the fill-ups, the car counter the app records
     suggestedCorrection: null,
     reason: 'O intervalo entre os dois tanques cheios não serve para calibrar: o app registrou menos de 50% dos km contados pelo próprio carro.',
   });
+});
+
+test('a full tank without liters (not noted) still separates the tanks, and the intervals that need its liters stay out', () => {
+  // Nov 1 full 40 L → Nov 4 full, liters unknown → Nov 8 full 30 L. Without registering Nov 4, the
+  // two intervals would merge into 600 km / 30 L = 20 km/L, twice the truth.
+  const fillups = [fill(nov(1), 40, { total: 252 }), fill(nov(4), null, { total: 200 }), fill(nov(8), 30, { total: 189 })];
+  const trips = [trip(nov(2), 150, 15), trip(nov(3), 150, 15), trip(nov(6), 150, 15), trip(nov(7), 150, 15)];
+  const summary = computeSummary({ trips, fillups, ...NOVEMBER });
+  // Nov 1 → Nov 4 needs the Nov 4 liters: out. Nov 4 → Nov 8: 300 km / 30 L = 10 km/L, R$ 189 / 300 km.
+  assert.deepEqual(summary.real, { kmPerUnit: 10, costPerKm: 0.63, intervals: 1 });
+  assert.deepEqual(summary.intervals.map(({ status, fuel, kmPerUnit }) => ({ status, fuel, kmPerUnit })), [
+    { status: 'unknown_liters', fuel: null, kmPerUnit: null },
+    { status: 'ok', fuel: 30, kmPerUnit: 10 },
+  ]);
+  assert.ok(summary.warnings.some((w) => /ficou fora do cálculo: o abastecimento de 04\/11\/2026 \d\d:\d\d está sem os litros\./.test(w)), summary.warnings.join('\n'));
+  // Totals: the money of the fill-up without liters counts, its liters (unknown) and price do not.
+  assert.deepEqual(summary.fillups, { count: 3, liters: 70, total: 641, avgPricePerLiter: 6.3 }); // (252 + 189) / 70
+  assert.ok(summary.warnings.some((w) => w.startsWith('1 abastecimento do período sem os litros')), summary.warnings.join('\n'));
+
+  // Only that interval: no suggestion, and the reason says why.
+  assert.deepEqual(computeCalibration({ trips: trips.slice(0, 2), fillups: fillups.slice(0, 2) }), {
+    suggestedCorrection: null,
+    reason: 'O intervalo entre os dois tanques cheios não serve para calibrar: há abastecimento sem os litros.',
+  });
+  // A partial fill-up without liters spoils its interval too.
+  const partial = [fill(nov(1), 40), fill(nov(3), null, { fullTank: false }), fill(nov(8), 30)];
+  assert.equal(findIntervals(trips, partial).intervals[0].status, 'unknown_liters');
+});
+
+test('closing a route: the car counter gives the km, including the driving with the app off, and the edges are reported', () => {
+  const day = (hour, minute = 0) => `2026-11-10T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00.000Z`;
+  const leg = (startH, endH, km, counterStart, counterEnd) =>
+    trip(day(endH), km, km / 10, { startedAt: day(startH), durationS: (endH - startH) * 3600, carDistanceStartKm: counterStart, carDistanceEndKm: counterEnd });
+  const trips = [
+    leg(7, 8, 20, 1000, 1020), // before the route
+    // 15 km driven with the app off (1020 → 1035) between 08:00 and 09:00
+    leg(9, 10, 30, 1035, 1065), // route starts
+    leg(11, 12, 25, 1065, 1090),
+    // 12 km with the app off (1090 → 1102)
+    leg(13, 14, 18, 1102, 1120), // route ends at 15:00
+    // 9 km with the app off after the route (1120 → 1129)
+    leg(16, 17, 10, 1129, 1139),
+  ];
+  const route = computeSummary({ trips, fillups: [], from: day(8, 30), to: day(15) });
+  assert.equal(route.trips.count, 3);
+  assert.equal(route.trips.distanceKm, 73); // what the app recorded
+  assert.equal(route.trips.carKm, 85); // 1120 − 1035: includes the 12 km between trips
+  assert.equal(route.trips.kmWithoutApp, 12);
+  assert.equal(route.trips.kmWithoutAppBefore, 15); // 1035 − 1020, may be partly inside the route
+  assert.equal(route.trips.kmWithoutAppAfter, 9); // 1129 − 1120
+  assert.ok(route.warnings.some((w) => w.startsWith('Entre as viagens do período, o carro rodou cerca de 12 km sem o app')), route.warnings.join('\n'));
+  assert.ok(route.warnings.some((w) => w.startsWith('Antes da primeira viagem do período') && w.includes('cerca de 15 km')), route.warnings.join('\n'));
+  assert.ok(route.warnings.some((w) => w.startsWith('Depois da última viagem do período') && w.includes('cerca de 9 km')), route.warnings.join('\n'));
+
+  // A window that starts with its first trip cannot contain driving before it. `to` is exclusive: the
+  // 13:00–14:00 trip ends at `to` and belongs to the next window, so the 12 km before it are an edge.
+  const tight = computeSummary({ trips, fillups: [], from: day(9), to: day(14) });
+  assert.equal(tight.trips.count, 2);
+  assert.equal(tight.trips.kmWithoutAppBefore, null);
+  assert.equal(tight.trips.kmWithoutAppAfter, 12);
+  // Without counters on the trips there is nothing to compare.
+  const plain = trips.map(({ carDistanceStartKm, carDistanceEndKm, ...rest }) => rest);
+  const noCounter = computeSummary({ trips: plain, fillups: [], from: day(8, 30), to: day(15) });
+  assert.deepEqual(
+    [noCounter.trips.carKm, noCounter.trips.kmWithoutApp, noCounter.trips.kmWithoutAppBefore, noCounter.trips.kmWithoutAppAfter],
+    [null, null, null, null],
+  );
 });
 
 test(`the suggestion divides each trip by its own correction and km-weights the ${MAX_CALIBRATION_INTERVALS} most recent intervals`, () => {
@@ -379,6 +504,10 @@ test('GNV: amounts in m³, and records in liters are left out of the fuel figure
     trips: {
       count: 2,
       distanceKm: 280,
+      carKm: null,
+      kmWithoutApp: null,
+      kmWithoutAppBefore: null,
+      kmWithoutAppAfter: null,
       durationH: 1,
       estimatedFuel: 20,
       estimatedKmPerUnit: 14,
@@ -389,6 +518,25 @@ test('GNV: amounts in m³, and records in liters are left out of the fuel figure
     fillups: { count: 3, liters: 28, total: 203, avgPricePerLiter: 5 }, // money counts every fuel; m³ only GNV
     real: { kmPerUnit: 17.5, costPerKm: 0.286, intervals: 1 },
     calibration: { suggestedCorrection: 0.8, basedOnIntervals: 1, coverage: null },
+    intervals: [
+      {
+        from: nov(1),
+        to: nov(6),
+        status: 'ok',
+        trips: 2,
+        km: 280, // no odometer and no counter: the app's km
+        appKm: 280,
+        kmWithoutApp: null,
+        fuel: 16,
+        estimatedFuel: 20,
+        kmPerUnit: 17.5,
+        total: 80,
+        costPerKm: 0.286,
+        coverage: null,
+        reference: null,
+      },
+    ],
+    intervalsTotal: 1,
     warnings: [
       'Há 1 abastecimento em litros no período: as quantidades de combustível, o consumo e o fator consideram só m³ (GNV).',
     ],
@@ -457,6 +605,10 @@ test('null cases come with reasons in Portuguese', () => {
     trips: {
       count: 0,
       distanceKm: 0,
+      carKm: null,
+      kmWithoutApp: null,
+      kmWithoutAppBefore: null,
+      kmWithoutAppAfter: null,
       durationH: 0,
       estimatedFuel: 0,
       estimatedKmPerUnit: null,
@@ -467,6 +619,8 @@ test('null cases come with reasons in Portuguese', () => {
     fillups: { count: 0, liters: 0, total: 0, avgPricePerLiter: null },
     real: null,
     calibration: null,
+    intervals: [],
+    intervalsTotal: 0,
     warnings: [
       'Não há abastecimentos com tanque cheio no período. O consumo real precisa de dois abastecimentos completando o tanque (até a bomba desarmar).',
     ],
@@ -491,6 +645,10 @@ test('period totals: [from, to) bounds, missing values and fill-ups without a pr
   assert.deepEqual(summary.trips, {
     count: 3,
     distanceKm: 60,
+    carKm: null,
+    kmWithoutApp: null,
+    kmWithoutAppBefore: null,
+    kmWithoutAppAfter: null,
     durationH: 1.25, // 600 s + 45 min (from the timestamps) + 1200 s
     estimatedFuel: 3.5,
     estimatedKmPerUnit: 11.43, // (10 + 30) km / 3.5 L: the trip without an estimate stays out of both sides
@@ -508,6 +666,33 @@ test('period totals: [from, to) bounds, missing values and fill-ups without a pr
   assert.throws(() => computeSummary({ from: 'ontem', to }), RangeError);
   assert.throws(() => computeSummary(), RangeError);
   assert.equal(DEFAULT_PERIOD_DAYS, 30);
+});
+
+test('each interval gets exactly the trips with endedAt in (A, B], in input order, also with ties and shuffled input', () => {
+  // A small deterministic generator (no Math.random), so a failure is reproducible.
+  let seed = 12345;
+  const next = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const base = Date.parse('2026-01-01T00:00:00Z');
+  const fillups = Array.from({ length: 40 }, (_, i) =>
+    fill(new Date(base + i * 36e5 * 7 + Math.floor(next() * 3) * 36e5).toISOString(), 10 + Math.round(next() * 30), { fullTank: next() > 0.3 }),
+  );
+  const trips = Array.from({ length: 600 }, () => {
+    // Many trips end exactly at a fill-up time, the boundary case.
+    const end = next() < 0.2 ? Date.parse(fillups[Math.floor(next() * fillups.length)].date) : base + Math.floor(next() * 40 * 7 * 36e5);
+    return trip(new Date(end).toISOString(), Math.round(next() * 300) / 10, Math.round(next() * 30) / 10);
+  });
+  const { intervals } = findIntervals(trips, fillups);
+  assert.ok(intervals.length > 10);
+  for (const interval of intervals) {
+    const expected = trips.filter((t) => Date.parse(t.endedAt) > interval.fromMs && Date.parse(t.endedAt) <= interval.toMs);
+    assert.equal(interval.tripCount, expected.length);
+    assert.equal(interval.distanceKm, expected.reduce((total, t) => total + t.distanceKm, 0), 'same sum, same order');
+  }
+  // GET /summary lists the 10 most recent intervals and says how many there are.
+  const summary = computeSummary({ trips, fillups, from: '2025-12-01T00:00:00Z', to: '2027-01-01T00:00:00Z' });
+  assert.equal(summary.intervalsTotal, intervals.length);
+  assert.equal(summary.intervals.length, MAX_LISTED_INTERVALS);
+  assert.equal(summary.intervals.at(-1).to, new Date(intervals.at(-1).toMs).toISOString());
 });
 
 test('round() rounds half away from zero despite binary noise', () => {

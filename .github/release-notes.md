@@ -10,6 +10,8 @@ Antes de conectar:
 - ligue a ignição;
 - feche outros apps de OBD (Car Scanner, Torque…): o adaptador só conversa com um app por vez.
 
-Versões novas instalam por cima desta, sem perder gravações e ajustes.
+Versões novas instalam por cima desta, sem perder gravações e ajustes. **Exceção:** se o celular tem a
+v0.2.1 (a primeira versão), desinstale-a uma vez antes de instalar esta, porque a chave de assinatura
+mudou. Exporte antes as gravações que quiser guardar.
 
 Sem anúncios, sem cadastro e sem internet: os dados ficam só no seu celular. As exportações (CSV para Excel, JSON) vão para **Downloads/OBD Livre**.

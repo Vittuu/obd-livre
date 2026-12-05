@@ -37,23 +37,20 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      # Same debug key on every build, so a new APK installs over the previous one (keeps the data).
-      # Only used while the permanent key (KEYSTORE_* secrets) is not configured; manter-chave.yml
-      # touches this cache weekly so it is not evicted.
-      - name: Chave de assinatura de depuração (cache)
-        id: debugkey
-        if: env.HAS_KEYSTORE != 'true'
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: obd-livre-debug-keystore-v1
-
-      - name: Chave de assinatura definitiva (opcional, via secrets)
+      # The permanent signing key, kept in the repository secrets by tools/criar-chave-assinatura.ps1.
+      # Android installs an update over the installed app only when both are signed with the same key.
+      - name: Chave de assinatura definitiva
         if: env.HAS_KEYSTORE == 'true'
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/obd-livre.jks"
+          if ! keytool -list -keystore "$RUNNER_TEMP/obd-livre.jks" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null; then
+            echo "::error::Os secrets KEYSTORE_PASSWORD e KEY_ALIAS não abrem a chave guardada em KEYSTORE_BASE64. Rode tools/criar-chave-assinatura.ps1 de novo."
+            exit 1
+          fi
           echo "OBD_KEYSTORE=$RUNNER_TEMP/obd-livre.jks" >> "$GITHUB_ENV"
 
       - name: Compilar o APK
@@ -74,16 +71,14 @@ jobs:
           name: obd-livre-apk-${{ github.run_number }}
           path: obd-livre.apk
 
-      # Never publish an APK signed with a different key than the installed one: Android would refuse
-      # the update and the user would have to uninstall (losing recordings and settings).
-      - name: Conferir a chave de assinatura
-        if: github.ref == 'refs/heads/main' && env.HAS_KEYSTORE != 'true' && steps.debugkey.outputs.cache-hit != 'true' && github.run_number != 1
-        run: |
-          echo "::error::A chave de assinatura em cache sumiu. Publicar agora geraria um APK que não instala por cima da versão atual. Configure a chave definitiva (secrets KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS e KEY_PASSWORD) — veja tools/criar-chave-assinatura.ps1."
-          exit 1
+      # Without the permanent key the APK is signed with a throwaway debug key: it would not install
+      # over the published versions, so it is kept only as a build artifact, never published.
+      - name: Sem chave definitiva, sem publicação
+        if: env.HAS_KEYSTORE != 'true'
+        run: echo "::warning::APK compilado, mas não publicado em Releases porque falta a chave de assinatura definitiva. Rode tools/criar-chave-assinatura.ps1 uma vez; ele grava a chave nos secrets e dispara este build de novo."
 
       - name: Publicar em Releases
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && env.HAS_KEYSTORE == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

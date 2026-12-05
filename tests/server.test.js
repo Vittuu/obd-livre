@@ -18,6 +18,12 @@ import {
   DEFAULT_DATA_DIR,
   DEFAULT_PORT,
   DEFAULT_HOST,
+  describeBusyPort,
+  lanAddresses,
+  isTailscaleAddress,
+  newToken,
+  nodeVersionProblem,
+  MIN_NODE_MAJOR,
 } from '../server/server.js';
 import { ROUTES, parseIsoDate } from '../server/api.js';
 import { createOpenApiDocument, API_VERSION, FUEL_CODES, TRIP_METHODS } from '../server/openapi.js';
@@ -238,7 +244,7 @@ test('GET /health and HEAD /health answer without a token', async () => {
   const server = await start();
   const health = await server.api('/health', { token: null });
   assert.equal(health.status, 200);
-  assert.deepEqual(health.json, { ok: true, service: 'obd-livre-api', version: '1.0.0' });
+  assert.deepEqual(health.json, { ok: true, service: 'obd-livre-api', version: '1.1.0' });
   assert.equal(health.headers.get('content-type'), 'application/json; charset=utf-8');
   assert.equal(health.headers.get('cache-control'), 'no-store');
   const head = await server.api('/health', { method: 'HEAD', token: null });
@@ -384,7 +390,16 @@ test('CORS: preflight answers 204 without a token and allows the Authorization h
 
 test('unknown routes answer 404, known routes with another method 405 with Allow', async () => {
   const server = await start();
-  for (const route of ['/', '/favicon.ico', '/api', '/api/v1', '/api/v1/nada', '/api/v2/health', '/api/v1/trips/a/b']) {
+  // The address the server prints, opened in a browser, says the API is there (no token needed).
+  for (const route of ['/', '/api/v1', '/api/v1/']) {
+    const res = await rawRequest(server.port, { path: route });
+    assert.equal(res.status, 200, route);
+    const body = JSON.parse(res.text);
+    assert.equal(body.service, 'obd-livre-api');
+    assert.match(body.message, /Ajustes → Integração/);
+    assert.match(res.headers['content-type'], /charset=utf-8/);
+  }
+  for (const route of ['/favicon.ico', '/api', '/api/v1/nada', '/api/v2/health', '/api/v1/trips/a/b']) {
     const res = await request(`${server.origin}${route}`);
     assert.equal(res.status, 404, route);
     assert.equal(res.json.error.code, 'not_found');
@@ -553,11 +568,11 @@ test('malformed bodies are 400 with a Portuguese message and never crash the ser
   // curl -d sends application/x-www-form-urlencoded by default: a JSON body is accepted anyway; a BOM too.
   const curlLike = await server.api('/fillups', {
     method: 'POST',
-    body: '{"liters": 10}',
+    body: '{"liters": 10, "fullTank": true}',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
   });
   assert.equal(curlLike.status, 201);
-  assert.equal((await server.api('/fillups', { method: 'POST', body: '﻿{"liters": 11}' })).status, 201);
+  assert.equal((await server.api('/fillups', { method: 'POST', body: '﻿{"liters": 11, "fullTank": false}' })).status, 201);
   assert.equal((await server.api('/health', { token: null })).status, 200);
 });
 
@@ -571,8 +586,8 @@ test('bodies over 1 MB get 413 and the server keeps working', async () => {
   assert.equal((await server.api('/trips')).json.count, 0);
 
   // Exactly at the limit is still read (and then validated).
-  const padding = 1024 * 1024 - JSON.stringify({ liters: 5, note: '' }).length;
-  const atLimit = await server.api('/fillups', { method: 'POST', body: JSON.stringify({ liters: 5, note: ' '.repeat(padding) }) });
+  const padding = 1024 * 1024 - JSON.stringify({ liters: 5, fullTank: true, note: '' }).length;
+  const atLimit = await server.api('/fillups', { method: 'POST', body: JSON.stringify({ liters: 5, fullTank: true, note: ' '.repeat(padding) }) });
   assert.equal(atLimit.status, 201);
 
   // A declared Content-Length far above the limit is refused right after the headers.
@@ -608,7 +623,7 @@ test('bodies over 1 MB get 413 and the server keeps working', async () => {
 test('POST /fillups computes total or pricePerLiter, generates ids and applies the defaults', async () => {
   const server = await start();
   const before = Date.now();
-  const byTotal = await server.api('/fillups', { method: 'POST', body: { liters: 38.5, total: 245.06, fuel: 'Etanol' } });
+  const byTotal = await server.api('/fillups', { method: 'POST', body: { liters: 38.5, total: 245.06, fuel: 'Etanol', fullTank: true } });
   assert.equal(byTotal.status, 201);
   assert.match(byTotal.json.id, UUID);
   assert.equal(byTotal.json.pricePerLiter, 6.365, '245.06 / 38.5 = 6.3652 → 3 decimals, like the pump');
@@ -624,18 +639,32 @@ test('POST /fillups computes total or pricePerLiter, generates ids and applies t
   assert.equal(byPrice.json.pricePerLiter, 6.299);
   assert.equal(byPrice.json.fullTank, false);
 
-  const both = await server.api('/fillups', { method: 'POST', body: { liters: 30, total: 180, pricePerLiter: 6.5 } });
+  const both = await server.api('/fillups', { method: 'POST', body: { liters: 30, total: 180, pricePerLiter: 6.5, fullTank: true } });
   assert.equal(both.json.total, 180, 'with both, both are kept as sent (e.g. an app discount)');
   assert.equal(both.json.pricePerLiter, 6.5);
 
-  const neither = await server.api('/fillups', { method: 'POST', body: { liters: 12.5, fuel: 'gnv' } });
+  const neither = await server.api('/fillups', { method: 'POST', body: { liters: 12.5, fuel: 'gnv', fullTank: true } });
   assert.equal(neither.json.total, null);
   assert.equal(neither.json.pricePerLiter, null);
 
-  // An explicit id makes the POST idempotent; an update without date keeps the stored date.
+  // Liters not noted: registered with liters null (the money still counts).
+  const unknown = await server.api('/fillups', { method: 'POST', body: { liters: null, total: 200, fullTank: true } });
+  assert.equal(unknown.status, 201);
+  assert.deepEqual([unknown.json.liters, unknown.json.total, unknown.json.pricePerLiter], [null, 200, null]);
+
+  // An explicit id makes the POST idempotent; an update changes only what it sends.
   const first = await server.api('/fillups', {
     method: 'POST',
-    body: { id: 'abastecimento-1', date: '2026-12-05T18:20:00-03:00', liters: 38.5, total: 245.06, odometerKm: 48210, station: ' Posto X ', note: 'texto livre' },
+    body: {
+      id: 'abastecimento-1',
+      date: '2026-12-05T18:20:00-03:00',
+      liters: 38.5,
+      total: 245.06,
+      fullTank: false,
+      odometerKm: 48210,
+      station: ' Posto X ',
+      note: 'texto livre',
+    },
   });
   assert.equal(first.status, 201);
   assert.equal(first.json.date, '2026-12-05T21:20:00.000Z');
@@ -643,19 +672,37 @@ test('POST /fillups computes total or pricePerLiter, generates ids and applies t
   assert.equal(first.json.odometerKm, 48210);
   const again = await server.api('/fillups', { method: 'POST', body: { id: 'abastecimento-1', liters: 39 } });
   assert.equal(again.status, 200);
-  assert.equal(again.json.date, '2026-12-05T21:20:00.000Z');
-  assert.equal(again.json.liters, 39);
-  assert.equal(again.json.total, null, 'the record is replaced by the new version');
-  assert.equal(again.json.station, null);
-  const dateOnly = await server.api('/fillups', { method: 'POST', body: { id: 'so-data', date: '2026-12-05', liters: 5 } });
-  assert.equal(dateOnly.json.date, new Date(2026, 11, 5).toISOString(), 'date only = local midnight');
+  const { receivedAt, ...corrected } = again.json;
+  assert.deepEqual(corrected, {
+    id: 'abastecimento-1',
+    date: '2026-12-05T21:20:00.000Z',
+    liters: 39,
+    total: 245.06, // the amount paid stays…
+    pricePerLiter: 6.284, // …and the price follows the corrected liters: 245.06 / 39
+    fuel: null,
+    fullTank: false, // a partial fill-up stays partial
+    odometerKm: 48210,
+    station: 'Posto X',
+    note: 'texto livre',
+  });
+  const cleared = await server.api('/fillups', { method: 'POST', body: { id: 'abastecimento-1', note: null, total: 250 } });
+  assert.deepEqual([cleared.json.note, cleared.json.total, cleared.json.pricePerLiter, cleared.json.station], [null, 250, 6.41, 'Posto X']);
+
+  // The time decides which trips belong to each tank: a date alone is refused.
+  const dateOnly = await server.api('/fillups', { method: 'POST', body: { id: 'so-data', date: '2026-12-05', liters: 5, fullTank: true } });
+  assert.equal(dateOnly.status, 400);
+  assert.equal(dateOnly.json.error.field, 'date');
+  assert.match(dateOnly.json.error.message, /hora do abastecimento/);
   assert.equal((await server.api('/fillups')).json.count, 6);
 });
 
 test('POST /fillups validation', async () => {
   const server = await start();
   const cases = [
-    [{}, 'liters', /^O campo liters é obrigatório\.$/],
+    [{}, 'liters', /^O campo liters é obrigatório\. Se os litros não foram anotados, envie "liters": null\.$/],
+    [{ liters: 10 }, 'fullTank', /fullTank: true se encheu até a bomba desarmar, false se foi parcial/],
+    [{ liters: 10, fullTank: null }, 'fullTank', /fullTank/],
+    [{ liters: 10, fullTank: true, date: ' 2026-12-05 ' }, 'date', /hora do abastecimento/],
     [{ liters: 0 }, 'liters', /maior que 0/],
     [{ liters: -5 }, 'liters', /maior que 0/],
     [{ liters: '38,5' }, 'liters', /ponto decimal/],
@@ -702,6 +749,9 @@ test('GET /trips and /fillups list newest first, filter by [from, to) and honor 
   const limited = await server.api('/trips?limit=2');
   assert.deepEqual(ids(limited), ['l-3', 'l-1']);
   assert.equal(limited.json.count, 2);
+  assert.equal(limited.json.hasMore, true, 'there are 4 trips: the bot knows the list was cut');
+  assert.equal((await server.api('/trips?limit=4')).json.hasMore, false);
+  assert.equal((await server.api('/trips')).json.hasMore, false);
   const midnight = new Date(2026, 10, 3).getTime(); // date-only values are local midnight
   const expected = ends
     .map((endedAt, index) => ({ endedAt, id: `l-${index}` }))
@@ -732,7 +782,7 @@ test('GET /trips and /fillups list newest first, filter by [from, to) and honor 
   assert.equal((await server.api('/trips?limit=1000&from=&outro=1')).status, 200, 'empty and unknown parameters are ignored');
 
   for (const [index, date] of ['2026-11-01T12:00:00Z', '2026-11-05T12:00:00Z', '2026-11-03T12:00:00Z'].entries()) {
-    await server.api('/fillups', { method: 'POST', body: { id: `fl-${index}`, date, liters: 10 + index } });
+    await server.api('/fillups', { method: 'POST', body: { id: `fl-${index}`, date, liters: 10 + index, fullTank: true } });
   }
   const fillups = await server.api('/fillups?from=2026-11-02T00:00:00Z&limit=1');
   assert.deepEqual(
@@ -749,7 +799,7 @@ test('GET /trips and /fillups list newest first, filter by [from, to) and honor 
 test('DELETE removes trips and fill-ups by id; unknown ids are 404', async () => {
   const server = await start();
   await server.api('/trips', { method: 'POST', body: TRIP });
-  await server.api('/fillups', { method: 'POST', body: { id: 'f-apagar', liters: 20 } });
+  await server.api('/fillups', { method: 'POST', body: { id: 'f-apagar', liters: 20, fullTank: true } });
 
   const deleted = await server.api(`/trips/${TRIP.id}`, { method: 'DELETE' });
   assert.equal(deleted.status, 200);
@@ -777,9 +827,9 @@ test('GET /summary and /calibration compute real consumption from the stored dat
   const now = Date.now();
   const daysAgo = (days) => new Date(now - days * DAY_MS).toISOString();
   const fillups = [
-    { id: 'a', date: daysAgo(10), liters: 35, total: 210, odometerKm: 10000 },
+    { id: 'a', date: daysAgo(10), liters: 35, total: 210, fullTank: true, odometerKm: 10000 },
     { id: 'b', date: daysAgo(6), liters: 15, total: 93, fullTank: false },
-    { id: 'c', date: daysAgo(2), liters: 25, total: 157, odometerKm: 10400 },
+    { id: 'c', date: daysAgo(2), liters: 25, total: 157, fullTank: true, odometerKm: 10400 },
   ];
   for (const body of fillups) assert.equal((await server.api('/fillups', { method: 'POST', body })).status, 201);
   for (const [days, distanceKm, fuelUsed] of [[9, 120, 10.5], [7, 130, 11.5], [3, 150, 13]]) {
@@ -832,7 +882,7 @@ test('GET /calibration without enough data explains why', async () => {
   assert.deepEqual(Object.keys(empty.json), ['suggestedCorrection', 'reason']);
   assert.equal(empty.json.suggestedCorrection, null);
   assert.match(empty.json.reason, /Ainda não há abastecimentos registrados/);
-  await server.api('/fillups', { method: 'POST', body: { liters: 40 } });
+  await server.api('/fillups', { method: 'POST', body: { liters: 40, fullTank: true } });
   assert.match((await server.api('/calibration')).json.reason, /Só há um abastecimento com tanque cheio/);
 });
 
@@ -844,7 +894,7 @@ test('writes are serialized: concurrent requests lose nothing and duplicate noth
   const results = await Promise.all([
     ...Array.from({ length: 20 }, (_, index) => server.api('/trips', { method: 'POST', body: { ...TRIP, id: `par-${index}` } })),
     ...Array.from({ length: 5 }, () => server.api('/trips', { method: 'POST', body: { ...TRIP, id: 'mesmo-id' } })),
-    ...Array.from({ length: 5 }, (_, index) => server.api('/fillups', { method: 'POST', body: { liters: 10 + index } })),
+    ...Array.from({ length: 5 }, (_, index) => server.api('/fillups', { method: 'POST', body: { liters: 10 + index, fullTank: true } })),
   ]);
   assert.ok(results.every((res) => res.status === 200 || res.status === 201));
   assert.equal(results.slice(20, 25).filter((res) => res.status === 201).length, 1, 'only the first one creates');
@@ -858,7 +908,7 @@ test('data survives a restart; db.json has one record per line and no leftover t
   const dataDir = await makeDataDir();
   const first = await start({ dataDir });
   assert.equal((await first.api('/trips', { method: 'POST', body: TRIP })).status, 201);
-  assert.equal((await first.api('/fillups', { method: 'POST', body: { id: 'f-1', liters: 30, total: 180 } })).status, 201);
+  assert.equal((await first.api('/fillups', { method: 'POST', body: { id: 'f-1', liters: 30, total: 180, fullTank: true } })).status, 201);
   await first.close();
   await first.close(); // idempotent
 
@@ -879,32 +929,44 @@ test('data survives a restart; db.json has one record per line and no leftover t
   assert.equal((await second.api('/trips', { method: 'POST', body: TRIP })).status, 200, 'still the same id after a restart');
 });
 
-test('a corrupt db.json is kept as db.json.corrupt-<timestamp> and the server starts empty', async () => {
+test('a damaged db.json stops the server with instructions and is left untouched; an empty one starts empty', async () => {
   const broken = [
-    '{"version": 1, "trips": [',
-    '{"version": 1, "trips": {}, "fillups": []}',
-    '{"version": 2, "trips": [], "fillups": []}',
-    '{"version": 1, "trips": [{"distanceKm": 5}], "fillups": []}',
-    '[]',
-    '',
+    ['{"version": 1, "trips": [', /não é um JSON válido/],
+    ['{"version": 1, "trips": {}, "fillups": []}', /lista "trips" é inválida/],
+    ['{"version": 2, "trips": [], "fillups": []}', /versão 2 desconhecida/],
+    ['{"version": 1, "trips": [{"distanceKm": 5}], "fillups": []}', /registro sem "id"/],
+    ['{"version": 1, "trips": [], "fillups": [{"liters": 5}]}', /lista "fillups"/],
+    ['[]', /não é um objeto/],
   ];
-  for (const content of broken) {
+  for (const [content, problem] of broken) {
     const dataDir = await makeDataDir();
-    await fsp.writeFile(path.join(dataDir, 'db.json'), content);
-    const server = await start({ dataDir });
-    assert.ok(
-      server.lines.some((line) => line.includes('corrompido') && line.includes('db.json.corrupt-')),
-      `${JSON.stringify(content)} → ${server.lines.join('\n')}`,
-    );
-    const backups = (await fsp.readdir(dataDir)).filter((name) => name.startsWith('db.json.corrupt-'));
-    assert.equal(backups.length, 1);
-    assert.match(backups[0], /^db\.json\.corrupt-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/);
-    assert.equal(await fsp.readFile(path.join(dataDir, backups[0]), 'utf8'), content, 'the original content is kept');
-    assert.equal((await server.api('/trips')).json.count, 0);
-    assert.equal((await server.api('/trips', { method: 'POST', body: TRIP })).status, 201);
-    assert.equal(JSON.parse(await fsp.readFile(path.join(dataDir, 'db.json'), 'utf8')).trips.length, 1);
-    await server.close();
+    const file = path.join(dataDir, 'db.json');
+    await fsp.writeFile(file, content);
+    await assert.rejects(startServer({ port: 0, host: '127.0.0.1', dataDir, token: TOKEN, log: () => {} }), (err) => {
+      assert.equal(err.name, 'CorruptDatabaseError', content);
+      assert.match(err.message, problem, content);
+      assert.match(err.message, /O servidor não foi iniciado, para não perder nada/);
+      assert.match(err.message, /não há cópia de segurança/);
+      assert.match(err.message, /renomeie o db\.json para db\.json\.velho/);
+      return true;
+    });
+    assert.equal(await fsp.readFile(file, 'utf8'), content, 'the file is left as it was');
+    assert.deepEqual(await fsp.readdir(dataDir), ['db.json'], 'nothing else is written');
   }
+  // With a daily copy next to it, the message points to the most recent one.
+  const withCopies = await makeDataDir();
+  await fsp.writeFile(path.join(withCopies, 'db.json'), '{"trips": [');
+  await fsp.writeFile(path.join(withCopies, 'db.json.bak-2026-12-01'), '{}');
+  await fsp.writeFile(path.join(withCopies, 'db.json.bak-2026-12-04'), '{}');
+  await assert.rejects(startServer({ port: 0, host: '127.0.0.1', dataDir: withCopies, token: TOKEN, log: () => {} }), /cópia de segurança mais recente \(db\.json\.bak-2026-12-04/);
+
+  // An empty file has nothing to lose: the server starts with no data.
+  const emptyDir = await makeDataDir();
+  await fsp.writeFile(path.join(emptyDir, 'db.json'), '  \n');
+  const empty = await start({ dataDir: emptyDir });
+  assert.equal((await empty.api('/trips')).json.count, 0);
+  assert.equal((await empty.api('/trips', { method: 'POST', body: TRIP })).status, 201);
+  await empty.close();
 
   // A file saved by Notepad with a BOM is not corrupt.
   const dataDir = await makeDataDir();
@@ -928,11 +990,39 @@ test('a corrupt db.json is kept as db.json.corrupt-<timestamp> and the server st
   await legacy.close();
 });
 
+test('before the first write of the day, db.json is copied to db.json.bak-<date>; 7 copies are kept', async () => {
+  const dataDir = await makeDataDir();
+  const day = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  const original = JSON.stringify({ version: 1, trips: [], fillups: [{ id: 'f-antigo', date: '2026-11-01T12:00:00.000Z', liters: 30 }] });
+  await fsp.writeFile(path.join(dataDir, 'db.json'), original);
+  for (let d = 1; d <= 8; d++) await fsp.writeFile(path.join(dataDir, `db.json.bak-2026-11-0${d}`), '{}');
+  const server = await start({ dataDir });
+  assert.equal((await server.api('/fillups', { method: 'POST', body: { id: 'f-novo', liters: 20, fullTank: true } })).status, 201);
+  assert.equal((await server.api('/fillups', { method: 'POST', body: { id: 'f-outro', liters: 25, fullTank: false } })).status, 201);
+  await server.close();
+  const copies = (await fsp.readdir(dataDir)).filter((name) => name.startsWith('db.json.bak-')).sort();
+  const today = `db.json.bak-${day(new Date())}`;
+  assert.equal(copies.length, 7, copies.join(', '));
+  assert.ok(copies.includes(today), copies.join(', '));
+  assert.ok(!copies.includes('db.json.bak-2026-11-01') && !copies.includes('db.json.bak-2026-11-02'), 'the oldest copies go');
+  assert.equal(await fsp.readFile(path.join(dataDir, today), 'utf8'), original, 'the copy holds the data from before the first write of the day');
+  // The first run of a data folder (no db.json yet) has nothing to copy.
+  const fresh = await start();
+  assert.equal((await fresh.api('/trips', { method: 'POST', body: TRIP })).status, 201);
+  await fresh.close();
+  assert.deepEqual((await fsp.readdir(fresh.dataDir)).filter((name) => name.startsWith('db.json.bak-')), []);
+});
+
 test('the first run creates the token in config.json; later runs reuse it', async () => {
   const dataDir = await makeDataDir();
   const first = await start({ dataDir, token: null });
   assert.equal(first.tokenCreated, true);
-  assert.match(first.token, /^[0-9a-f]{48}$/, 'crypto.randomBytes(24) in hex');
+  // Easy to type on a phone: five groups of four, lowercase, no look-alike characters (0/o, 1/l/i).
+  assert.match(first.token, /^[2-9a-hjkmnp-z]{4}(-[2-9a-hjkmnp-z]{4}){4}$/);
+  assert.equal(checkToken(first.token), null);
+  const many = new Set(Array.from({ length: 200 }, () => newToken()));
+  assert.equal(many.size, 200, 'no repeats');
+  for (const token of many) assert.doesNotMatch(token, /[01ilo]/);
   const config = JSON.parse(await fsp.readFile(path.join(dataDir, 'config.json'), 'utf8'));
   assert.equal(config.token, first.token);
   assert.ok(Number.isFinite(Date.parse(config.createdAt)));
@@ -962,7 +1052,7 @@ test('the first run creates the token in config.json; later runs reuse it', asyn
 
 test('close() lets an in-flight request finish and its write reach the disk', async () => {
   const server = await start();
-  const body = JSON.stringify({ id: 'durante-o-encerramento', liters: 42 });
+  const body = JSON.stringify({ id: 'durante-o-encerramento', liters: 42, fullTank: true });
   let closed = false;
   let closedBeforeBodyEnded = null;
   let closing;
@@ -1010,12 +1100,65 @@ test('startServer reports a busy port with the listen error', async () => {
   );
 });
 
+test('a busy port is explained: another window of this API, or another program and how to pick a new port', async () => {
+  // The real probe: this API answers on its port, a plain HTTP server does not.
+  const api = await start();
+  assert.match(await describeBusyPort(api.port), /já está aberta em outra janela, na porta \d+/);
+  const other = http.createServer((req, res) => res.end('outro programa'));
+  await new Promise((resolve) => other.listen(0, '127.0.0.1', resolve));
+  try {
+    const message = await describeBusyPort(other.address().port);
+    assert.match(message, /^Outro programa deste computador já usa a porta \d+\./);
+    assert.ok(message.includes(`rem set "PORT=${DEFAULT_PORT}"`), 'quotes the line of iniciar-api.bat to change');
+    assert.ok(message.includes('set "PORT=8650"'));
+  } finally {
+    await new Promise((resolve) => other.close(resolve));
+  }
+  // Nothing listening at all (the probe fails): the other-program text, never a crash.
+  assert.match(await describeBusyPort(8650, { probe: async () => false }), /set "PORT=8651"/);
+  // The .bat really has the line the message quotes.
+  assert.ok(fs.readFileSync(path.join(ROOT, 'iniciar-api.bat'), 'latin1').includes(`rem set "PORT=${DEFAULT_PORT}"`));
+});
+
+test('the startup banner lists the addresses with their network names, Wi-Fi first and Tailscale last', () => {
+  const interfaces = {
+    Tailscale: [{ family: 'IPv4', address: '100.98.76.13', internal: false }],
+    'vEthernet (WSL)': [{ family: 'IPv4', address: '172.18.176.1', internal: false }],
+    'Wi-Fi': [
+      { family: 'IPv6', address: 'fe80::1', internal: false },
+      { family: 'IPv4', address: '192.168.0.113', internal: false },
+    ],
+    'Loopback Pseudo-Interface 1': [{ family: 'IPv4', address: '127.0.0.1', internal: true }],
+    'Radmin VPN': [{ family: 4, address: '26.158.80.82', internal: false }],
+  };
+  assert.deepEqual(lanAddresses(interfaces), [
+    { address: '192.168.0.113', name: 'Wi-Fi' },
+    { address: '172.18.176.1', name: 'vEthernet (WSL)' },
+    { address: '26.158.80.82', name: 'Radmin VPN' },
+    { address: '100.98.76.13', name: 'Tailscale' },
+  ]);
+  assert.equal(isTailscaleAddress('100.64.0.1'), true);
+  assert.equal(isTailscaleAddress('100.127.255.254'), true);
+  assert.equal(isTailscaleAddress('100.128.0.1'), false);
+  assert.equal(isTailscaleAddress('100.63.0.1'), false);
+  assert.equal(isTailscaleAddress('192.168.0.100'), false);
+});
+
+test('an old Node.js is refused at startup with a Portuguese message, and package.json says which', () => {
+  assert.equal(nodeVersionProblem(process.versions.node), null, 'the Node running these tests is new enough');
+  assert.equal(nodeVersionProblem(`${MIN_NODE_MAJOR}.0.0`), null);
+  assert.match(nodeVersionProblem('20.11.1'), /precisa do Node\.js 22 ou mais novo, e este computador tem o 20\.11\.1\. Instale a versão LTS/);
+  assert.match(nodeVersionProblem('18.20.0'), /nodejs\.org/);
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  assert.equal(pkg.engines?.node, `>=${MIN_NODE_MAJOR}`);
+});
+
 test('resolveConfig reads PORT, HOST, OBD_API_DATA and OBD_API_TOKEN', () => {
   assert.equal(REPO_ROOT, ROOT);
   assert.equal(DEFAULT_DATA_DIR, path.join(ROOT, 'server', 'data'));
-  assert.equal(DEFAULT_PORT, 8787);
+  assert.equal(DEFAULT_PORT, 8642);
   assert.equal(DEFAULT_HOST, '0.0.0.0');
-  assert.deepEqual(resolveConfig({}), { port: 8787, host: '0.0.0.0', dataDir: DEFAULT_DATA_DIR, token: null });
+  assert.deepEqual(resolveConfig({}), { port: 8642, host: '0.0.0.0', dataDir: DEFAULT_DATA_DIR, token: null });
   assert.deepEqual(resolveConfig({ PORT: ' 9000 ', HOST: ' 127.0.0.1 ', OBD_API_DATA: 'dados/api', OBD_API_TOKEN: '  abc123XYZ-_.~+/=  ' }), {
     port: 9000,
     host: '127.0.0.1',
@@ -1024,7 +1167,7 @@ test('resolveConfig reads PORT, HOST, OBD_API_DATA and OBD_API_TOKEN', () => {
   });
   const absolute = path.join(os.tmpdir(), 'obd-dados');
   assert.equal(resolveConfig({ OBD_API_DATA: absolute }).dataDir, absolute);
-  assert.equal(resolveConfig({ PORT: '', HOST: '', OBD_API_TOKEN: '   ' }).port, 8787);
+  assert.equal(resolveConfig({ PORT: '', HOST: '', OBD_API_TOKEN: '   ' }).port, 8642);
   assert.equal(resolveConfig({ OBD_API_TOKEN: '   ' }).token, null);
   assert.throws(() => resolveConfig({ PORT: '70000' }), /PORT/);
   assert.throws(() => resolveConfig({ PORT: 'oitenta' }), /PORT/);

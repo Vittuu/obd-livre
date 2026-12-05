@@ -16,6 +16,9 @@ computador** (Bluetooth ou USB). Funciona sem internet, e os dados ficam só no 
 Cada alteração enviada para o GitHub gera um APK novo automaticamente (GitHub Actions). As versões novas
 instalam por cima da anterior, sem perder dados. Requer Android 10 ou mais novo.
 
+> Quem instalou a primeira versão (v0.2.1) precisa desinstalá-la **uma vez** antes de instalar a
+> seguinte, porque a chave de assinatura mudou. Depois disso, as atualizações instalam por cima.
+
 ## O que ele faz
 
 | Tela | Recursos |
@@ -63,22 +66,43 @@ para a **OBD Livre API**, um servidor pequeno que roda no seu PC, junto do seu b
 km de cada rota pelo horário, registra os abastecimentos, e o servidor calcula o **km/L real entre
 tanques cheios** e a calibração que o app usa para acertar a estimativa.
 
-```powershell
-npm run api
-```
+Precisa do [Node.js](https://nodejs.org/) 22 ou mais novo no PC.
 
-Na primeira vez o servidor mostra um **token**. No app, abra **Ajustes → Integração**, coloque o
-endereço do PC (ex.: `http://192.168.0.10:8787`) e o token, e toque em **Testar conexão**. As viagens
-ficam guardadas no celular e são enviadas quando ele alcança o servidor (por exemplo, ao chegar no
-Wi-Fi de casa). Viagens feitas no simulador nunca são enviadas.
+1. **Deixe o projeto numa pasta fixa do PC** (por exemplo, `git clone https://github.com/Vittuu/obd-livre`
+   dentro de `Documentos`). Os dados ficam em `server\data` dessa pasta.
+2. **Marque a rede de casa como privada no Windows:** em **Configurações → Rede e Internet → Wi-Fi →
+   (sua rede)**, escolha **Rede privada** em "Tipo de perfil de rede". Numa rede pública, o firewall do
+   Windows bloqueia o celular. Quando o Windows perguntar se o Node.js pode receber conexões, permita em
+   redes privadas.
+3. **Dê dois cliques em `iniciar-api.bat`** e deixe a janela aberta. Na primeira vez ela mostra o
+   **token** (formato `k7xq-m2pv-9fzr-4tbn-wq8h`) e os endereços do servidor. Para abrir junto com o
+   Windows, crie um atalho do `iniciar-api.bat` na pasta que abre com **Win+R → `shell:startup`**.
+4. **No app**, abra **Ajustes → Integração**, coloque o endereço da linha "Na rede local" da rede **Wi-Fi**
+   (ex.: `http://192.168.0.10:8642`) e o token, e toque em **Testar conexão**. Para não digitar o token,
+   copie da janela do servidor (ou do `server\data\config.json`), mande para você mesmo (WhatsApp →
+   "Mensagem para mim") e cole no celular.
+5. **No bot**, passe o [docs/BOT.md](docs/BOT.md), o endereço `http://127.0.0.1:8642/api/v1` e o token.
+
+As viagens ficam guardadas no celular e vão para o servidor no fim de cada viagem, ao abrir o app e a
+cada 2 minutos com ele aberto, sempre que o PC estiver ao alcance. Chegando em casa, abra o OBD Livre no
+Wi-Fi (ou toque em **Ajustes → Integração → Enviar agora**) antes de pedir ao bot o fechamento da rota.
+Viagens feitas no simulador nunca são enviadas.
+
+Com o [Tailscale](https://tailscale.com/) no PC e no celular, use no app o endereço `100.x` do PC (a
+janela do servidor mostra): as viagens chegam de qualquer lugar, até pelo 4G, logo depois de cada viagem.
 
 - [docs/API.md](docs/API.md): endpoints, formatos e o cálculo do consumo real.
 - [docs/BOT.md](docs/BOT.md): guia para passar ao seu bot (quando consultar, como interpretar cada número).
 - Se o seu bot tiver um endereço próprio para receber dados, escolha **Webhook** em Ajustes →
-  Integração: o app manda cada viagem direto para lá.
+  Integração: o app manda cada viagem direto para lá (veja "Modo webhook" no docs/API.md).
 
-Na primeira execução, o Windows pode perguntar se o Node.js pode receber conexões. Permita em
-**redes privadas**, para o celular alcançar o servidor pelo Wi-Fi.
+Bom saber:
+- O servidor faz uma cópia de segurança diária do `db.json` (`server\data\db.json.bak-AAAA-MM-DD`, 7 dias).
+  Ao atualizar o OBD Livre, leve a pasta `server\data` junto.
+- Se outro programa já usar a porta 8642, o servidor avisa ao iniciar e explica como escolher outra
+  (linha `PORT` do `iniciar-api.bat`).
+- Pelo terminal, de dentro da pasta: `node server\server.js` (o `npm run api` costuma ser bloqueado pela
+  política de scripts do PowerShell; `npm.cmd run api` funciona).
 
 ## Onde funciona
 
@@ -107,7 +131,9 @@ Na primeira execução, o Windows pode perguntar se o Node.js pode receber conex
 As telas e toda a lógica são HTML, CSS e JavaScript puros (módulos ES), sem dependências nem etapa
 de build. O APK é um app Android em Java que carrega essas telas offline e liga o Bluetooth nativo a
 elas. O GitHub Actions ([.github/workflows/android.yml](.github/workflows/android.yml)) roda os
-testes, compila o APK e publica em Releases a cada envio para a `main`.
+testes, compila o APK e publica em Releases a cada envio para a `main`. A publicação usa a chave de
+assinatura guardada nos secrets do repositório; para criá-la (uma vez só), rode
+`tools/criar-chave-assinatura.ps1`. Sem ela, o APK é compilado mas não é publicado.
 
 ```powershell
 npm test

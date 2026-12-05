@@ -1,13 +1,18 @@
 // Ajustes → "Integração com o seu bot (API)": server address/token, automatic sending of trips,
-// manual sync, connection test and calibration from real fill-ups (docs/API.md).
-import { el, icon, card, toast, toggle, field, segmented, confirmDialog, fmtNum, fmtDateTime } from './dom.js';
-import { loadSyncConfig, saveSyncConfig, isConfigured, pendingTrips, syncState, testConnection, fetchCalibration } from '../data/sync.js';
-import { CORRECTION_MIN, CORRECTION_MAX } from '../obd/fuel.js';
+// manual sync, trips the server refused (send again / discard), connection test and calibration
+// from real fill-ups (docs/API.md).
+import { el, icon, card, toast, toggle, segmented, confirmDialog, fmtDateTime } from './dom.js';
+import {
+  loadSyncConfig, saveSyncConfig, isConfigured, pendingTrips, rejectedTrips, retryRejected, clearRejected,
+  testConnection, fetchCalibration, checkCalibration, describeSyncStatus, describeSyncResult,
+} from '../data/sync.js';
 
 const MODE_HINTS = {
-  api: 'Ex.: http://192.168.0.10:8787 (rede de casa) ou https://… (servidor na internet). O servidor guarda viagens e abastecimentos e calcula o consumo real.',
+  api: 'Ex.: http://192.168.0.10:8642 (rede de casa) ou https://… (servidor na internet). O servidor guarda viagens e abastecimentos e calcula o consumo real.',
   webhook: 'URL completa de um endpoint do seu bot. Cada viagem é enviada por POST como JSON { "type": "trip", "source": "obd-livre", "trip": { … } } — o formato da viagem está em docs/API.md.',
 };
+
+const notConfiguredText = (cfg) => (cfg.mode === 'webhook' ? 'Informe a URL do webhook.' : 'Informe o endereço e o token do servidor.');
 
 export function createIntegrationCard(app) {
   const urlHint = el('span', { class: 'field-hint' });
@@ -17,7 +22,7 @@ export function createIntegrationCard(app) {
     { id: 'webhook', label: 'Webhook (seu bot)' },
   ], loadSyncConfig().mode, (id) => { saveSyncConfig({ mode: id }); refresh(); }, { label: 'Destino das viagens' });
   const url = el('input', {
-    class: 'input', type: 'url', inputmode: 'url', placeholder: 'http://192.168.0.10:8787',
+    class: 'input', type: 'url', inputmode: 'url', placeholder: 'http://192.168.0.10:8642',
     autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false',
   });
   const token = el('input', {
@@ -28,6 +33,13 @@ export function createIntegrationCard(app) {
   const auto = toggle('Enviar viagens automaticamente', loadSyncConfig().auto, (v) => { saveSyncConfig({ auto: v }); refresh(); },
     'Ao desligar a ignição ou desconectar. Viagens no simulador nunca são enviadas.');
   const status = el('p', { class: 'hint', role: 'status' });
+  const queueText = el('div');
+  const queueBox = el('div', { class: 'notice warn', hidden: true }, icon('alert'), queueText);
+  const rejectedText = el('div');
+  const retryBtn = el('button', { class: 'btn small', type: 'button' }, icon('refresh'), 'Reenviar recusadas');
+  const discardBtn = el('button', { class: 'btn small danger-ghost', type: 'button' }, icon('trash'), 'Descartar recusadas');
+  const rejectedBox = el('div', { class: 'notice warn', hidden: true }, icon('alert'),
+    el('div', {}, rejectedText, el('div', { class: 'btn-row' }, retryBtn, discardBtn)));
   const testBtn = el('button', { class: 'btn', type: 'button' }, icon('check'), 'Testar conexão');
   const sendBtn = el('button', { class: 'btn', type: 'button' }, icon('upload'), 'Enviar agora');
   const calBtn = el('button', { class: 'btn ghost', type: 'button' }, icon('fuel'), 'Aplicar calibração do servidor');
@@ -35,13 +47,21 @@ export function createIntegrationCard(app) {
   function save() {
     const cfg = saveSyncConfig({ url: url.value, token: token.value });
     url.value = cfg.url;
+    token.value = cfg.token;
     refresh();
     return cfg;
   }
 
   async function busy(btn, fn) {
     btn.disabled = true;
-    try { return await fn(); } finally { btn.disabled = false; }
+    try { return await fn(); } finally { btn.disabled = false; refresh(); }
+  }
+
+  /** Sends the queue now and tells what happened (sent, refused by the server, error). */
+  async function sendAndReport() {
+    const r = await app.sync();
+    const { text, type } = describeSyncResult(r);
+    toast(text, { type, ms: type === 'error' || type === 'warn' ? 9000 : 4000 });
   }
 
   url.addEventListener('change', save);
@@ -54,7 +74,7 @@ export function createIntegrationCard(app) {
 
   testBtn.addEventListener('click', () => busy(testBtn, async () => {
     const cfg = save();
-    if (!isConfigured(cfg)) { toast(cfg.mode === 'webhook' ? 'Informe a URL do webhook.' : 'Informe o endereço e o token do servidor.', { type: 'warn' }); return; }
+    if (!isConfigured(cfg)) { toast(notConfiguredText(cfg), { type: 'warn' }); return; }
     try {
       const r = await testConnection(cfg);
       toast(cfg.mode === 'webhook'
@@ -67,42 +87,58 @@ export function createIntegrationCard(app) {
 
   sendBtn.addEventListener('click', () => busy(sendBtn, async () => {
     const cfg = save();
-    if (!isConfigured(cfg)) { toast('Informe o endereço e o token do servidor.', { type: 'warn' }); return; }
-    const r = await app.sync();
-    if (r.error) toast(r.error, { type: 'error', ms: 8000 });
-    else if (r.sent || r.dropped) toast(`${r.sent} viagem(ns) enviada(s)${r.dropped ? `, ${r.dropped} recusada(s) pelo servidor` : ''}.`, { type: 'ok' });
-    else toast('Nada para enviar: todas as viagens já estão no servidor.');
+    if (!isConfigured(cfg)) { toast(notConfiguredText(cfg), { type: 'warn' }); return; }
+    await sendAndReport();
+  }));
+
+  retryBtn.addEventListener('click', () => busy(retryBtn, async () => {
+    const cfg = save();
+    if (!isConfigured(cfg)) { toast(notConfiguredText(cfg), { type: 'warn' }); return; }
+    if (!rejectedTrips().length) return;
+    if (!retryRejected()) { toast('Sem espaço no aparelho para devolver as viagens recusadas à fila.', { type: 'error', ms: 8000 }); return; }
     refresh();
+    await sendAndReport();
+  }));
+
+  discardBtn.addEventListener('click', () => busy(discardBtn, async () => {
+    const n = rejectedTrips().length;
+    if (!n) return;
+    const ok = await confirmDialog({
+      title: 'Descartar viagens recusadas?',
+      message: n === 1
+        ? 'A viagem recusada será apagada deste aparelho e não irá para o servidor. Não dá para desfazer.'
+        : `As ${n} viagens recusadas serão apagadas deste aparelho e não irão para o servidor. Não dá para desfazer.`,
+      confirmText: 'Descartar',
+      danger: true,
+    });
+    if (!ok) return;
+    const removed = clearRejected();
+    toast(removed === 1 ? '1 viagem recusada descartada.' : `${removed} viagens recusadas descartadas.`);
   }));
 
   calBtn.addEventListener('click', () => busy(calBtn, async () => {
-    if (!isConfigured(save())) { toast('Informe o endereço e o token do servidor.', { type: 'warn' }); return; }
+    const cfg = save();
+    if (!isConfigured(cfg)) { toast(notConfiguredText(cfg), { type: 'warn' }); return; }
     let c;
     try {
-      c = await fetchCalibration();
+      c = await fetchCalibration(cfg);
     } catch (err) {
       toast(err?.message || String(err), { type: 'error', ms: 8000 });
       return;
     }
-    const suggested = Number(c?.suggestedCorrection);
-    if (!Number.isFinite(suggested) || suggested <= 0) {
-      toast(c?.reason || 'O servidor ainda não tem dados para calibrar: são precisos dois tanques cheios com viagens registradas entre eles.', { type: 'warn', ms: 9000 });
-      return;
-    }
-    if (suggested < CORRECTION_MIN || suggested > CORRECTION_MAX) {
-      toast(`O servidor sugere ${fmtNum(suggested, 2)}, fora da faixa de ${fmtNum(CORRECTION_MIN, 1)} a ${fmtNum(CORRECTION_MAX, 0)}. Confira a cilindrada e o combustível em Consumo antes de calibrar.`, { type: 'warn', ms: 10000 });
-      return;
-    }
-    const next = Math.round(suggested * 1000) / 1000;
-    const current = Number(app.settings.vehicle?.correction) || 1;
-    const coverage = Number.isFinite(c.coverage) ? ` Cobertura dos trajetos: ${fmtNum(c.coverage * 100, 0)}%.` : '';
+    // No suggestion yet, a factor for another fuel unit (L ↔ m³) or outside the accepted range: refused.
+    const check = checkCalibration(c, app.settings.vehicle);
+    if (!check.ok) { toast(check.message, { type: 'warn', ms: 10000 }); return; }
     const ok = await confirmDialog({
       title: 'Aplicar calibração do servidor?',
-      message: `Com base em ${c.basedOnIntervals || 1} intervalo(s) entre tanques cheios, o fator de correção vai de ${fmtNum(current, 3)} para ${fmtNum(next, 3)}.${coverage}`,
+      message: el('div', {},
+        el('p', { text: check.message }),
+        check.warnings.length ? el('p', { text: 'Avisos do servidor:' }) : null,
+        check.warnings.length ? el('ul', { class: 'checklist' }, check.warnings.map((w) => el('li', { text: w }))) : null),
       confirmText: 'Aplicar',
     });
     if (!ok) return;
-    app.updateVehicle({ correction: next });
+    app.updateVehicle({ correction: check.correction });
     toast('Calibração aplicada: as próximas estimativas de consumo já usam o novo fator.', { type: 'ok' });
   }));
 
@@ -110,19 +146,20 @@ export function createIntegrationCard(app) {
     const cfg = loadSyncConfig();
     modeSeg.set(cfg.mode);
     urlHint.textContent = MODE_HINTS[cfg.mode];
-    url.placeholder = cfg.mode === 'webhook' ? 'https://meu-bot.exemplo/obd' : 'http://192.168.0.10:8787';
+    url.placeholder = cfg.mode === 'webhook' ? 'https://meu-bot.exemplo/obd' : 'http://192.168.0.10:8642';
     tokenLabel.textContent = cfg.mode === 'webhook' ? 'Token (opcional, enviado como Bearer)' : 'Token';
     calBtn.hidden = cfg.mode === 'webhook';
     if (document.activeElement !== url) url.value = cfg.url;
     if (document.activeElement !== token) token.value = cfg.token;
     auto.set(cfg.auto);
     const pending = pendingTrips().length;
-    const st = syncState();
-    const parts = [];
-    parts.push(pending ? `${pending} viagem(ns) aguardando envio` : 'Nenhuma viagem aguardando envio');
-    if (st.lastSyncAt) parts.push(`último envio ${fmtDateTime(st.lastSyncAt)}`);
-    status.textContent = parts.join(' · ') + (st.lastError ? `. Último erro: ${st.lastError}` : '.');
-    status.classList.toggle('error-text', !!st.lastError);
+    const s = describeSyncStatus({ pending, formatDate: fmtDateTime });
+    status.textContent = s.line;
+    status.classList.toggle('error-text', s.error);
+    queueText.textContent = s.warning || '';
+    queueBox.hidden = !s.warning;
+    rejectedText.textContent = s.rejected || '';
+    rejectedBox.hidden = !s.rejected;
     sendBtn.disabled = !pending;
   }
 
@@ -139,6 +176,8 @@ export function createIntegrationCard(app) {
   el('label', { class: 'field' }, tokenLabel, el('div', { class: 'input-row' }, token, showBtn)),
   auto.element,
   status,
+  queueBox,
+  rejectedBox,
   el('div', { class: 'btn-row wrap' }, testBtn, sendBtn, calBtn));
 
   return { element, refresh };

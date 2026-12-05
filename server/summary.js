@@ -30,8 +30,14 @@ export const LOW_COVERAGE = 0.9;
 export const MIN_COVERAGE = 0.5;
 /** Coverage above this means the odometer readings are probably wrong (warning). */
 export const HIGH_COVERAGE = 1.1;
+/** km driven without the app are reported from this much on (the PID 31 counter counts whole km)… */
+export const MISSING_KM_MIN = 2;
+/** …and, in a tank interval, from this share of the car's km on. */
+export const MISSING_SHARE = 0.02;
 /** The suggestion uses at most this many of the most recent intervals. */
 export const MAX_CALIBRATION_INTERVALS = 3;
+/** GET /summary lists at most this many of the most recent tank intervals of the period. */
+export const MAX_LISTED_INTERVALS = 10;
 /** Correction range the app accepts (js/obd/fuel.js). */
 export const CORRECTION_RANGE = Object.freeze({ min: 0.5, max: 2 });
 /** One day in milliseconds. */
@@ -91,7 +97,9 @@ export function fillupUnit(fillup) {
  * @property {number|null} coverage   coverageKm ÷ odometerKm (null without a positive odometerKm)
  * @property {number|null} factor     realFuel ÷ Σ(fuelUsed / correction); null when a trip has no fuelUsed
  * @property {boolean} missingEstimate some trip has no fuelUsed
- * @property {'ok'|'short'|'low_coverage'} status 'short' = under 20 km; 'low_coverage' = coverage under 50 %
+ * @property {number[]} unknownLiters dates (ms) of the fill-ups of the interval whose liters are unknown
+ * @property {'ok'|'unknown_liters'|'short'|'low_coverage'} status 'unknown_liters' = a fill-up of the
+ *   interval has liters null; 'short' = under 20 km; 'low_coverage' = coverage under 50 %
  */
 
 /**
@@ -103,13 +111,18 @@ export function fillupUnit(fillup) {
  *   chronological order
  */
 export function findIntervals(trips, fillups, unit = 'L') {
+  // A fill-up with liters null (not noted) still counts: as a full tank it closes and opens
+  // intervals, and the intervals that depend on its liters are left out of the calculation.
   const fills = fillups
     .map((fillup) => ({ fillup, time: timeOf(fillup?.date) }))
-    .filter(({ fillup, time }) => time !== null && num(fillup.liters) > 0 && (fillupUnit(fillup) ?? unit) === unit)
+    .filter(({ fillup, time }) => time !== null && (num(fillup.liters) > 0 || fillup.liters === null) && (fillupUnit(fillup) ?? unit) === unit)
     .sort((a, b) => a.time - b.time); // stable: same-time fill-ups keep their insertion order
+  // Sorted by time once, so each interval finds its trips with two binary searches instead of a scan
+  // of the whole history (10 years ≈ 40,000 trips and 2,000 tanks). `index` keeps the input order.
   const timedTrips = trips
-    .map((trip) => ({ trip, time: timeOf(trip?.endedAt) }))
-    .filter(({ trip, time }) => time !== null && tripUnit(trip) === unit);
+    .map((trip, index) => ({ trip, index, time: timeOf(trip?.endedAt) }))
+    .filter(({ trip, time }) => time !== null && tripUnit(trip) === unit)
+    .sort((a, b) => a.time - b.time || a.index - b.index);
 
   const intervals = [];
   let anchors = 0;
@@ -156,7 +169,15 @@ export function computeSummary({ trips = [], fillups = [], from, to } = {}) {
         `o consumo e o fator consideram só ${UNIT_NAMES[unit]}.`,
     );
   }
-  warnings.push(...intervalWarnings(intervals));
+  // Details for the intervals listed in the answer (the most recent); older ones are only counted.
+  warnings.push(...intervalWarnings(intervals.slice(-MAX_LISTED_INTERVALS)));
+  const olderWarnings = intervalWarnings(intervals.slice(0, -MAX_LISTED_INTERVALS)).length;
+  if (olderWarnings > 0) {
+    warnings.push(
+      `Há mais ${plural(olderWarnings, 'aviso', 'avisos')} sobre intervalos mais antigos do período: ` +
+        'consulte um período menor para vê-los.',
+    );
+  }
 
   const real = realConsumption(intervals);
   if (real === null) warnings.push(realUnavailableReason(anchors));
@@ -167,15 +188,49 @@ export function computeSummary({ trips = [], fillups = [], from, to } = {}) {
         'o total gasto, o preço médio e o custo por km consideram só os abastecimentos com valor.',
     );
   }
+  const noLiters = unitFills.filter((fillup) => num(fillup.liters) === null).length;
+  if (noLiters > 0) {
+    warnings.push(
+      `${noLiters === 1 ? '1 abastecimento' : `${noLiters} abastecimentos`} do período sem os litros: ` +
+        'o total de litros e o preço médio consideram só os outros.',
+    );
+  }
   const suggestion = suggestCorrection(intervals);
   if (suggestion) warnings.push(...rangeWarnings(suggestion.suggestedCorrection));
+
+  // The car's own count over the trips of the period (closing a route): from the first trip's start
+  // reading to the last trip's end reading, including what was driven between trips with the app off.
+  const appKm = sum(periodTrips, (trip) => num(trip.distanceKm));
+  const span = carCounterSpan(periodTrips);
+  const carKm = span ? appKm - span.appKm + span.km : null;
+  if (span && span.gapKm >= MISSING_KM_MIN) {
+    warnings.push(
+      `Entre as viagens do período, o carro rodou cerca de ${formatNumber(span.gapKm, 0)} km sem o app (pelo contador do ` +
+        'próprio carro): trips.carKm já inclui esses km, trips.distanceKm não.',
+    );
+  }
+  const edges = edgeGaps(trips, periodTrips, fromMs, toMsValue, span);
+  if (edges.before !== null && edges.before >= MISSING_KM_MIN) {
+    warnings.push(
+      `Antes da primeira viagem do período (início às ${formatTime(timeOf(edges.first.startedAt))}), o carro rodou cerca de ` +
+        `${formatNumber(edges.before, 0)} km sem o app desde a viagem anterior (fim em ${formatDateTime(timeOf(edges.previous.endedAt))}). ` +
+        'Se isso foi dentro do período, some esses km.',
+    );
+  }
+  if (edges.after !== null && edges.after >= MISSING_KM_MIN) {
+    warnings.push(
+      `Depois da última viagem do período (fim às ${formatTime(timeOf(edges.last.endedAt))}), o carro rodou cerca de ` +
+        `${formatNumber(edges.after, 0)} km sem o app até a viagem seguinte (início em ${formatDateTime(timeOf(edges.next.startedAt))}). ` +
+        'Se isso foi dentro do período, some esses km.',
+    );
+  }
 
   const estimated = unitTrips.filter((trip) => num(trip.fuelUsed) !== null);
   const estimatedFuel = sum(estimated, (trip) => num(trip.fuelUsed));
   const costs = periodTrips.map((trip) => num(trip.cost)).filter((value) => value !== null);
   const speeds = periodTrips.map((trip) => num(trip.maxSpeedKmh)).filter((value) => value !== null);
   const pricedFills = periodFills.filter((fillup) => num(fillup.total) !== null);
-  const pricedUnitFills = unitFills.filter((fillup) => num(fillup.total) !== null);
+  const pricedUnitFills = unitFills.filter((fillup) => num(fillup.total) !== null && num(fillup.liters) !== null);
   const pricedLiters = sum(pricedUnitFills, (fillup) => num(fillup.liters));
 
   return {
@@ -183,7 +238,11 @@ export function computeSummary({ trips = [], fillups = [], from, to } = {}) {
     unit,
     trips: {
       count: periodTrips.length,
-      distanceKm: round(sum(periodTrips, (trip) => num(trip.distanceKm)), 2),
+      distanceKm: round(appKm, 2),
+      carKm: carKm === null ? null : round(carKm, 1),
+      kmWithoutApp: span ? round(span.gapKm, 1) : null,
+      kmWithoutAppBefore: edges.before === null ? null : round(edges.before, 1),
+      kmWithoutAppAfter: edges.after === null ? null : round(edges.after, 1),
       durationH: round(sum(periodTrips, durationSeconds) / 3600, 2),
       estimatedFuel: round(estimatedFuel, 2),
       estimatedKmPerUnit: estimatedFuel > 0 ? round(sum(estimated, (trip) => num(trip.distanceKm)) / estimatedFuel, 2) : null,
@@ -201,6 +260,9 @@ export function computeSummary({ trips = [], fillups = [], from, to } = {}) {
     calibration: suggestion
       ? { suggestedCorrection: suggestion.suggestedCorrection, basedOnIntervals: suggestion.basedOnIntervals, coverage: suggestion.coverage }
       : null,
+    // The most recent ones only: a year has ~170 tanks, too much text for a bot to read every time.
+    intervals: intervals.slice(-MAX_LISTED_INTERVALS).map(publicInterval),
+    intervalsTotal: intervals.length,
     warnings,
   };
 }
@@ -244,18 +306,14 @@ export function computeCalibration({ trips = [], fillups = [] } = {}) {
  * cleared" counter (PID 31). Trips before the first reading or after the last one are left out of
  * both figures. null when there are not two readings, or when the counter went backwards (fault codes
  * cleared in between).
+ * gapKm is the part driven between two trips (end of one, start of the next), i.e. with the app off:
+ * unlike km − appKm it does not depend on how precisely the app measures distance.
  * @param {object[]} trips
- * @returns {{ km: number, appKm: number }|null}
+ * @returns {{ km: number, appKm: number, gapKm: number, startKey: string, endKey: string }|null}
  */
-function carCounterSpan(trips) {
-  const sorted = trips
-    .map((trip) => ({ trip, time: timeOf(trip.startedAt) ?? timeOf(trip.endedAt) ?? 0 }))
-    .sort((a, b) => a.time - b.time)
-    .map(({ trip }) => trip);
-  for (const [startKey, endKey] of [
-    ['odometerStartKm', 'odometerEndKm'],
-    ['carDistanceStartKm', 'carDistanceEndKm'],
-  ]) {
+export function carCounterSpan(trips) {
+  const sorted = sortByStart(trips);
+  for (const [startKey, endKey] of COUNTER_KEYS) {
     // Readings in driving order. `at` is a boundary between trips: a start reading comes before its
     // trip's km (boundary i), an end reading after them (boundary i + 1).
     const readings = [];
@@ -271,33 +329,82 @@ function carCounterSpan(trips) {
     const last = readings[readings.length - 1];
     const km = last.value - first.value;
     if (km <= 0) continue;
-    return { km, appKm: sum(sorted.slice(first.at, last.at), (trip) => num(trip.distanceKm)) };
+    let gapKm = 0;
+    for (let i = 1; i < sorted.length; i++) {
+      const previousEnd = num(sorted[i - 1][endKey]);
+      const nextStart = num(sorted[i][startKey]);
+      if (previousEnd !== null && nextStart !== null) gapKm += Math.max(0, nextStart - previousEnd);
+    }
+    return { km, appKm: sum(sorted.slice(first.at, last.at), (trip) => num(trip.distanceKm)), gapKm, startKey, endKey };
   }
   return null;
+}
+
+/** Index of the first entry of `sorted` (by time) whose time is after `time`. */
+function firstAfter(sorted, time) {
+  let low = 0;
+  let high = sorted.length;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    if (sorted[middle].time <= time) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+
+/** The car's own counters a trip may carry: the odometer (PID A6) first, else PID 31. */
+const COUNTER_KEYS = Object.freeze([
+  ['odometerStartKm', 'odometerEndKm'],
+  ['carDistanceStartKm', 'carDistanceEndKm'],
+]);
+
+function sortByStart(trips) {
+  return trips
+    .map((trip) => ({ trip, time: timeOf(trip?.startedAt) ?? timeOf(trip?.endedAt) ?? 0 }))
+    .sort((a, b) => a.time - b.time)
+    .map(({ trip }) => trip);
 }
 
 function buildInterval(fills, startIndex, endIndex, timedTrips) {
   const start = fills[startIndex];
   const end = fills[endIndex];
   const paid = fills.slice(startIndex + 1, endIndex + 1).map(({ fillup }) => fillup);
-  const trips = timedTrips.filter(({ time }) => time > start.time && time <= end.time).map(({ trip }) => trip);
+  // Trips with endedAt in (A, B], in their input order (same sums as a plain filter).
+  const trips = timedTrips
+    .slice(firstAfter(timedTrips, start.time), firstAfter(timedTrips, end.time))
+    .sort((a, b) => a.index - b.index)
+    .map(({ trip }) => trip);
 
   const distanceKm = sum(trips, (trip) => num(trip.distanceKm));
   const realFuel = sum(paid, (fillup) => num(fillup.liters));
   const missingEstimate = trips.some((trip) => num(trip.fuelUsed) === null);
   const baseFuel = sum(trips, (trip) => (num(trip.fuelUsed) ?? 0) / correctionOf(trip));
+
+  // km the car really drove. The dashboard odometer of the two full tanks covers the whole interval,
+  // unless it makes no sense (not increasing, or fewer km than the app recorded: a typo). Else the
+  // car's own counter recorded on the trips, from the first trip to the last one.
   const odometerStart = num(start.fillup.odometerKm);
   const odometerEnd = num(end.fillup.odometerKm);
-  const odometerKm = odometerStart !== null && odometerEnd !== null ? odometerEnd - odometerStart : null;
-  // Without dashboard odometer readings on the fill-ups, the car's own counter (recorded by the app
-  // at the start and end of each trip) still shows driving done while the app was not connected.
-  const counter = odometerKm === null ? carCounterSpan(trips) : null;
-  const referenceKm = odometerKm !== null ? odometerKm : (counter?.km ?? null);
-  const coverageKm = odometerKm !== null ? distanceKm : (counter?.appKm ?? null);
-  const coverage = referenceKm !== null && referenceKm > 0 ? coverageKm / referenceKm : null;
+  const odometerDiff = odometerStart !== null && odometerEnd !== null ? odometerEnd - odometerStart : null;
+  const odometerOk = odometerDiff !== null && odometerDiff > 0 && distanceKm / odometerDiff <= HIGH_COVERAGE;
+  const counter = odometerOk ? null : carCounterSpan(trips);
+  const coverageSource = odometerOk ? 'odometer' : counter ? 'counter' : null;
+  const referenceKm = odometerOk ? odometerDiff : (counter?.km ?? null);
+  const coverageKm = odometerOk ? distanceKm : (counter?.appKm ?? null);
+  const coverage = referenceKm !== null ? coverageKm / referenceKm : null;
+  // km of the interval for the real consumption: the car's own count where there is one, plus the
+  // app's km of the trips outside the counter span (without a reference, the app's km).
+  const km = referenceKm !== null ? distanceKm - coverageKm + referenceKm : distanceKm;
+  // km driven with the app off: between trips by the counter, or the odometer km the app did not see.
+  const missingKm = odometerOk ? Math.max(0, odometerDiff - distanceKm) : (counter?.gapKm ?? 0);
+  // The pump also paid for those km, which the app never estimated: only the share driven with the
+  // app is compared with the app's estimate.
+  const share = km > 0 ? Math.min(1, (km - missingKm) / km) : 1;
 
+  const unknownLiters = paid.filter((fillup) => num(fillup.liters) === null).map((fillup) => timeOf(fillup.date));
   let status = 'ok';
-  if (distanceKm < MIN_INTERVAL_KM) status = 'short';
+  if (unknownLiters.length > 0) status = 'unknown_liters';
+  else if (distanceKm < MIN_INTERVAL_KM) status = 'short';
   else if (coverage !== null && coverage < MIN_COVERAGE) status = 'low_coverage';
 
   return {
@@ -305,31 +412,57 @@ function buildInterval(fills, startIndex, endIndex, timedTrips) {
     to: end.fillup.date,
     fromMs: start.time,
     toMs: end.time,
+    unknownLiters,
     tripCount: trips.length,
     distanceKm,
+    km,
+    missingKm: referenceKm !== null ? missingKm : null,
     realFuel,
     estimatedFuel: sum(trips, (trip) => num(trip.fuelUsed)),
     total: paid.every((fillup) => num(fillup.total) !== null) ? sum(paid, (fillup) => num(fillup.total)) : null,
+    odometerDiff,
+    odometerSuspect: odometerDiff !== null && !odometerOk,
     odometerKm: referenceKm,
-    coverageSource: odometerKm !== null ? 'odometer' : counter ? 'counter' : null,
+    coverageSource,
     coverageKm,
     coverage,
-    factor: !missingEstimate && baseFuel > 0 ? realFuel / baseFuel : null,
+    factor: !missingEstimate && baseFuel > 0 ? (realFuel * share) / baseFuel : null,
     missingEstimate,
     status,
   };
 }
 
-/** Real consumption over the valid intervals (null when there is none). */
+/** Real consumption over the valid intervals (null when there is none), with the car's km. */
 function realConsumption(intervals) {
   const valid = intervals.filter((interval) => interval.status === 'ok');
   if (valid.length === 0) return null;
   const priced = valid.filter((interval) => interval.total !== null);
-  const pricedKm = sum(priced, (interval) => interval.distanceKm);
+  const pricedKm = sum(priced, (interval) => interval.km);
   return {
-    kmPerUnit: round(sum(valid, (interval) => interval.distanceKm) / sum(valid, (interval) => interval.realFuel), 2),
+    kmPerUnit: round(sum(valid, (interval) => interval.km) / sum(valid, (interval) => interval.realFuel), 2),
     costPerKm: pricedKm > 0 ? round(sum(priced, (interval) => interval.total) / pricedKm, 3) : null,
     intervals: valid.length,
+  };
+}
+
+/** An interval as GET /summary lists it (docs/API.md). */
+function publicInterval(interval) {
+  const usable = interval.status === 'ok';
+  return {
+    from: new Date(interval.fromMs).toISOString(),
+    to: new Date(interval.toMs).toISOString(),
+    status: interval.status,
+    trips: interval.tripCount,
+    km: round(interval.km, 1),
+    appKm: round(interval.distanceKm, 2),
+    kmWithoutApp: interval.missingKm === null ? null : round(interval.missingKm, 1),
+    fuel: interval.unknownLiters.length > 0 ? null : round(interval.realFuel, 2),
+    estimatedFuel: round(interval.estimatedFuel, 2),
+    kmPerUnit: usable && interval.realFuel > 0 ? round(interval.km / interval.realFuel, 2) : null,
+    total: interval.total === null ? null : round(interval.total, 2),
+    costPerKm: usable && interval.total !== null && interval.km > 0 ? round(interval.total / interval.km, 3) : null,
+    coverage: interval.coverage === null ? null : round(interval.coverage, 2),
+    reference: interval.coverageSource,
   };
 }
 
@@ -360,9 +493,16 @@ function referenceName(source) {
 function intervalWarnings(intervals) {
   const warnings = [];
   for (const interval of intervals) {
-    const span = `de ${formatDate(interval.fromMs)} a ${formatDate(interval.toMs)}`;
+    const span = `de ${formatDateTime(interval.fromMs)} a ${formatDateTime(interval.toMs)}`;
     const reference = referenceName(interval.coverageSource);
-    if (interval.status === 'short') {
+    if (interval.status === 'unknown_liters') {
+      const dates = interval.unknownLiters.map(formatDateTime).join(' e ');
+      warnings.push(
+        `O intervalo entre tanques cheios ${span} ficou fora do cálculo: ` +
+          `${interval.unknownLiters.length === 1 ? 'o abastecimento de' : 'os abastecimentos de'} ${dates} ` +
+          `${interval.unknownLiters.length === 1 ? 'está' : 'estão'} sem os litros.`,
+      );
+    } else if (interval.status === 'short') {
       warnings.push(
         interval.tripCount > 0
           ? `O intervalo entre tanques cheios ${span} teve só ${formatNumber(interval.distanceKm, 1)} km de viagens ` +
@@ -375,33 +515,72 @@ function intervalWarnings(intervals) {
           `dos km ${reference} (mínimo de ${percent(MIN_COVERAGE)}).`,
       );
     } else {
-      if (interval.coverage !== null && interval.coverage < LOW_COVERAGE) {
+      const thresholdKm = Math.max(MISSING_KM_MIN, MISSING_SHARE * (interval.odometerKm ?? 0));
+      if (interval.missingKm !== null && interval.missingKm >= thresholdKm) {
         warnings.push(
-          `No intervalo ${span}, o app registrou ${percent(interval.coverage)} dos km ${reference}: houve trajetos sem o app ` +
-            'conectado. O consumo real calculado fica pior que o verdadeiro, e o fator sugerido, maior que o necessário.',
+          `No intervalo ${span}, o carro rodou cerca de ${formatNumber(interval.missingKm, 0)} km sem o app ` +
+            `(${interval.coverageSource === 'counter' ? 'pelo contador do próprio carro' : 'pelo hodômetro'}; o app registrou ` +
+            `${percent(interval.coverage)} dos km ${reference}). O consumo real já usa os km do carro, e o fator sugerido ` +
+            `desconta esses trechos${interval.coverage < LOW_COVERAGE ? ', mas fica menos confiável' : ''}.`,
         );
       }
       if (interval.coverage !== null && interval.coverage > HIGH_COVERAGE) {
         warnings.push(
-          interval.coverageSource === 'counter'
-            ? `No intervalo ${span}, os km registrados pelo app superam em ${percent(interval.coverage - 1)} os contados ` +
-                'pelo próprio carro: a distância medida pelo app pode estar acima da real.'
-            : `No intervalo ${span}, os km registrados pelo app superam em ${percent(interval.coverage - 1)} os do hodômetro: ` +
-                'confira as leituras do hodômetro nos abastecimentos.',
+          `No intervalo ${span}, os km registrados pelo app superam em ${percent(interval.coverage - 1)} os contados ` +
+            'pelo próprio carro: a distância medida pelo app pode estar acima da real.',
         );
       }
       if (interval.missingEstimate) {
         warnings.push(`No intervalo ${span}, há viagens sem consumo estimado (fuelUsed): ele não entra no fator sugerido.`);
       }
     }
-    if (interval.coverageSource === 'odometer' && interval.odometerKm <= 0) {
+    if (interval.odometerSuspect) {
+      const used = interval.coverageSource === 'counter' ? 'o contador do próprio carro' : 'os km registrados pelo app';
       warnings.push(
-        `O hodômetro do abastecimento de ${formatDate(interval.toMs)} não é maior que o do tanque cheio anterior: ` +
-          'a cobertura desse intervalo não foi calculada.',
+        interval.odometerDiff <= 0
+          ? `O hodômetro do abastecimento de ${formatDateTime(interval.toMs)} não é maior que o do tanque cheio anterior: ` +
+              `confira as leituras. O cálculo desse intervalo usou ${used}.`
+          : `O hodômetro informado nos tanques cheios ${span} (${formatNumber(interval.odometerDiff, 0)} km) é menor que os ` +
+              `${formatNumber(interval.distanceKm, 0)} km registrados pelo app: confira as leituras. O cálculo usou ${used}.`,
       );
     }
   }
   return warnings;
+}
+
+/**
+ * km driven with the app off right before the first trip of the period (since the trip before it)
+ * and right after the last one (until the next trip), by the car's counter. Each is null when there
+ * is no such trip, no counter reading, or the driving cannot overlap the period.
+ */
+function edgeGaps(allTrips, periodTrips, fromMs, toMs, span) {
+  if (periodTrips.length === 0) return { before: null, after: null };
+  const sorted = sortByStart(allTrips);
+  const ordered = sortByStart(periodTrips);
+  const first = ordered[0];
+  const last = ordered[ordered.length - 1];
+  const keys = span ? [[span.startKey, span.endKey]] : COUNTER_KEYS;
+  const gap = (earlier, later) => {
+    if (!earlier || !later) return null;
+    for (const [startKey, endKey] of keys) {
+      const end = num(earlier[endKey]);
+      const start = num(later[startKey]);
+      if (end !== null && start !== null) return start >= end ? start - end : null; // backwards: codes cleared
+    }
+    return null;
+  };
+  const firstIndex = sorted.indexOf(first);
+  const lastIndex = sorted.indexOf(last);
+  const firstStart = timeOf(first.startedAt);
+  const lastEnd = timeOf(last.endedAt);
+  return {
+    before: firstStart !== null && firstStart > fromMs ? gap(sorted[firstIndex - 1], first) : null,
+    after: lastEnd !== null && lastEnd < toMs ? gap(last, sorted[lastIndex + 1]) : null,
+    previous: sorted[firstIndex - 1] ?? null,
+    next: sorted[lastIndex + 1] ?? null,
+    first,
+    last,
+  };
 }
 
 function rangeWarnings(correction) {
@@ -430,22 +609,26 @@ function calibrationUnavailableReason(anchors, intervals, fillups) {
   }
   if (anchors === 1) return 'Só há um abastecimento com tanque cheio. O fator aparece depois do próximo tanque cheio.';
 
+  const unknown = intervals.filter((interval) => interval.status === 'unknown_liters').length;
   const short = intervals.filter((interval) => interval.status === 'short').length;
   const lowIntervals = intervals.filter((interval) => interval.status === 'low_coverage');
   const low = lowIntervals.length;
-  const noEstimate = intervals.length - short - low;
+  const noEstimate = intervals.length - unknown - short - low;
   const sources = new Set(lowIntervals.map((interval) => interval.coverageSource));
   const lowReference = sources.size === 1 ? referenceName([...sources][0]) : 'rodados';
   if (intervals.length === 1) {
     const why =
-      short > 0
-        ? `tem menos de ${MIN_INTERVAL_KM} km de viagens registradas pelo app`
-        : low > 0
-          ? `o app registrou menos de ${percent(MIN_COVERAGE)} dos km ${lowReference}`
-          : 'há viagens sem consumo estimado pelo app';
+      unknown > 0
+        ? 'há abastecimento sem os litros'
+        : short > 0
+          ? `tem menos de ${MIN_INTERVAL_KM} km de viagens registradas pelo app`
+          : low > 0
+            ? `o app registrou menos de ${percent(MIN_COVERAGE)} dos km ${lowReference}`
+            : 'há viagens sem consumo estimado pelo app';
     return `O intervalo entre os dois tanques cheios não serve para calibrar: ${why}.`;
   }
   const parts = [];
+  if (unknown > 0) parts.push(`${unknown} com abastecimento sem os litros`);
   if (short > 0) parts.push(`${short} com menos de ${MIN_INTERVAL_KM} km de viagens registradas pelo app`);
   if (low > 0) parts.push(`${low} com menos de ${percent(MIN_COVERAGE)} dos km ${lowReference} registrados pelo app`);
   if (noEstimate > 0) parts.push(`${noEstimate} com viagens sem consumo estimado pelo app`);
@@ -528,4 +711,18 @@ function formatDate(ms) {
   const date = new Date(ms);
   const pad = (n) => String(n).padStart(2, '0');
   return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`;
+}
+
+/** dd/mm/aaaa HH:MM in the server's time zone (two fill-ups can fall on the same day). */
+function formatDateTime(ms) {
+  const date = new Date(ms);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${formatDate(ms)} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** HH:MM in the server's time zone. */
+function formatTime(ms) {
+  const date = new Date(ms);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }

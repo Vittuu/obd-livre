@@ -8,7 +8,7 @@
  */
 
 /** Version reported by GET /health and in the OpenAPI document. */
-export const API_VERSION = '1.0.0';
+export const API_VERSION = '1.1.0';
 /** Every route lives under this path. */
 export const API_BASE_PATH = '/api/v1';
 /** Service name reported by GET /health. */
@@ -41,11 +41,15 @@ const amount = (description, extra = {}) => ({ type: 'number', minimum: 0, maxim
 const optionalAmount = (description, extra = {}) => ({ ...amount(description, extra), type: ['number', 'null'] });
 const optionalText = (description, maxLength) => ({ type: ['string', 'null'], maxLength, description });
 const nullableRef = (name, description) => ({ anyOf: [schema(name), { type: 'null' }], description });
+const COVERAGE_TEXT =
+  'km registrados pelo app ÷ km de referência nesses intervalos. A referência é o hodômetro informado nos tanques ' +
+  'cheios ou, sem ele, o contador do próprio carro gravado nas viagens (só entre a primeira e a última viagem do ' +
+  'intervalo). Abaixo de 0,9 houve trajetos sem o app. null sem referência.';
 
 /**
  * Builds the OpenAPI 3.1 document of the whole API (a fresh object on every call).
  * @param {{ version?: string, serverUrl?: string }} [options] `serverUrl` is the API base URL
- *   advertised in `servers` (absolute, e.g. 'http://192.168.0.10:8787/api/v1', or the relative
+ *   advertised in `servers` (absolute, e.g. 'http://192.168.0.10:8642/api/v1', or the relative
  *   default '/api/v1', resolved against the document's own address).
  * @returns {object} plain JSON-serializable object
  */
@@ -111,11 +115,20 @@ export function createOpenApiDocument({ version = API_VERSION, serverUrl = API_B
     date: {
       type: 'string',
       description:
-        'Data e hora do abastecimento (ISO 8601, por exemplo 2026-12-05T18:20:00-03:00). Padrão: agora; ao atualizar ' +
-        'sem date, a data gravada é mantida. Só a data (2026-12-05) vale como meia-noite no fuso do servidor.',
+        'Data e HORA em que abasteceu (ISO 8601, por exemplo 2026-12-05T18:20:00-03:00), não a hora da mensagem: o ' +
+        'horário decide quais viagens entram em cada tanque. Só a data (2026-12-05) é recusada. Padrão: agora; ao ' +
+        'atualizar sem date, a data gravada é mantida.',
       examples: ['2026-12-05T18:20:00-03:00'],
     },
-    liters: { type: 'number', exclusiveMinimum: 0, maximum: MAX_NUMBER, description: 'Quantidade abastecida: litros (m³ para GNV).', examples: [38.5] },
+    liters: {
+      type: ['number', 'null'],
+      exclusiveMinimum: 0,
+      maximum: MAX_NUMBER,
+      description:
+        'Quantidade abastecida: litros (m³ para GNV). Obrigatório ao registrar. Envie null quando os litros não ' +
+        'foram anotados: o abastecimento fica registrado e os intervalos que dependem dele ficam fora do cálculo, com aviso.',
+      examples: [38.5],
+    },
     total: {
       type: ['number', 'null'],
       exclusiveMinimum: 0,
@@ -136,8 +149,9 @@ export function createOpenApiDocument({ version = API_VERSION, serverUrl = API_B
     },
     fullTank: {
       type: 'boolean',
-      default: true,
-      description: 'true quando encheu até a bomba desarmar. Só tanques cheios servem de referência para o consumo real.',
+      description:
+        'Obrigatório ao registrar: true quando encheu até a bomba desarmar, false quando foi parcial. Só tanques ' +
+        'cheios servem de referência para o consumo real. Se o usuário não disse, pergunte.',
     },
     odometerKm: optionalAmount('Hodômetro do painel, em km. Opcional; com ele o servidor confere se o app registrou todas as viagens.'),
     station: optionalText('Posto.', TEXT_LIMITS.station),
@@ -263,7 +277,9 @@ export function createOpenApiDocument({ version = API_VERSION, serverUrl = API_B
           description:
             'Use quando o usuário contar que abasteceu. Exemplo: "abasteci 38,5 L de etanol por R$ 245,06, tanque cheio" → ' +
             '{"liters": 38.5, "total": 245.06, "fuel": "etanol", "fullTank": true}. Números com ponto decimal. ' +
-            'Informe total ou pricePerLiter: o outro é calculado. Reenviar o mesmo id atualiza o abastecimento.',
+            'Informe total ou pricePerLiter: o outro é calculado. Mande sempre um id seu (ex.: "extra-20261205-1820"): ' +
+            'reenviar o mesmo id atualiza o abastecimento em vez de duplicar. Numa atualização, só os campos enviados ' +
+            'mudam (null apaga um campo); corrigir só os litros mantém o total pago e recalcula o preço por litro.',
           requestBody: { required: true, content: jsonContent(schema('FillupInput')) },
           responses: {
             200: jsonResponse('Abastecimento atualizado (o id já existia).', schema('Fillup')),
@@ -428,15 +444,17 @@ export function createOpenApiDocument({ version = API_VERSION, serverUrl = API_B
         },
         TripList: {
           type: 'object',
-          required: ['trips', 'count'],
+          required: ['trips', 'count', 'hasMore'],
           properties: {
             trips: { type: 'array', items: schema('Trip') },
             count: { type: 'integer', minimum: 0, description: 'Quantidade de viagens nesta resposta.' },
+            hasMore: { type: 'boolean', description: 'true quando há mais viagens no período além do limit: peça de novo com um limit maior ou um período menor.' },
           },
         },
         FillupInput: {
           type: 'object',
-          required: ['liters'],
+          // Required to register; a correction (same id) may send only the fields that change.
+          required: ['liters', 'fullTank'],
           properties: fillupFields,
         },
         Fillup: {
@@ -446,15 +464,16 @@ export function createOpenApiDocument({ version = API_VERSION, serverUrl = API_B
         },
         FillupList: {
           type: 'object',
-          required: ['fillups', 'count'],
+          required: ['fillups', 'count', 'hasMore'],
           properties: {
+            hasMore: { type: 'boolean', description: 'true quando há mais abastecimentos no período além do limit.' },
             fillups: { type: 'array', items: schema('Fillup') },
             count: { type: 'integer', minimum: 0, description: 'Quantidade de abastecimentos nesta resposta.' },
           },
         },
         Summary: {
           type: 'object',
-          required: ['period', 'unit', 'trips', 'fillups', 'real', 'calibration', 'warnings'],
+          required: ['period', 'unit', 'trips', 'fillups', 'real', 'calibration', 'intervals', 'intervalsTotal', 'warnings'],
           properties: {
             period: {
               type: 'object',
@@ -468,10 +487,36 @@ export function createOpenApiDocument({ version = API_VERSION, serverUrl = API_B
             },
             trips: {
               type: 'object',
-              required: ['count', 'distanceKm', 'durationH', 'estimatedFuel', 'estimatedKmPerUnit', 'estimatedCost', 'idleFuel', 'maxSpeedKmh'],
+              required: [
+                'count',
+                'distanceKm',
+                'carKm',
+                'kmWithoutApp',
+                'kmWithoutAppBefore',
+                'kmWithoutAppAfter',
+                'durationH',
+                'estimatedFuel',
+                'estimatedKmPerUnit',
+                'estimatedCost',
+                'idleFuel',
+                'maxSpeedKmh',
+              ],
               properties: {
                 count: { type: 'integer', minimum: 0, description: 'Viagens que terminaram no período.' },
-                distanceKm: amount('Soma das distâncias, em km.'),
+                distanceKm: amount('Soma das distâncias medidas pelo app, em km.'),
+                carKm: optionalAmount(
+                  'km pelo contador do próprio carro, da primeira à última viagem do período, incluindo o que foi rodado entre ' +
+                    'viagens com o app desligado. É o melhor número para o km de uma rota. null quando as viagens não têm o contador.',
+                ),
+                kmWithoutApp: optionalAmount('km rodados entre as viagens do período com o app desligado (pelo contador do carro); null sem contador.'),
+                kmWithoutAppBefore: optionalAmount(
+                  'km rodados com o app desligado entre a viagem anterior ao período e a primeira do período (podem ter sido dentro ' +
+                    'do período); null quando não há como saber.',
+                ),
+                kmWithoutAppAfter: optionalAmount(
+                  'km rodados com o app desligado entre a última viagem do período e a seguinte (podem ter sido dentro do período); ' +
+                    'null quando não há como saber.',
+                ),
                 durationH: amount('Tempo total, em horas.'),
                 estimatedFuel: amount('Combustível estimado pelo app (soma de fuelUsed).'),
                 estimatedKmPerUnit: optionalAmount('Consumo estimado pelo app: km ÷ combustível estimado.'),
@@ -490,8 +535,20 @@ export function createOpenApiDocument({ version = API_VERSION, serverUrl = API_B
                 avgPricePerLiter: optionalAmount('Preço médio pago por litro (ou m³): total ÷ quantidade dos abastecimentos com valor.'),
               },
             },
-            real: nullableRef('RealConsumption', 'Consumo real; null quando ainda não há dois tanques cheios no período (ou nenhum intervalo entre eles serve).'),
+            real: nullableRef(
+              'RealConsumption',
+              'Consumo real; null quando nenhum intervalo tanque cheio → tanque cheio do período serve (menos de dois tanques ' +
+                'cheios, menos de 20 km de viagens, cobertura abaixo de 50% ou abastecimento sem litros: os avisos dizem qual).',
+            ),
             calibration: nullableRef('SummaryCalibration', 'Fator de calibração com base nos intervalos do período; null quando não há intervalo que sirva.'),
+            intervals: {
+              type: 'array',
+              items: schema('SummaryInterval'),
+              description:
+                'Os 10 intervalos tanque cheio → tanque cheio mais recentes do período, do mais antigo ao mais recente, ' +
+                'inclusive os que não servem (o motivo está em status). Use para responder sobre um tanque específico.',
+            },
+            intervalsTotal: { type: 'integer', minimum: 0, description: 'Quantos intervalos o período tem (intervals lista só os 10 mais recentes).' },
             warnings: {
               type: 'array',
               items: { type: 'string' },
@@ -499,11 +556,44 @@ export function createOpenApiDocument({ version = API_VERSION, serverUrl = API_B
             },
           },
         },
+        SummaryInterval: {
+          type: 'object',
+          required: ['from', 'to', 'status', 'trips', 'km', 'appKm', 'kmWithoutApp', 'fuel', 'estimatedFuel', 'kmPerUnit', 'total', 'costPerKm', 'coverage', 'reference'],
+          properties: {
+            from: dateTime('Tanque cheio que abre o intervalo.'),
+            to: dateTime('Tanque cheio que fecha o intervalo.'),
+            status: {
+              type: 'string',
+              enum: ['ok', 'unknown_liters', 'short', 'low_coverage'],
+              description:
+                'ok = entra no consumo real e no fator; unknown_liters = algum abastecimento do intervalo está sem os litros; ' +
+                'short = menos de 20 km de viagens do app; low_coverage = o app registrou menos de 50% dos km do carro.',
+            },
+            trips: { type: 'integer', minimum: 0, description: 'Viagens do intervalo.' },
+            km: amount('km do intervalo usados no consumo: os do carro (hodômetro ou contador) quando há, senão os do app.'),
+            appKm: amount('km registrados pelo app nas viagens do intervalo.'),
+            kmWithoutApp: optionalAmount('km que o carro rodou sem o app no intervalo; null sem hodômetro nem contador.'),
+            fuel: optionalAmount('Litros (ou m³) abastecidos depois do primeiro tanque cheio, até o segundo inclusive; null quando falta algum.'),
+            estimatedFuel: amount('Combustível estimado pelo app nas viagens do intervalo.'),
+            kmPerUnit: optionalAmount('Consumo real do intervalo (km ÷ fuel); null quando o intervalo não serve.'),
+            total: optionalAmount('R$ pagos nos abastecimentos do intervalo; null quando algum está sem valor.'),
+            costPerKm: optionalAmount('R$ por km do intervalo; null quando ele não serve ou falta valor.'),
+            coverage: optionalAmount('km do app ÷ km do carro; null sem referência.'),
+            reference: {
+              type: ['string', 'null'],
+              enum: ['odometer', 'counter', null],
+              description: 'De onde vieram os km do carro: odometer (hodômetro dos tanques cheios), counter (contador do carro nas viagens) ou null.',
+            },
+          },
+        },
         RealConsumption: {
           type: 'object',
           required: ['kmPerUnit', 'costPerKm', 'intervals'],
           properties: {
-            kmPerUnit: amount('km do OBD ÷ litros (ou m³) da bomba, nos intervalos tanque cheio → tanque cheio.'),
+            kmPerUnit: amount(
+              'km ÷ litros (ou m³) da bomba, nos intervalos tanque cheio → tanque cheio. Os km são os do próprio carro ' +
+                '(hodômetro dos tanques cheios ou contador gravado nas viagens) quando há, senão os medidos pelo app.',
+            ),
             costPerKm: optionalAmount('R$ pagos ÷ km, nos intervalos em que todos os abastecimentos têm valor.'),
             intervals: { type: 'integer', minimum: 1, description: 'Intervalos usados (cada um com pelo menos 20 km de viagens).' },
           },
@@ -514,7 +604,7 @@ export function createOpenApiDocument({ version = API_VERSION, serverUrl = API_B
           properties: {
             suggestedCorrection: amount('Fator que faria a estimativa do app bater com a bomba.'),
             basedOnIntervals: { type: 'integer', minimum: 1, maximum: 3 },
-            coverage: optionalAmount('km do app ÷ km do hodômetro nesses intervalos; null sem hodômetro nos tanques cheios.'),
+            coverage: optionalAmount(COVERAGE_TEXT),
           },
         },
         Calibration: {
@@ -524,7 +614,7 @@ export function createOpenApiDocument({ version = API_VERSION, serverUrl = API_B
             suggestedCorrection: amount('Litros reais ÷ Σ(fuelUsed ÷ correction), média ponderada pelos km dos até 3 intervalos mais recentes.'),
             currentCorrection: amount('Fator em uso no app na viagem mais recente.'),
             basedOnIntervals: { type: 'integer', minimum: 1, maximum: 3 },
-            coverage: optionalAmount('km do app ÷ km do hodômetro nesses intervalos; null sem hodômetro nos tanques cheios.'),
+            coverage: optionalAmount(COVERAGE_TEXT),
             lastInterval: {
               type: 'object',
               required: ['from', 'to', 'distanceKm', 'realFuel', 'estimatedFuel'],

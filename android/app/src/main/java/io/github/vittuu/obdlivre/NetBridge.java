@@ -55,6 +55,9 @@ public final class NetBridge {
                 c.setConnectTimeout(timeout);
                 c.setReadTimeout(timeout);
                 c.setUseCaches(false);
+                // A followed 301/302 turns the POST into a GET: the final address could answer 200
+                // without ever receiving the trip. The page gets the 3xx and keeps the trip queued.
+                c.setInstanceFollowRedirects(false);
                 JSONObject h = new JSONObject(headersJson == null || headersJson.isEmpty() ? "{}" : headersJson);
                 Iterator<String> keys = h.keys();
                 while (keys.hasNext()) {

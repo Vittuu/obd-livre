@@ -2,9 +2,9 @@
 /**
  * OBD Livre API — entry point (pure Node 22+, no dependencies). See docs/API.md.
  *
- *   node server/server.js        → http://0.0.0.0:8787/api/v1 (reachable from the phone on the LAN)
+ *   node server/server.js        → http://0.0.0.0:8642/api/v1 (reachable from the phone on the LAN)
  *
- * Environment: PORT (8787), HOST (0.0.0.0), OBD_API_TOKEN (overrides the token in config.json) and
+ * Environment: PORT (8642), HOST (0.0.0.0), OBD_API_TOKEN (overrides the token in config.json) and
  * OBD_API_DATA (data folder, default server/data; relative paths start at the project folder).
  * On the first run a random token is created, saved to <data>/config.json and printed once.
  *
@@ -19,12 +19,13 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHandler } from './api.js';
 import { API_BASE_PATH, API_VERSION } from './openapi.js';
-import { fileTimestamp, openStore, renameWithRetry, writeFileAtomic } from './store.js';
+import { CorruptDatabaseError, fileTimestamp, openStore, renameWithRetry, writeFileAtomic } from './store.js';
 
 /** Project folder (parent of server/). */
 export const REPO_ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 export const DEFAULT_DATA_DIR = path.join(REPO_ROOT, 'server', 'data');
-export const DEFAULT_PORT = 8787;
+/** Not 8787: RStudio Server and other local tools (Helm, on the user's PC) already use it. */
+export const DEFAULT_PORT = 8642;
 export const DEFAULT_HOST = '0.0.0.0';
 export const CONFIG_FILE = 'config.json';
 
@@ -82,9 +83,27 @@ export function resolveConfig(env = process.env) {
   return { port, host, dataDir, token: tokenText || null };
 }
 
+/** Letters and digits that cannot be mistaken for one another on a phone keyboard (no 0/o, 1/l/i). */
+const TOKEN_ALPHABET = '23456789abcdefghjkmnpqrstuvwxyz';
+
+/**
+ * A new access token in five groups of four, like "k7xq-m2pv-9fzr-4tbn-wq8h": about 99 bits of
+ * randomness, and easy to type on the phone (lowercase, no look-alike characters).
+ * @returns {string}
+ */
+export function newToken() {
+  const groups = [];
+  for (let group = 0; group < 5; group++) {
+    let part = '';
+    for (let i = 0; i < 4; i++) part += TOKEN_ALPHABET[crypto.randomInt(TOKEN_ALPHABET.length)];
+    groups.push(part);
+  }
+  return groups.join('-');
+}
+
 /**
  * Loads the access token from <dataDir>/config.json, creating it on the first run
- * (crypto.randomBytes(24) as hex). An unreadable config.json is kept as config.json.corrupt-<timestamp>
+ * (see newToken: easy to type on a phone). An unreadable config.json is kept as config.json.corrupt-<timestamp>
  * and replaced by a new token.
  * @param {string} dataDir
  * @param {{ log?: (line: string) => void }} [options]
@@ -111,7 +130,7 @@ export async function loadOrCreateToken(dataDir, { log = () => {} } = {}) {
     await renameWithRetry(file, backup);
     log(`Atenção: ${file} não tinha um token válido. Ele foi guardado como ${backup} e um token novo foi criado.`);
   }
-  const token = crypto.randomBytes(24).toString('hex');
+  const token = newToken();
   await fsp.mkdir(dataDir, { recursive: true });
   await writeFileAtomic(file, `${JSON.stringify({ token, createdAt: new Date().toISOString() }, null, 2)}\n`);
   return { token, created: true, file };
@@ -124,7 +143,7 @@ export async function loadOrCreateToken(dataDir, { log = () => {} } = {}) {
  *   <dataDir>/config.json is used (created on the first run); `log` gets warnings and one line per request.
  * @returns {Promise<{ url: string, port: number, host: string, token: string, tokenCreated: boolean,
  *   dataDir: string, server: import('node:http').Server, close: () => Promise<void> }>}
- *   `url` is the API base (e.g. http://127.0.0.1:8787/api/v1); `close()` stops accepting connections,
+ *   `url` is the API base (e.g. http://127.0.0.1:8642/api/v1); `close()` stops accepting connections,
  *   lets in-flight requests finish (up to 5 s) and waits for pending writes. Rejects with the listen
  *   error (err.code 'EADDRINUSE', 'EACCES', …) or a data-folder error.
  */
@@ -223,20 +242,66 @@ function connectHost(host) {
   return host.includes(':') ? `[${host}]` : host;
 }
 
-/** IPv4 addresses of this machine, home-network ranges first (192.168.x.x, then 10.x, then 172.16–31.x). */
-function lanAddresses() {
-  const rank = (address) => {
+/**
+ * IPv4 addresses of this machine with their interface names: home-network ranges first (192.168.x.x,
+ * then 10.x, then 172.16–31.x), Tailscale last.
+ * @returns {{ address: string, name: string }[]}
+ */
+export function lanAddresses(interfaces = os.networkInterfaces()) {
+  const rank = ({ address }) => {
     if (address.startsWith('192.168.')) return 0;
     if (address.startsWith('10.')) return 1;
-    return /^172\.(1[6-9]|2\d|3[01])\./.test(address) ? 2 : 3;
+    if (/^172\.(1[6-9]|2\d|3[01])\./.test(address)) return 2;
+    return isTailscaleAddress(address) ? 4 : 3;
   };
   const addresses = [];
-  for (const entries of Object.values(os.networkInterfaces())) {
+  for (const [name, entries] of Object.entries(interfaces)) {
     for (const entry of entries ?? []) {
-      if ((entry.family === 'IPv4' || entry.family === 4) && !entry.internal) addresses.push(entry.address);
+      if ((entry.family === 'IPv4' || entry.family === 4) && !entry.internal) addresses.push({ address: entry.address, name });
     }
   }
   return addresses.sort((a, b) => rank(a) - rank(b));
+}
+
+/** Tailscale gives each device an address in 100.64.0.0/10. */
+export function isTailscaleAddress(address) {
+  const match = /^100\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(address);
+  return match !== null && Number(match[1]) >= 64 && Number(match[1]) <= 127;
+}
+
+/**
+ * Message for a port that is already taken: another window of this API, or another program.
+ * @param {number} port
+ * @param {{ probe?: (port: number) => Promise<boolean> }} [options] probe: does an OBD Livre API answer there?
+ * @returns {Promise<string>}
+ */
+export async function describeBusyPort(port, { probe = isObdLivreApi } = {}) {
+  if (await probe(port)) {
+    return [
+      `A OBD Livre API já está aberta em outra janela, na porta ${port}.`,
+      'Use a que está aberta, ou feche-a e tente de novo.',
+    ].join('\n');
+  }
+  const other = port === 8650 ? 8651 : 8650;
+  return [
+    `Outro programa deste computador já usa a porta ${port}.`,
+    'Escolha outra porta para a OBD Livre API: abra o iniciar-api.bat no Bloco de Notas e troque a linha',
+    `  rem set "PORT=${DEFAULT_PORT}"`,
+    'por',
+    `  set "PORT=${other}"`,
+    `(ou, no PowerShell, rode $env:PORT=${other} antes de iniciar). Depois use a porta nova no endereço do app e do bot.`,
+  ].join('\n');
+}
+
+/** Whether an OBD Livre API answers on 127.0.0.1:<port>. */
+async function isObdLivreApi(port) {
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}${API_BASE_PATH}/health`, { signal: AbortSignal.timeout(1500) });
+    const body = await res.json();
+    return body?.service === 'obd-livre-api';
+  } catch {
+    return false;
+  }
 }
 
 function isLoopback(host) {
@@ -244,17 +309,16 @@ function isLoopback(host) {
 }
 
 function describeStartError(err, { host, port, dataDir }) {
-  if (err instanceof ConfigError) return err.message;
+  if (err instanceof ConfigError || err instanceof CorruptDatabaseError) return err.message;
   if (err?.syscall === 'listen') {
     switch (err.code) {
       case 'EADDRINUSE':
         return [
-          `A porta ${port} já está em uso: a OBD Livre API provavelmente já está aberta em outra janela.`,
-          'Use a que está aberta, ou feche-a e tente de novo.',
-          'Para usar outra porta: set PORT=8788 (cmd) ou $env:PORT=8788 (PowerShell) antes de iniciar.',
+          `A porta ${port} já está em uso, por outra janela da OBD Livre API ou por outro programa.`,
+          'Para usar outra porta: set PORT=8650 (cmd) ou $env:PORT=8650 (PowerShell) antes de iniciar.',
         ].join('\n');
       case 'EACCES':
-        return `Sem permissão para usar a porta ${port}. Tente outra, por exemplo 8788.`;
+        return `Sem permissão para usar a porta ${port}. Tente outra, por exemplo 8650.`;
       case 'EADDRNOTAVAIL':
       case 'ENOTFOUND':
         return `O endereço ${host} não existe neste computador. Use 0.0.0.0 (rede local) ou 127.0.0.1 (só este computador).`;
@@ -300,14 +364,28 @@ function printReadyBanner(handle, config) {
   const base = (hostname) => `http://${hostname}:${handle.port}${API_BASE_PATH}`;
   const lines = ['', `  OBD Livre API ${API_VERSION} no ar.`];
   const wildcard = config.host === '0.0.0.0' || config.host === '::';
-  if (wildcard || isLoopback(config.host)) lines.push(`   Neste computador:  ${base('localhost')}`);
+  // 127.0.0.1, not "localhost": on Windows "localhost" resolves to ::1 first, where this server
+  // (IPv4) does not listen, and some clients do not retry on IPv4.
+  if (wildcard || isLoopback(config.host)) lines.push(`   Neste computador:  ${base('127.0.0.1')}  (use este no bot)`);
   if (wildcard) {
     const lan = lanAddresses();
     if (lan.length === 0) {
       lines.push('   Na rede local:     nenhum endereço de rede encontrado (o computador está conectado?)');
     } else {
-      lan.forEach((address, index) => lines.push(`   ${index === 0 ? 'Na rede local:    ' : '                  '} ${base(address)}`));
-      lines.push('                      (no app do celular, use o endereço da rede do Wi-Fi, em geral o 192.168.x.x)');
+      const width = Math.max(...lan.map(({ address }) => base(address).length));
+      lan.forEach(({ address, name }, index) =>
+        lines.push(`   ${index === 0 ? 'Na rede local:    ' : '                  '} ${base(address).padEnd(width)}  (${name})`),
+      );
+      lines.push('                      No app do celular, use o endereço da rede Wi-Fi (em geral o 192.168.x.x).');
+      if (lan.some(({ address }) => isTailscaleAddress(address))) {
+        lines.push('                      Com o Tailscale também no celular, o endereço 100.x funciona fora de casa.');
+      }
+      if (process.platform === 'win32') {
+        lines.push(
+          '                      Se o celular não conectar pelo Wi-Fi: no Windows, a rede precisa estar como',
+          '                      "Rede privada" e o Node.js liberado no firewall para redes privadas.',
+        );
+      }
     }
   } else if (isLoopback(config.host)) {
     lines.push(`   Atenção: com HOST=${config.host} o celular não alcança o servidor. Use HOST=0.0.0.0 para a rede local.`);
@@ -315,7 +393,7 @@ function printReadyBanner(handle, config) {
     lines.push(`   Endereço:          ${base(config.host.includes(':') ? `[${config.host}]` : config.host)}`);
   }
   lines.push(
-    `   Especificação:     ${base(wildcard ? 'localhost' : connectHost(config.host))}/openapi.json`,
+    `   Especificação:     ${base(wildcard ? '127.0.0.1' : connectHost(config.host))}/openapi.json`,
     `   Dados:             ${handle.dataDir}`,
     config.token
       ? '   Token:             definido na variável OBD_API_TOKEN'
@@ -332,21 +410,51 @@ function timestampedLog(line) {
   console.log(`  [${time}] ${line}`);
 }
 
+/**
+ * Exit code for a startup problem already explained on screen (busy port, bad config, damaged data,
+ * old Node.js): iniciar-api.bat restarts the server only after an unexpected exit (code 1).
+ */
+export const EXIT_STARTUP_ERROR = 2;
+
+/** Oldest Node.js major version the server runs on (ES2023 arrays, fetch, AbortSignal.timeout…). */
+export const MIN_NODE_MAJOR = 22;
+
+/**
+ * pt-BR message when this Node.js is too old for the server, else null.
+ * @param {string} [version=process.versions.node]
+ * @returns {string|null}
+ */
+export function nodeVersionProblem(version = process.versions.node) {
+  const major = Number(String(version).split('.')[0]);
+  if (Number.isFinite(major) && major >= MIN_NODE_MAJOR) return null;
+  return (
+    `A OBD Livre API precisa do Node.js ${MIN_NODE_MAJOR} ou mais novo, e este computador tem o ${version}. ` +
+    'Instale a versão LTS em https://nodejs.org/ e abra o servidor de novo.'
+  );
+}
+
 async function main() {
+  const tooOld = nodeVersionProblem();
+  if (tooOld) {
+    console.error(tooOld);
+    process.exitCode = EXIT_STARTUP_ERROR;
+    return;
+  }
   let config;
   try {
     config = resolveConfig(process.env);
   } catch (err) {
     console.error(err instanceof ConfigError ? err.message : String(err));
-    process.exitCode = 1;
+    process.exitCode = EXIT_STARTUP_ERROR;
     return;
   }
   let handle;
   try {
     handle = await startServer({ ...config, log: timestampedLog });
   } catch (err) {
-    console.error(describeStartError(err, config));
-    process.exitCode = 1;
+    const busy = err?.syscall === 'listen' && err.code === 'EADDRINUSE';
+    console.error(busy ? await describeBusyPort(config.port) : describeStartError(err, config));
+    process.exitCode = EXIT_STARTUP_ERROR;
     return;
   }
   if (handle.tokenCreated) printTokenBanner(handle, path.join(handle.dataDir, CONFIG_FILE));

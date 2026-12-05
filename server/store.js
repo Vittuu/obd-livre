@@ -1,8 +1,9 @@
 /**
  * OBD Livre API — JSON file storage: <data>/db.json = { version: 1, trips: [], fillups: [] }.
  *
- * - Loaded once at start. A corrupt file is renamed to db.json.corrupt-<timestamp> (nothing is lost)
- *   and the store starts empty, with a warning through `log`.
+ * - Loaded once at start. A db.json that is not a valid database stops the server with a pt-BR
+ *   CorruptDatabaseError (the file is left untouched; an empty file just starts an empty database).
+ * - Before the first write of each day, db.json is copied to db.json.bak-AAAA-MM-DD (7 days kept).
  * - Every change runs through one promise chain, so writes never overlap. Each change writes the whole
  *   database to db.json.tmp (fsync) and renames it over db.json, which is atomic on POSIX and replaces
  *   the file on Windows too (MoveFileEx). Windows refuses the rename while another program holds the
@@ -11,6 +12,7 @@
  *   memory and db.json as they were, and the error reaches the caller (the HTTP layer answers 500).
  * - Records are frozen; callers get read-only snapshots.
  */
+import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -28,17 +30,45 @@ export const LATER_TRIP_FIELDS = Object.freeze(['carDistanceStartKm', 'carDistan
 const RENAME_RETRY_CODES = new Set(['EPERM', 'EACCES', 'EBUSY']);
 const RENAME_ATTEMPTS = 8; // waits 20, 40, …, 1280 ms between attempts: about 2.5 s in total
 
+/** Daily copies of db.json kept next to it (db.json.bak-AAAA-MM-DD). */
+export const BACKUP_DAYS = 7;
+
+/** db.json exists but cannot be read as a database: the server must not start (nothing is touched). */
+export class CorruptDatabaseError extends Error {
+  /**
+   * @param {string} file
+   * @param {string} problem pt-BR description of what is wrong
+   * @param {string|null} latestBackup file name of the most recent daily copy, if any
+   */
+  constructor(file, problem, latestBackup) {
+    super(
+      [
+        `O arquivo de dados ${file} está danificado (${problem}).`,
+        'O servidor não foi iniciado, para não perder nada. Com o servidor fechado:',
+        latestBackup
+          ? ` - para voltar à cópia de segurança mais recente (${latestBackup}, na mesma pasta), apague o db.json e renomeie essa cópia para db.json;`
+          : ' - não há cópia de segurança (db.json.bak-AAAA-MM-DD) nessa pasta;',
+        ' - ou, para começar do zero, renomeie o db.json para db.json.velho (os dados antigos ficam guardados nele).',
+      ].join('\n'),
+    );
+    this.name = 'CorruptDatabaseError';
+    this.file = file;
+    this.problem = problem;
+  }
+}
+
 /**
  * Opens (or creates) the database in `dataDir`.
  * @param {string} dataDir folder of db.json (created when missing)
- * @param {{ log?: (line: string) => void }} [options] receives the corrupt-file warning
+ * @param {{ log?: (line: string) => void }} [options] receives warnings (e.g. a failed daily copy)
  * @returns {Promise<Store>}
+ * @throws {CorruptDatabaseError} when db.json exists but is not a valid database
  */
 export async function openStore(dataDir, { log = () => {} } = {}) {
   await fsp.mkdir(dataDir, { recursive: true });
   const file = path.join(dataDir, DB_FILE);
-  const data = await loadDatabase(file, log);
-  return new Store(file, data);
+  const data = await loadDatabase(file);
+  return new Store(file, data, { log });
 }
 
 /** In-memory database backed by db.json. Create it with {@link openStore}. */
@@ -46,14 +76,19 @@ export class Store {
   #file;
   #data;
   #queue = Promise.resolve();
+  #log;
+  /** Local day (AAAA-MM-DD) of the last daily copy of db.json. */
+  #backedUp = null;
 
   /**
    * @param {string} file path of db.json
    * @param {{ trips: object[], fillups: object[] }} data validated, frozen records
+   * @param {{ log?: (line: string) => void }} [options]
    */
-  constructor(file, data) {
+  constructor(file, data, { log = () => {} } = {}) {
     this.#file = file;
     this.#data = { version: DB_VERSION, trips: data.trips, fillups: data.fillups };
+    this.#log = log;
   }
 
   /** Path of db.json. */
@@ -152,9 +187,45 @@ export class Store {
   }
 
   async #commit(next) {
+    await this.#backupToday();
     await writeFileAtomic(this.#file, serialize(next));
     this.#data = next;
   }
+
+  /**
+   * Before the first write of each local day, copies db.json to db.json.bak-AAAA-MM-DD (the data as it
+   * was at the start of the day) and keeps the BACKUP_DAYS most recent copies. A failed copy is logged
+   * and never blocks the write.
+   */
+  async #backupToday() {
+    const day = localDay();
+    if (this.#backedUp === day) return;
+    const dir = path.dirname(this.#file);
+    try {
+      await fsp.copyFile(this.#file, `${this.#file}.bak-${day}`, fs.constants.COPYFILE_EXCL);
+    } catch (err) {
+      // ENOENT: no db.json yet; EEXIST: today's copy was made by an earlier run.
+      if (err?.code !== 'ENOENT' && err?.code !== 'EEXIST') {
+        this.#log(`Atenção: não foi possível fazer a cópia de segurança diária de ${this.#file}: ${err?.message ?? err}`);
+        return;
+      }
+    }
+    this.#backedUp = day;
+    try {
+      const copies = (await fsp.readdir(dir)).filter((name) => BACKUP_NAME.test(name)).sort();
+      for (const name of copies.slice(0, Math.max(0, copies.length - BACKUP_DAYS))) await fsp.rm(path.join(dir, name), { force: true });
+    } catch {
+      // old copies stay; nothing is lost
+    }
+  }
+}
+
+const BACKUP_NAME = /^db\.json\.bak-\d{4}-\d{2}-\d{2}$/;
+
+/** AAAA-MM-DD in the server's time zone. */
+function localDay(date = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 /**
@@ -208,7 +279,7 @@ function collection(kind) {
   return kind;
 }
 
-async function loadDatabase(file, log) {
+async function loadDatabase(file) {
   let text;
   try {
     text = await fsp.readFile(file, 'utf8');
@@ -216,29 +287,39 @@ async function loadDatabase(file, log) {
     if (err?.code === 'ENOENT') return { trips: [], fillups: [] };
     throw err;
   }
-  const data = parseDatabase(text);
+  // An empty file holds nothing to lose: start empty.
+  if (text.replace(/^﻿/, '').trim() === '') return { trips: [], fillups: [] };
+  const { data, problem } = parseDatabase(text);
   if (data) return data;
-  const backup = `${file}.corrupt-${fileTimestamp()}`;
-  await renameWithRetry(file, backup); // if even this fails, refuse to start rather than overwrite the data
-  log(
-    `Atenção: o arquivo ${file} estava corrompido ou em um formato desconhecido. ` +
-      `Ele foi guardado como ${backup} e o servidor começou com os dados vazios.`,
-  );
-  return { trips: [], fillups: [] };
+  let latest = null;
+  try {
+    latest = (await fsp.readdir(path.dirname(file))).filter((name) => BACKUP_NAME.test(name)).sort().at(-1) ?? null;
+  } catch {
+    // no listing: the message just says there is no copy
+  }
+  throw new CorruptDatabaseError(file, problem, latest);
 }
 
-/** @returns {{ trips: object[], fillups: object[] } | null} null when the content is not a valid database */
+/**
+ * @returns {{ data: { trips: object[], fillups: object[] }, problem?: undefined } | { data: null, problem: string }}
+ *   problem: pt-BR description of why the content is not a valid database
+ */
 function parseDatabase(text) {
   let parsed;
   try {
     parsed = JSON.parse(text.replace(/^﻿/, '')); // Notepad may add a BOM
-  } catch {
-    return null;
+  } catch (err) {
+    return { data: null, problem: `o conteúdo não é um JSON válido: ${err?.message ?? err}` };
   }
-  if (!isPlainObject(parsed) || (parsed.version !== undefined && parsed.version !== DB_VERSION)) return null;
+  if (!isPlainObject(parsed)) return { data: null, problem: 'o conteúdo não é um objeto { "trips": [...], "fillups": [...] }' };
+  if (parsed.version !== undefined && parsed.version !== DB_VERSION) {
+    return { data: null, problem: `versão ${JSON.stringify(parsed.version)} desconhecida (esperada ${DB_VERSION})` };
+  }
   const trips = parseRecords(parsed.trips, LATER_TRIP_FIELDS);
+  if (!trips) return { data: null, problem: 'a lista "trips" é inválida ou tem um registro sem "id"' };
   const fillups = parseRecords(parsed.fillups);
-  return trips && fillups ? { trips, fillups } : null;
+  if (!fillups) return { data: null, problem: 'a lista "fillups" é inválida ou tem um registro sem "id"' };
+  return { data: { trips, fillups } };
 }
 
 /**

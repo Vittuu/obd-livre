@@ -40,6 +40,13 @@ function newId() {
 export const TRIP_PIDS = [0x0D, 0x0C, 0x0B, 0x10, 0x0F, 0x44, 0x5E, 0x52, 0x03, 0x04];
 const TRIP_KEY = 'obd-livre:trip';
 /**
+ * The drive in progress (App#saveDrive). Android may kill the app before the ignition is switched
+ * off: the next start still queues that drive (App#recoverDrive).
+ */
+const DRIVE_KEY = 'obd-livre:drive';
+/** While the app is open, trips waiting in the queue are retried this often (App#startAutoSync). */
+const AUTO_SYNC_EVERY_MS = 2 * 60 * 1000;
+/**
  * The car's own distance counters, saved at the start and end of every drive so the API can
  * measure km between fill-ups even across drives made without the app: 0x31 = km since the fault
  * codes were last cleared (almost every car), 0xA6 = odometer (newer ECUs only). Polled slowly.
@@ -98,6 +105,120 @@ function multiplexClose(transport) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Drives: pure helpers (App#endDrive and App#recoverDrive)
+
+/** Trip computer totals a drive measures (App#tripSnapshot). */
+const DRIVE_TOTALS = ['distanceKm', 'fuelUsed', 'durationS', 'idleFuelUsed', 'cost'];
+/** Car counters a drive records (see COUNTER_PIDS). */
+const COUNTER_KEYS = ['carDistanceStartKm', 'carDistanceEndKm', 'odometerStartKm', 'odometerEndKm'];
+/** Ids the API accepts (same rule as the server). */
+const DRIVE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+
+const isAmount = (x) => typeof x === 'number' && Number.isFinite(x) && x >= 0;
+/** Epoch ms that Date accepts. */
+const isTime = (x) => isAmount(x) && x > 0 && x <= 8.64e15;
+
+/**
+ * @typedef {{ distanceKm: number, fuelUsed: number, durationS: number, idleFuelUsed: number, cost: number }} DriveTotals
+ * @typedef {Object} Drive  a connection to the car until ignition off or disconnect (App#drive)
+ * @property {string} id
+ * @property {number} startedAt     epoch ms
+ * @property {DriveTotals} start    trip computer totals when the drive started (or at "Zerar viagem")
+ * @property {DriveTotals} carry    what the drive covered before a "Zerar viagem"
+ * @property {number} maxSpeedKmh
+ * @property {Record<string, number|null|undefined>} counters  car counters, see COUNTER_KEYS
+ */
+
+/**
+ * The trip sent to the API (docs/API.md) for a drive that ends at `endedAt`, or null when the drive
+ * is too short to matter (under 0.1 km and under 2 min). `totals` are the trip computer totals at
+ * the end: the drive covered carry + (totals − start). A clock set back during the drive never makes
+ * the trip end before it started (the API rejects that): endedAt is at least startedAt, and the
+ * duration comes from the trip computer, which does not follow the wall clock.
+ * @param {Drive} drive
+ * @param {{ totals: DriveTotals, endedAt: number, unit?: string, method?: string|null,
+ *   vehicle?: object, vin?: string|null }} end  `vehicle`: settings.vehicle; `endedAt`: epoch ms
+ * @returns {object|null}
+ */
+export function buildTripRecord(drive, { totals, endedAt, unit, method = null, vehicle, vin = null }) {
+  const total = {};
+  for (const k of DRIVE_TOTALS) {
+    total[k] = (drive.carry?.[k] || 0) + Math.max(0, (totals?.[k] || 0) - (drive.start?.[k] || 0));
+  }
+  const endMs = Math.max(Number.isFinite(endedAt) ? endedAt : 0, drive.startedAt);
+  const elapsedS = (endMs - drive.startedAt) / 1000;
+  if (total.distanceKm < 0.1 && Math.max(elapsedS, total.durationS) < 120) return null;
+  const v = vehicle || {};
+  const c = drive.counters || {};
+  const r = (x, n) => Math.round(x * 10 ** n) / 10 ** n;
+  return {
+    id: drive.id,
+    startedAt: new Date(drive.startedAt).toISOString(),
+    endedAt: new Date(endMs).toISOString(),
+    distanceKm: r(total.distanceKm, 3),
+    fuelUsed: r(total.fuelUsed, 3),
+    fuelUnit: unit === 'm³' ? 'm³' : 'L',
+    idleFuelUsed: r(total.idleFuelUsed, 3),
+    durationS: Math.round(total.durationS || elapsedS),
+    maxSpeedKmh: Math.round(drive.maxSpeedKmh || 0),
+    avgKmPerUnit: total.fuelUsed > 0.01 ? r(total.distanceKm / total.fuelUsed, 2) : null,
+    cost: total.cost > 0 ? r(total.cost, 2) : null,
+    fuel: v.fuel || null,
+    ethanolShare: v.fuel === 'flex' ? v.ethanolShare : null,
+    method: method || null,
+    correction: Number(v.correction) || 1,
+    // Car counters (null when the car does not report them): see COUNTER_PIDS.
+    carDistanceStartKm: c.carDistanceStartKm ?? null,
+    carDistanceEndKm: c.carDistanceEndKm ?? null,
+    odometerStartKm: c.odometerStartKm ?? null,
+    odometerEndKm: c.odometerEndKm ?? null,
+    vehicle: { label: v.label || '', vin: vin || null },
+    appVersion: APP_VERSION,
+  };
+}
+
+/**
+ * Validates a drive saved under DRIVE_KEY (App#saveDrive). Stored data is never trusted: bad JSON
+ * or an invalid id, startedAt, lastSeenAt, start or carry gives null; the optional fields
+ * (maxSpeedKmh, counters, vin) fall back to "unknown".
+ * @param {unknown} raw JSON text (or the parsed value)
+ * @returns {(Drive & { vin: string|null, lastSeenAt: number })|null}
+ */
+export function parseSavedDrive(raw) {
+  let d = raw;
+  if (typeof raw === 'string') {
+    try { d = JSON.parse(raw); } catch { return null; }
+  }
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
+  if (typeof d.id !== 'string' || !DRIVE_ID_RE.test(d.id)) return null;
+  if (!isTime(d.startedAt) || !isTime(d.lastSeenAt)) return null;
+  const totals = (o) => {
+    if (!o || typeof o !== 'object') return null;
+    const out = {};
+    for (const k of DRIVE_TOTALS) {
+      if (!isAmount(o[k])) return null;
+      out[k] = o[k];
+    }
+    return out;
+  };
+  const start = totals(d.start);
+  const carry = totals(d.carry);
+  if (!start || !carry) return null;
+  const counters = {};
+  for (const k of COUNTER_KEYS) counters[k] = isAmount(d.counters?.[k]) ? d.counters[k] : null;
+  return {
+    id: d.id,
+    startedAt: d.startedAt,
+    start,
+    carry,
+    maxSpeedKmh: isAmount(d.maxSpeedKmh) ? d.maxSpeedKmh : 0,
+    counters,
+    vin: typeof d.vin === 'string' && d.vin ? d.vin : null,
+    lastSeenAt: d.lastSeenAt,
+  };
+}
+
 export class App extends Emitter {
   constructor() {
     super();
@@ -138,6 +259,7 @@ export class App extends Emitter {
     /** Current drive (connection to the car → ignition off/disconnect), sent to the API as a trip. */
     this.drive = null;
     this._lastAutoSync = 0;
+    this._autoSyncTimer = null;
     /** Generation of runInit(): a newer init or a disconnect makes older ones give up. */
     this._initGen = 0;
     this._connectBusy = false;
@@ -147,6 +269,7 @@ export class App extends Emitter {
     this._lastTripSave = 0;
     this.trip = new TripComputer(this.tripConfig());
     this.restoreTrip();
+    this.recoverDrive(); // a drive cut short last time (needs the restored totals)
   }
 
   /** The trip computer survives app restarts (fill-up calibration spans days of driving). */
@@ -158,10 +281,13 @@ export class App extends Emitter {
     } catch { /* corrupted or unavailable: start fresh */ }
   }
 
+  /** Saves the trip computer totals and, during a drive, the drive (its start values go with them). */
   saveTrip() {
     this._lastTripSave = Date.now();
-    if (typeof this.trip.snapshot !== 'function') return;
-    try { globalThis.localStorage?.setItem(TRIP_KEY, JSON.stringify(this.trip.snapshot())); } catch { /* storage full */ }
+    if (typeof this.trip.snapshot === 'function') {
+      try { globalThis.localStorage?.setItem(TRIP_KEY, JSON.stringify(this.trip.snapshot())); } catch { /* storage full */ }
+    }
+    this.saveDrive();
   }
 
   // -------------------------------------------------------------------------
@@ -584,14 +710,16 @@ export class App extends Emitter {
       this.beginDrive();
       toast('O carro voltou a responder.', { type: 'ok' });
     }
-    if (this.drive) {
-      const speed = values.get(0x0D);
-      if (typeof speed === 'number' && speed > this.drive.maxSpeedKmh) this.drive.maxSpeedKmh = speed;
-      if (values.has(0x31) || values.has(0xA6)) this.captureCounters(this.drive, true);
-    }
     for (const [pid, v] of values) {
       this.latest.set(pid, { value: v, t });
       this.pushHistory(pid, t, v);
+    }
+    if (this.drive) {
+      const speed = values.get(0x0D);
+      if (typeof speed === 'number' && speed > this.drive.maxSpeedKmh) this.drive.maxSpeedKmh = speed;
+      // This cycle's readings (already in `latest`), end values included: a drive cut short by
+      // the system keeps the last ones it saw (see saveDrive).
+      if (values.has(0x31) || values.has(0xA6)) this.captureCounters(this.drive);
     }
     const get = (pid) => {
       const v = values.get(pid);
@@ -621,7 +749,9 @@ export class App extends Emitter {
       ethanolPct: this.settings.vehicle?.fuel === 'flex' ? get(0x52) : undefined,
       fuelCut,
     });
-    if (t - (this._lastTripSave || 0) > 15000) this.saveTrip();
+    // Every 15 s while samples arrive (this also moves the saved drive's lastSeenAt). Also when the
+    // clock was set back: otherwise nothing would be saved until it caught up.
+    if (Math.abs(t - (this._lastTripSave || 0)) > 15000) this.saveTrip();
     const st = this.trip.state || {};
     const derived = new Map([
       [PSEUDO.FUEL_RATE_LH, st.instRatePerHour ?? null],
@@ -706,10 +836,61 @@ export class App extends Emitter {
       start: this.tripSnapshot(),
       carry: { distanceKm: 0, fuelUsed: 0, durationS: 0, idleFuelUsed: 0, cost: 0 },
       maxSpeedKmh: 0,
-      // Car counters: filled by the first reading of this drive (see onSample).
+      // Car counters: start = first reading of this drive, end = last one (see onSample).
       counters: { carDistanceStartKm: null, odometerStartKm: null },
     };
     this.captureCounters(this.drive, true);
+    this.saveTrip(); // saves the drive too: from now on it survives the app being killed
+  }
+
+  /**
+   * Saves the drive in progress with the time it was last known to be going (lastSeenAt), so a
+   * drive cut short by the system (app killed before ignition off) still reaches the API: see
+   * recoverDrive. Called by saveTrip, i.e. every 15 s while samples arrive and when the app is
+   * hidden or closed.
+   */
+  saveDrive() {
+    const d = this.drive;
+    if (!d) return;
+    const saved = { ...d, vin: this.vehicleInfo?.vin || null, lastSeenAt: Date.now() };
+    try { globalThis.localStorage?.setItem(DRIVE_KEY, JSON.stringify(saved)); } catch { /* storage full */ }
+  }
+
+  clearSavedDrive() {
+    try { globalThis.localStorage?.removeItem(DRIVE_KEY); } catch { /* unavailable */ }
+  }
+
+  /**
+   * At startup (after restoreTrip): a drive saved by saveDrive that never ended is finished the way
+   * endDrive does it, ending when it was last seen, and queued. The saved drive is removed in any
+   * case (also when invalid or too short), so it is never queued twice.
+   * @returns {object|null} the queued trip
+   */
+  recoverDrive() {
+    let raw = null;
+    try { raw = globalThis.localStorage?.getItem(DRIVE_KEY) ?? null; } catch { return null; }
+    if (raw == null) return null;
+    try {
+      const d = parseSavedDrive(raw);
+      const trip = d && buildTripRecord(d, {
+        totals: this.tripSnapshot(),
+        endedAt: d.lastSeenAt,
+        unit: this.trip.state?.unit,
+        // A restored trip computer has no live rate (state.method is null) but keeps the last method.
+        method: this.trip.state?.method || this.trip.snapshot?.()?.method,
+        vehicle: this.settings.vehicle,
+        vin: d.vin,
+      });
+      if (!trip) return null;
+      queueTrip(trip);
+      this.log('info', `Viagem interrompida recuperada: ${fmtNum(trip.distanceKm, 1)} km (o app foi fechado antes do fim da viagem).`);
+      return trip;
+    } catch (err) {
+      console.error(err); // never block the app from starting
+      return null;
+    } finally {
+      this.clearSavedDrive();
+    }
   }
 
   /** Copies fresh 0x31/0xA6 readings into the drive (start values only once). */
@@ -730,39 +911,19 @@ export class App extends Emitter {
     if (!d) return null;
     this.captureCounters(d);
     this.drive = null;
-    const now = this.tripSnapshot();
-    const total = {};
-    for (const k of Object.keys(d.carry)) total[k] = d.carry[k] + Math.max(0, now[k] - d.start[k]);
-    const elapsedS = (Date.now() - d.startedAt) / 1000;
-    if (total.distanceKm < 0.1 && elapsedS < 120) return null;
-    const v = this.settings.vehicle || {};
-    const unit = this.trip.state?.unit === 'm³' ? 'm³' : 'L';
-    const r = (x, n) => Math.round(x * 10 ** n) / 10 ** n;
-    const trip = {
-      id: d.id,
-      startedAt: new Date(d.startedAt).toISOString(),
-      endedAt: new Date().toISOString(),
-      distanceKm: r(total.distanceKm, 3),
-      fuelUsed: r(total.fuelUsed, 3),
-      fuelUnit: unit,
-      idleFuelUsed: r(total.idleFuelUsed, 3),
-      durationS: Math.round(total.durationS || elapsedS),
-      maxSpeedKmh: Math.round(d.maxSpeedKmh),
-      avgKmPerUnit: total.fuelUsed > 0.01 ? r(total.distanceKm / total.fuelUsed, 2) : null,
-      cost: total.cost > 0 ? r(total.cost, 2) : null,
-      fuel: v.fuel || null,
-      ethanolShare: v.fuel === 'flex' ? v.ethanolShare : null,
-      method: this.trip.state?.method || null,
-      correction: Number(v.correction) || 1,
-      // Car counters (null when the car does not report them): see COUNTER_PIDS.
-      carDistanceStartKm: d.counters.carDistanceStartKm ?? null,
-      carDistanceEndKm: d.counters.carDistanceEndKm ?? null,
-      odometerStartKm: d.counters.odometerStartKm ?? null,
-      odometerEndKm: d.counters.odometerEndKm ?? null,
-      vehicle: { label: v.label || '', vin: this.vehicleInfo?.vin || null },
-      appVersion: APP_VERSION,
-    };
-    queueTrip(trip);
+    const trip = buildTripRecord(d, {
+      totals: this.tripSnapshot(),
+      endedAt: Date.now(),
+      unit: this.trip.state?.unit,
+      method: this.trip.state?.method,
+      vehicle: this.settings.vehicle,
+      vin: this.vehicleInfo?.vin,
+    });
+    if (trip) queueTrip(trip);
+    // After queueing: if the app dies in between, the next start queues the same id again, and
+    // the queue (and the API) replace a trip by id.
+    this.clearSavedDrive();
+    if (!trip) return null;
     this.saveTrip();
     this.emit('drive-ended', trip);
     if (loadSyncConfig().auto && isConfigured()) this.sync();
@@ -783,27 +944,46 @@ export class App extends Emitter {
 
   /** Sends queued trips to the API (no-op when not configured). */
   async sync() {
+    let r;
     try {
-      const r = await syncNow();
-      this.emit('sync', r);
-      if (r.error) this.log('error', `Integração: ${r.error}`);
-      else if (r.sent) this.log('info', `Integração: ${r.sent} viagem(ns) enviada(s).`);
-      return r;
+      r = await syncNow();
     } catch (err) {
-      const r = { sent: 0, pending: pendingTrips().length, error: err?.message || String(err) };
-      this.emit('sync', r);
-      return r;
+      r = { sent: 0, dropped: 0, pending: pendingTrips().length, error: err?.message || String(err) };
     }
+    this.emit('sync', r);
+    if (r.sent) this.log('info', `Integração: ${r.sent} viagem(ns) enviada(s).`);
+    // dropped: trips the server refused, moved to the rejected list so they never block the queue.
+    const refused = r.dropped > 0;
+    if (refused) {
+      const n = r.dropped;
+      this.log('error', `Integração: ${n} ${n === 1 ? 'viagem recusada' : 'viagens recusadas'} pelo servidor (veja Ajustes → Integração).`);
+    }
+    // A failure keeps its trip queued: with trips refused and nothing left in the queue, the error
+    // is only the report of those refusals (already logged).
+    if (r.error && !(refused && !r.pending)) this.log('error', `Integração: ${r.error}`);
+    return r;
   }
 
-  /** Background sync when there is something waiting (app opened, back to foreground…). */
+  /**
+   * Background sync when there is something waiting (app opened, back to foreground, the timer of
+   * startAutoSync, network back). Cheap when there is nothing to do: no request unless automatic
+   * sending is set up and trips are waiting, and at most one try a minute.
+   */
   autoSync() {
     const cfg = loadSyncConfig();
     if (!cfg.auto || !isConfigured(cfg) || !pendingTrips().length) return;
     const now = Date.now();
-    if (now - this._lastAutoSync < 60000) return;
+    // (Math.abs: a clock set back must not hold the queue until it catches up.)
+    if (Math.abs(now - this._lastAutoSync) < 60000) return;
     this._lastAutoSync = now;
     this.sync();
+  }
+
+  /** While the app is open, retries the queue every 2 min and as soon as the network is back. */
+  startAutoSync() {
+    if (this._autoSyncTimer) return;
+    this._autoSyncTimer = setInterval(() => this.autoSync(), AUTO_SYNC_EVERY_MS);
+    globalThis.addEventListener?.('online', () => this.autoSync());
   }
 
   // -------------------------------------------------------------------------
@@ -1027,7 +1207,8 @@ function boot() {
     else app.saveTrip(); // the system may kill the app while it is in the background
   });
   addEventListener('pagehide', () => app.saveTrip());
-  setTimeout(() => app.autoSync(), 3000); // trips left in the queue last time
+  setTimeout(() => app.autoSync(), 3000); // trips left in the queue last time (or recovered now)
+  app.startAutoSync(); // then every 2 min while open, and when the network comes back
   addEventListener('unhandledrejection', (e) => {
     console.error(e.reason);
     app.log('error', `Erro inesperado: ${e.reason?.message || e.reason}`);
@@ -1067,4 +1248,5 @@ function boot() {
   } catch { /* install prompt not supported */ }
 }
 
-boot();
+// Only in a page: the tests import App and the drive helpers without a DOM.
+if (typeof document !== 'undefined') boot();

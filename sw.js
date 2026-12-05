@@ -23,7 +23,7 @@
 'use strict';
 
 /** Bump for every release that changes cached files; caches of other versions are deleted on activate. */
-const CACHE_VERSION = 'obd-livre-v3';
+const CACHE_VERSION = 'obd-livre-v4';
 const CACHE_PREFIX = 'obd-livre-';
 
 const SW_PATHNAME = new URL(self.location.href).pathname;

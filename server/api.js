@@ -158,6 +158,17 @@ async function dispatch(req, method, shared, expectedDigest) {
   const matches = target ? matchRoutes(target.segments) : [];
   if (method === 'OPTIONS') return preflight(req, matches);
   if (!target) throw new HttpError(400, 'invalid_url', 'URL inválida.');
+  // The address the server prints (…/api/v1) or the bare server address, opened in a browser: a
+  // friendly answer instead of a 404, so it is easy to check that the phone reaches the PC.
+  const atRoot = target.segments === null ? target.pathname === '/' : target.segments.length === 0;
+  if (atRoot && (method === 'GET' || method === 'HEAD')) {
+    return ok({
+      ok: true,
+      service: SERVICE_NAME,
+      version: shared.version,
+      message: `OBD Livre API no ar. No app OBD Livre, use este endereço em Ajustes → Integração. Especificação: ${API_BASE_PATH}/openapi.json.`,
+    });
+  }
   if (matches.length === 0) {
     throw new HttpError(
       404,
@@ -391,8 +402,10 @@ function safeLog(log, line) {
 function listRecords({ store, query }, kind) {
   const { from, to } = readRange(query);
   const limit = readLimit(query);
-  const items = store.list(kind, { from, to, limit });
-  return ok({ [kind]: items, count: items.length });
+  const items = store.list(kind, { from, to, limit: limit + 1 });
+  const hasMore = items.length > limit;
+  if (hasMore) items.length = limit;
+  return ok({ [kind]: items, count: items.length, hasMore });
 }
 
 async function deleteRecord({ store, params }, kind) {
@@ -409,17 +422,76 @@ async function saveTrip({ store, body, now }) {
 }
 
 async function saveFillup({ store, body, now }) {
-  const fillup = parseFillup(body);
+  const { id: sentId, fields } = parseFillup(body);
   const receivedAt = new Date(now()).toISOString();
-  const id = fillup.id ?? crypto.randomUUID();
+  const id = sentId ?? crypto.randomUUID();
   const { created, record } = await store.upsert('fillups', id, (existing) => ({
-    ...fillup,
     id,
-    // "date: padrão agora" means the moment it was first registered: an update without date keeps it.
-    date: fillup.date ?? existing?.date ?? receivedAt,
+    ...mergeFillup(fields, existing, receivedAt),
     receivedAt,
   }));
   return ok(record, created ? 201 : 200);
+}
+
+/**
+ * The fill-up to store: a new one from the fields sent (with the defaults), or the stored one with
+ * only the fields sent replaced, so a correction of one field keeps the others. With total or
+ * pricePerLiter alone the other is computed from the liters (total to the cent, price with 3
+ * decimals like the pump); a correction of the liters alone keeps the amount paid and recomputes the
+ * price. Runs inside the store's write queue (`existing` is the record as stored right now).
+ */
+function mergeFillup(fields, existing, receivedAt) {
+  if (!existing && !Object.hasOwn(fields, 'liters')) {
+    throw invalid('liters', 'O campo liters é obrigatório. Se os litros não foram anotados, envie "liters": null.');
+  }
+  // A partial fill-up taken for a full tank corrupts two intervals; the other way round is harmless.
+  // So there is no default: the bot has to say which one it was.
+  if (!existing && (fields.fullTank === undefined || fields.fullTank === null)) {
+    throw invalid('fullTank', 'Informe fullTank: true se encheu até a bomba desarmar, false se foi parcial.');
+  }
+  const record = {
+    date: null,
+    liters: null,
+    total: null,
+    pricePerLiter: null,
+    fuel: null,
+    fullTank: true,
+    odometerKm: null,
+    station: null,
+    note: null,
+    ...pickFillupFields(existing),
+    ...fields,
+  };
+  // "date: padrão agora" is the moment it was first registered: an update without date keeps it.
+  record.date = fields.date ?? existing?.date ?? receivedAt;
+  if (record.fullTank === null) record.fullTank = existing?.fullTank ?? true;
+  const sentTotal = fields.total != null;
+  const sentPrice = fields.pricePerLiter != null;
+  if (sentTotal && !sentPrice) record.pricePerLiter = priceFor(record.total, record.liters);
+  else if (sentPrice && !sentTotal) record.total = totalFor(record.pricePerLiter, record.liters);
+  else if (!sentTotal && !sentPrice && existing && Object.hasOwn(fields, 'liters')) {
+    if (record.total !== null) record.pricePerLiter = priceFor(record.total, record.liters);
+    else if (record.pricePerLiter !== null) record.total = totalFor(record.pricePerLiter, record.liters);
+  }
+  return record;
+}
+
+const FILLUP_FIELDS = ['date', 'liters', 'total', 'pricePerLiter', 'fuel', 'fullTank', 'odometerKm', 'station', 'note'];
+
+function pickFillupFields(record) {
+  const picked = {};
+  if (record) for (const key of FILLUP_FIELDS) if (Object.hasOwn(record, key)) picked[key] = record[key];
+  return picked;
+}
+
+/** Price per liter (3 decimals, like the pump); null when the liters are unknown. */
+function priceFor(total, liters) {
+  return total !== null && liters !== null && liters > 0 ? round(total / liters, 3) : null;
+}
+
+/** Amount paid (to the cent); null when the liters are unknown. */
+function totalFor(pricePerLiter, liters) {
+  return pricePerLiter !== null && liters !== null && liters > 0 ? round(pricePerLiter * liters, 2) : null;
 }
 
 function getSummary({ store, query, now }) {
@@ -598,22 +670,28 @@ function parseTrip(body) {
 }
 
 /**
- * Validates and normalizes a fill-up. With total or pricePerLiter alone the other is computed
- * (total to the cent, price with 3 decimals like the pump); with both, both are kept as sent (discounts).
+ * Validates a fill-up request: the id, and only the fields the request sent (an explicit null clears
+ * a field; "liters": null means the liters were not noted). Defaults, derived values and the merge
+ * with a stored fill-up are in mergeFillup.
+ * @returns {{ id: string|null, fields: Record<string, unknown> }}
  */
 function parseFillup(body) {
   const read = fieldReader(body);
+  const sent = (key) => Object.hasOwn(body, key) && body[key] !== undefined;
   const id = read.id('id');
-  const date = read.date('date');
-  const liters = read.number('liters', { required: true, exclusiveMin: true });
-  let total = read.number('total', { exclusiveMin: true });
-  let pricePerLiter = read.number('pricePerLiter', { exclusiveMin: true });
-  if (total !== null && pricePerLiter === null) pricePerLiter = round(total / liters, 3);
-  else if (pricePerLiter !== null && total === null) total = round(pricePerLiter * liters, 2);
-  const fuel = read.choice('fuel', FUEL_CODES);
-  const fullTank = read.flag('fullTank');
-  const odometerKm = read.number('odometerKm');
-  const station = read.text('station', TEXT_LIMITS.station);
-  const note = read.text('note', TEXT_LIMITS.note);
-  return { id, date, liters, total, pricePerLiter, fuel, fullTank: fullTank ?? true, odometerKm, station, note };
+  const fields = {};
+  // The time decides which trips belong to each tank: a date alone would mean midnight.
+  if (sent('date') && typeof body.date === 'string' && /^\s*\d{4}-\d{2}-\d{2}\s*$/.test(body.date)) {
+    throw invalid('date', 'Informe também a hora do abastecimento, por exemplo 2026-12-05T18:20:00-03:00: a hora decide quais viagens entram em cada tanque.');
+  }
+  if (sent('date')) fields.date = read.date('date');
+  if (sent('liters')) fields.liters = read.number('liters', { exclusiveMin: true });
+  if (sent('total')) fields.total = read.number('total', { exclusiveMin: true });
+  if (sent('pricePerLiter')) fields.pricePerLiter = read.number('pricePerLiter', { exclusiveMin: true });
+  if (sent('fuel')) fields.fuel = read.choice('fuel', FUEL_CODES);
+  if (sent('fullTank')) fields.fullTank = read.flag('fullTank');
+  if (sent('odometerKm')) fields.odometerKm = read.number('odometerKm');
+  if (sent('station')) fields.station = read.text('station', TEXT_LIMITS.station);
+  if (sent('note')) fields.note = read.text('note', TEXT_LIMITS.note);
+  return { id, fields };
 }

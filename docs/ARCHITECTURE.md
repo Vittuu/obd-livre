@@ -223,21 +223,32 @@ export class ELM327 {
     // ATAT1, ATSP{protocol}, then 0100 with a 25 s timeout (search), ATDPN, ATDP, ATRV.
     // Picks the engine ECU (7E8 on CAN 11-bit, 18DAF110 on 29-bit, '10' on non-CAN, else first responder).
     // On CAN 11-bit with an engine ECU found: tests physical addressing + response-count digit (ATSH 7E0,
-    // then 01001); keeps them enabled only if they work. onStep(stepKey, info) reports progress for the UI.
+    // then 01001); keeps them enabled only if they work. onStep(stepKey, info) reports progress for the UI;
+    // the 'optimize' step's info has { requested, optimizations, capabilities } and a pt-BR message that
+    // names what the user turned off.
     // InitResult = { adapterId: 'ELM327 v1.5', version: '1.5', voltage: number|null,
     //   protocol: { code: '6', name: string, auto: boolean } | null, ecus: string[], engineEcu: string|null,
     //   supported01: number[] /* from the 0100 bitmap of all ECUs */, connected: boolean,
-    //   error: null | {code, message}, optimizations: { multiPid: boolean, responseCount: boolean, physical: boolean } }
+    //   error: null | {code, message},
+    //   capabilities: { multiPid, responseCount, physical }   /* verified by this init, whatever was requested */,
+    //   optimizations: { multiPid, responseCount, physical }  /* requested AND verified */ }
+    // Each init re-tests everything, so an optimization lowered at run time comes back on re-init.
   get protocol(): string|null      // '6'
   get isCan(): boolean
   get headers(): boolean
   async readVoltage(): Promise<number|null>          // ATRV
-  async request(hex: string, { scope = 'engine' /* 'engine' | 'all' */, timeoutMs, expectMode } = {}): Promise<{ messages: Message[], error: null|{code,message}, ms: number }>
+  async request(hex: string, { scope = 'engine' /* 'engine' | 'all' */, timeoutMs, expectMode } = {}):
+    Promise<{ messages: Message[], negatives: { ecu: string|null, nrc: number }[], error: null|{code,message}, ms: number }>
     // scope 'all' temporarily uses functional addressing (ATSH 7DF on CAN 11-bit) and no response-count
     // digit; scope 'engine' uses the physical/response-count optimizations when enabled.
     // Filters messages whose first byte != expectMode (default: request mode + 0x40).
+    // negatives: final `7F <mode> <nrc>` refusals of ECUs that did not answer positively, also next to
+    // positive replies (NRC 0x78 "response pending" is never listed). error stays null when any positive
+    // reply exists, and is NEGATIVE_RESPONSE when only refusals arrived.
   setOptimizations({ multiPid, responseCount, physical }): void
-  get optimizations()
+    // The user's settings: call BEFORE init(); kept across init(). Never AND InitResult.optimizations back in.
+  get optimizations()              // requested AND verified by the last init (all false before init)
+  get capabilities()               // verified by the last init; lowered at run time if ATSH or the count digit stops working
 }
 ```
 
@@ -258,11 +269,20 @@ indicative. A fake "v2.1" that fails v1.4+/v2.0 commands is the common case.
 export class OBD {
   constructor(elm, { now?: () => number } = {})
   async getSupportedPids(mode = 1): Promise<number[]>          // walks 00, 20, 40… bitmaps; union of ECUs
+    // Mode 01 also fills supportedByEcu (Map<ecu|null, number[]>, ascending; key null with headers off).
+  supportedByEcu: Map<string|null, number[]>
+  get engineEcu(): string|null                                   // = elm.engineEcu
   async readPids(pids: number[]): Promise<Map<number, { value: number|null, raw: number[], ecu: string|null }>>
     // CAN + multiPid: groups of up to 6 per request (mode 01), parses the concatenated payload using
     // PIDS[pid].bytes. Otherwise one request per PID. Values decoded with pids.js. Pseudo PID 0x1001 = ATRV.
+    // With physical addressing on, PIDs that only another ECU supports are requested apart, with scope 'all'.
   async readDtcs(kind = 'stored' /* 'stored'|'pending'|'permanent' */): Promise<{ codes: { code, ecu, description }[], error }>
-  async clearDtcs(): Promise<{ ok: boolean, error }>
+  async clearDtcs(): Promise<
+      { ok: true, error: null }
+    | { ok: false, partial: true, error: { code: 'PARTIAL', message /* pt-BR, names the refusing ECUs */, nrc },
+        cleared: string[], refused: { ecu: string|null, nrc: number }[] }   // some ECUs cleared, others refused
+    | { ok: false, error /* NEGATIVE_RESPONSE or other */, refused?: { ecu, nrc }[] }>
+    // On partial, the UI shows the message as a warning and reads the codes again.
   async readMonitorStatus(): Promise<{ mil: boolean, dtcCount: number, ignition: 'spark'|'compression',
                                        monitors: { key, name /* pt-BR */, available: boolean, complete: boolean }[] } | null>
   async readFreezeFrame(): Promise<{ dtc: string|null, values: Map<number, { value, raw }> } | null>
@@ -281,7 +301,9 @@ export class LivePoller {
 }
 ```
 After 5 consecutive request failures `LivePoller` calls `onError` (with `DISCONNECTED` or the last error) and keeps
-trying with backoff unless stopped. Transport closed → `onError({code:'DISCONNECTED'})` and stop.
+trying with backoff unless stopped. Transport closed → `onError({code:'DISCONNECTED'})` and stop. While any OBD
+PID is polled, a successful ATRV does not reset the failure count (with the ignition off the adapter still
+answers ATRV): onError fires once per outage, and the voltage still reaches onSample.
 
 ### 4.6 `js/obd/pids.js` (A1, pure)
 ```js
@@ -362,16 +384,25 @@ export function blendGasEthanol(ethanolShare /* 0..1 by volume of hydrated ethan
 export function fuelFromEthanolPercent(pct /* PID 0x52 */): { afr, densityKgL }
 export function airMassFromMap({ rpm, mapKpa, iatC, displacementL, ve = 0.85 }): number   // g/s, speed-density
 export function fuelRateLph({ mafGs, afr, densityKgL, lambda = 1, correction = 1 }): number
+export const CORRECTION_MIN = 0.5, CORRECTION_MAX = 2     // range of the correction factor the app applies
+export const TRIP_SNAPSHOT_VERSION = 1
 export class TripComputer {
-  constructor({ fuel: string, ethanolShare?: number, displacementL: number, ve: number, correction: number, pricePerUnit: number })
+  constructor({ fuel: string, ethanolShare?: number, displacementL: number, ve: number, correction: number, pricePerUnit: number },
+              { now?: () => number } = {})                // now: epoch ms for startedAt
   update(sample: { t: number, speedKmh?: number, mafGs?: number, mapKpa?: number, rpm?: number, iatC?: number,
-                   lambda?: number, fuelRateLph?: number /* PID 5E */, ethanolPct?: number }): void
-  get state(): { durationS, distanceKm, fuelUsed, avgKmPerUnit, instKmPerUnit|null, instRatePerHour, cost,
+                   lambda?: number, fuelRateLph?: number /* PID 5E */, ethanolPct?: number, fuelCut?: boolean }): void
+  get state(): { startedAt, durationS, distanceKm, fuelUsed, avgKmPerUnit, instKmPerUnit|null, instRatePerHour, cost,
                  idleFuelUsed, method: 'maf'|'map'|'pid5e'|null, unit: 'L'|'m³' }
-  reset(): void
-  setConfig(partialConfig): void
+  reset(): void                                           // also sets startedAt = now()
+  setConfig(partialConfig): void                          // a change of unit (L ↔ m³) zeroes the fuel totals
+  snapshot(): { version: 1, startedAt, unit, durationS, distanceKm, fuelUsed, distanceWithFuelKm, idleFuelUsed,
+                idleTimeS, gaps, method }                 // JSON-safe; main.js keeps it in localStorage
+  restore(snapshot): boolean   // validates every field (false = nothing changed); restores totals, startedAt and
+                               // method, never integrates the time the app was closed
 }
-export function correctionFromFillUp({ estimated, actual }): number   // new correction multiplier
+export function suggestCorrection({ estimated, actual, current = 1 }): { raw: number|null, value: number, inRange: boolean }
+  // raw = current × actual ÷ estimated (null on bad input); value = raw clamped to [MIN, MAX], 4 decimals
+export function correctionFromFillUp({ estimated, actual, current }): number   // = suggestCorrection(...).value
 ```
 Document AFR/density assumptions in comments (gasoline A ≈14.6–14.7, anhydrous ethanol ≈9.0, hydrated
 ethanol ≈8.4 with ~93.8 % m/m ethanol). Integrate with trapezoids; skip gaps > 5 s; EMA smoothing (~2 s) for
@@ -399,7 +430,8 @@ DB `obd-livre`, version 1. Stores: `sessions` (keyPath `id`, autoIncrement) and 
 ```js
 export async function openStore(): Promise<Store>
 // Store:
-//   createSession({ startedAt, vehicle: { label, vin, protocol }, columns: [{ id /* pid or pseudo */, key, name, unit, decimals }] }): Promise<number>
+//   createSession({ startedAt, vehicle: { label, vin, protocol /* name, ≤ 100 chars */, protocolCode? /* ≤ 8 chars */ },
+//                   columns: [{ id /* pid or pseudo */, key, name, unit, decimals }] }): Promise<number>
 //   appendFrames(sessionId, seq, frames: Array<[t, ...values]>): Promise<void>
 //   endSession(sessionId, { endedAt, frameCount, summary? }): Promise<void>
 //   listSessions(): Promise<SessionMeta[]>          // newest first
@@ -423,7 +455,8 @@ Flushes automatically every `flushEveryMs` and on `stop()`. Survives page reload
 ```js
 // export.js
 export function framesToCsv(meta, frames, { variant = 'br' /* 'br' → ';' + decimal comma + UTF-8 BOM | 'intl' → ',' + '.' */ }): string
-  // columns: data_hora (local ISO with ms), t_s (seconds since start, 3 decimals), then '<name> (<unit>)' per column
+  // columns: data_hora (local time: 'br' → DD/MM/AAAA HH:mm:ss; 'intl' → YYYY-MM-DD HH:mm:ss.SSS; empty when
+  // out of the Date range), t_s (seconds since start, 3 decimals), then '<name> (<unit>)' per column
 export function sessionToJson(meta, frames): string
 export function parseSessionJson(text): { meta, frames }      // validates; throws Error(pt-BR) when invalid
 export function csvFilename(meta, variant): string             // obd-livre_2026-12-04_23-10_<label>.csv (safe chars)
@@ -475,3 +508,28 @@ colors from CSS custom properties on the container (`--chart-grid`, `--chart-tex
   webmanifest, svg, png, css, html, json), `Cache-Control: no-cache`, path-traversal safe, prints the URL.
 - `iniciar.bat`: starts the server and opens `http://localhost:8080` in Chrome (fallback Edge/default browser).
 - `.nojekyll` for GitHub Pages. All paths relative so the app works under `https://user.github.io/repo/`.
+
+### 4.15 Drives and the integration (`js/main.js`, `js/data/sync.js`, `server/`)
+- **Drive** = one connection to the car, until ignition off or disconnect (never on the simulator).
+  `App#beginDrive` keeps the trip computer totals at the start, the car counters (0x31 / 0xA6: first and
+  last reading of the drive) and the max speed. `App#endDrive` builds the trip with the exported pure
+  `buildTripRecord(drive, { totals, endedAt, unit, method, vehicle, vin })` (null under 0.1 km and 2 min;
+  endedAt never before startedAt) and queues it with `queueTrip`.
+- **Persistence:** localStorage `obd-livre:trip` (TripComputer snapshot) and `obd-livre:drive` (the drive in
+  progress plus `vin` and `lastSeenAt`), both written by `App#saveTrip` every 15 s while samples arrive and
+  on hide/pagehide. At startup `App#recoverDrive` (after `restoreTrip`) validates a leftover drive with the
+  exported `parseSavedDrive`, queues it ending at `lastSeenAt`, and always removes the key: a drive the
+  system killed still reaches the API, never twice (same id).
+- **Sending:** `syncNow` sends the queue (`obd-livre:sync-queue`, up to `MAX_QUEUE` trips) in order:
+  API mode `POST <url>/api/v1/trips` with the Bearer token, webhook mode `POST <url as typed>` with
+  `{ type: 'trip', source: 'obd-livre', trip }`. A trip the server refuses for good (API: 400 with
+  `error.code` validation_error; webhook: 400/409/410/413/415/422) moves to `obd-livre:sync-rejected`
+  (shown in Ajustes → Integração, to resend or discard); any other failure stops the run and keeps the
+  queue. Triggers: end of a drive, 3 s after start, back to the foreground, every 2 min while open
+  (`App#startAutoSync`) and the `online` event; `App#autoSync` does nothing without pending trips or
+  configuration, and at most once a minute.
+- **Server** (`server/`, docs/API.md): `api.js` routes + validation, `store.js` db.json (atomic writes,
+  daily copy `db.json.bak-AAAA-MM-DD`, refuses to start on a damaged file), `summary.js` the pure math of
+  GET /summary and /calibration (tank intervals, the car's km from the fill-up odometer or the trips'
+  counters, km driven without the app), `openapi.js` the OpenAPI 3.1 document every response is tested
+  against.
