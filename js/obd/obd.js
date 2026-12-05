@@ -10,6 +10,11 @@
 //    ECU omits get value null (unsupported, not an error).
 //  - Requests for "PIDs supported" bitmaps (00, 20, 40…) are never mixed with data PIDs.
 //  - When several ECUs answer, the engine ECU's data wins (elm.engineEcu).
+//  - getSupportedPids(1) also keeps what each ECU supports (supportedByEcu). With physical
+//    addressing a scope 'engine' request reaches the engine ECU alone, so PIDs that only another ECU
+//    supports are asked separately with scope 'all' (functional addressing, no response-count digit).
+//  - LivePoller: the adapter answers ATRV by itself (pin 16), even with the ignition off. While OBD
+//    PIDs are polled only their replies count as "the car answers" for the failure streak/backoff.
 
 import { PIDS, decodePid, PSEUDO } from './pids.js';
 import { describeDtc } from './dtc.js';
@@ -132,6 +137,12 @@ export function splitPidPayload(bytes) {
  */
 
 /**
+ * One mode 01 request planned by _planPidRequests: scope 'engine' (physical addressing and count
+ * digit when enabled) or 'all' (functional addressing, no count digit).
+ * @typedef {{ pids: number[], scope: 'engine'|'all' }} PidGroup
+ */
+
+/**
  * High-level OBD-II service on top of the ELM327 driver.
  */
 export class OBD {
@@ -143,11 +154,26 @@ export class OBD {
     if (!elm || typeof elm.request !== 'function') throw new TypeError('OBD: driver ELM327 inválido.');
     this.elm = elm;
     this._now = typeof now === 'function' ? now : () => Date.now();
+    /**
+     * Mode 01 PIDs supported by each ECU (ascending), from the last getSupportedPids(1) that got an
+     * answer. Key: responder ('7E8', '7E9', '18DAF110', '10'…), or null with headers off (responders
+     * cannot be told apart). Empty until then.
+     * @type {Map<string|null, number[]>}
+     */
+    this.supportedByEcu = new Map();
+  }
+
+  /** @returns {string|null} responder used as the engine ECU (the driver's engineEcu). */
+  get engineEcu() {
+    const e = this.elm.engineEcu;
+    return typeof e === 'string' && e ? e : null;
   }
 
   /**
    * Walks the "supported PIDs" bitmaps (00, 20, 40…) and returns the union over all ECUs.
    * Bitmap PIDs flagged as supported (0x20, 0x40…) are included, as the bitmaps report them.
+   * Mode 1 also records each ECU's own list in `supportedByEcu` (used by readPids to reach PIDs
+   * that only another ECU supports).
    * @param {number} [mode=1]  1 (current data), 2 (freeze frame 0) or 9 (vehicle information)
    * @returns {Promise<number[]>} ascending
    */
@@ -155,6 +181,8 @@ export class OBD {
     const m = Number(mode);
     if (m !== 1 && m !== 2 && m !== 9) return [];
     const set = new Set();
+    /** @type {Map<string|null, Set<number>>} */
+    const perEcu = new Map();
     for (let base = 0x00; base <= 0xe0; base += 0x20) {
       const hex = hex2(m) + hex2(base) + (m === 2 ? '00' : '');
       const res = await this.elm.request(hex, { scope: 'all' });
@@ -172,15 +200,26 @@ export class OBD {
         }
         if (b.length < offset + 4) continue;
         answered = true;
-        for (const pid of decodeSupportedBitmap(base, b.slice(offset, offset + 4))) set.add(pid);
+        const ecu = typeof msg.ecu === 'string' && msg.ecu ? msg.ecu : null;
+        if (!perEcu.has(ecu)) perEcu.set(ecu, new Set());
+        const own = perEcu.get(ecu);
+        for (const pid of decodeSupportedBitmap(base, b.slice(offset, offset + 4))) {
+          set.add(pid);
+          own.add(pid);
+        }
       }
       if (!answered || !set.has(base + 0x20)) break;
+    }
+    if (m === 1 && perEcu.size) {
+      this.supportedByEcu = new Map([...perEcu].map(([ecu, pids]) => [ecu, [...pids].sort((a, b) => a - b)]));
     }
     return [...set].sort((a, b) => a - b);
   }
 
   /**
    * Reads mode 01 PIDs. CAN + multiPid: groups of up to 6 per request; otherwise one request per PID.
+   * With physical addressing, PIDs that the engine ECU does not support but another ECU does (per
+   * supportedByEcu, i.e. after getSupportedPids(1)) are asked in separate requests to all ECUs.
    * Pseudo PID 0x1001 reads the adapter voltage (ATRV). Every requested PID gets an entry; missing or
    * unsupported ones have value null. Rejects only when the link drops (DISCONNECTED).
    * @param {number[]} pids
@@ -204,8 +243,11 @@ export class OBD {
 
   /**
    * Splits PIDs into requests. Internal, shared with LivePoller.
+   * CAN + multiPid: groups of up to 6 PIDs of known size, the others alone; otherwise one per PID.
+   * Engine groups come first; with physical addressing the PIDs that only other ECUs support follow
+   * in their own groups with scope 'all'.
    * @param {number[]} list  normalized PIDs
-   * @returns {{ groups: number[][], voltage: boolean, other: number[] }}
+   * @returns {{ groups: PidGroup[], voltage: boolean, other: number[] }}
    */
   _planPidRequests(list) {
     const real = [];
@@ -216,39 +258,59 @@ export class OBD {
       else if (pid >= 0 && pid <= 0xff) real.push(pid);
       else other.push(pid); // other pseudo PIDs are computed elsewhere (trip computer)
     }
-    const groups = [];
     const opt = this.elm.optimizations || {};
-    if (this.elm.isCan && opt.multiPid) {
-      const groupable = real.filter((p) => !BITMAP_PIDS.has(p) && pidLength(p) !== null);
-      for (let i = 0; i < groupable.length; i += MAX_PIDS_PER_REQUEST) groups.push(groupable.slice(i, i + MAX_PIDS_PER_REQUEST));
-      for (const p of real) if (!groupable.includes(p)) groups.push([p]);
-    } else {
-      for (const p of real) groups.push([p]);
-    }
+    const multi = !!(this.elm.isCan && opt.multiPid);
+    // Without physical addressing every ECU already hears scope 'engine' requests.
+    const elsewhere = opt.physical ? this._pidsOnlyOnOtherEcus() : new Set();
+    const groups = [
+      ...groupPids(real.filter((p) => !elsewhere.has(p)), multi).map((pids) => ({ pids, scope: 'engine' })),
+      ...groupPids(real.filter((p) => elsewhere.has(p)), multi).map((pids) => ({ pids, scope: 'all' })),
+    ];
     return { groups, voltage, other };
   }
 
   /**
+   * Mode 01 PIDs that some other ECU supports and the engine ECU does not (per supportedByEcu).
+   * Empty while the engine ECU's own list is unknown.
+   * @returns {Set<number>}
+   */
+  _pidsOnlyOnOtherEcus() {
+    const out = new Set();
+    const engine = this.engineEcu;
+    const map = this.supportedByEcu;
+    if (!engine || !(map instanceof Map) || !Array.isArray(map.get(engine))) return out;
+    const own = new Set(map.get(engine));
+    for (const [ecu, pids] of map) {
+      if (ecu === engine || ecu === null || !Array.isArray(pids)) continue;
+      for (const pid of pids) if (!own.has(pid)) out.add(pid);
+    }
+    return out;
+  }
+
+  /**
    * One mode 01 request for a group of PIDs. Internal, shared with LivePoller.
-   * @param {number[]} group
+   * @param {PidGroup|number[]} group  a plain list of PIDs means scope 'engine'
    * @returns {Promise<{ values: Map<number, PidReading>, error: null|{code: string, message: string}, ms: number }>}
    */
   async _requestPidGroup(group) {
+    const pids = groupPidList(group);
+    const scope = !Array.isArray(group) && group && group.scope === 'all' ? 'all' : 'engine';
     const values = new Map();
-    for (const pid of group) values.set(pid, { value: null, raw: [], ecu: null });
-    const lengths = group.map(pidLength);
+    for (const pid of pids) values.set(pid, { value: null, raw: [], ecu: null });
+    if (!pids.length) return { values, error: null, ms: 0 };
+    const lengths = pids.map(pidLength);
     const known = lengths.every((n) => n !== null);
     const maxPayloadBytes = known ? 1 + lengths.reduce((sum, n) => sum + 1 + n, 0) : undefined;
-    const res = await this.elm.request('01' + group.map(hex2).join(''), { scope: 'engine', maxPayloadBytes });
+    const res = await this.elm.request('01' + pids.map(hex2).join(''), { scope, maxPayloadBytes });
     if (res.error) return { values, error: res.error, ms: res.ms };
 
-    const wanted = new Set(group);
+    const wanted = new Set(pids);
     const filled = new Set();
     for (const msg of orderByEngine(res.messages, this.elm.engineEcu)) {
       let found;
-      if (group.length === 1 && !known) {
+      if (pids.length === 1 && !known) {
         // Single PID of unknown size: everything after the PID byte.
-        found = new Map(msg.bytes[1] === group[0] ? [[group[0], msg.bytes.slice(2)]] : []);
+        found = new Map(msg.bytes[1] === pids[0] ? [[pids[0], msg.bytes.slice(2)]] : []);
       } else {
         found = splitPidPayload(msg.bytes);
       }
@@ -295,17 +357,36 @@ export class OBD {
 
   /**
    * Clears stored/pending DTCs and freeze frames on all ECUs (mode 04).
-   * NO_DATA or a negative reply (7F 04 xx) → ok false with a pt-BR explanation.
-   * @returns {Promise<{ ok: boolean, error: null|{code: string, message: string} }>}
+   * ok is true only when some ECU confirmed (44) and none refused. Some ECUs confirmed while others
+   * refused with a final `7F 04 xx` (`7F 04 78`, "response pending", is not a refusal) → ok false,
+   * partial true, error PARTIAL whose pt-BR message names the refusing ECUs, plus `cleared` (ECUs that
+   * confirmed, when known) and `refused` ([{ ecu, nrc }], ecu null with headers off).
+   * NO_DATA or refusals only → ok false with a pt-BR explanation (and `refused` when there were refusals).
+   * @returns {Promise<{ ok: boolean, partial?: boolean, error: null|{code: string, message: string, nrc?: number},
+   *   cleared?: string[], refused?: { ecu: string|null, nrc: number }[] }>}
    */
   async clearDtcs() {
     const res = await this.elm.request('04', { scope: 'all', timeoutMs: CLEAR_TIMEOUT_MS });
-    if (!res.error && res.messages.length) return { ok: true, error: null };
+    const positives = !res.error && Array.isArray(res.messages) ? res.messages : [];
+    const cleared = [...new Set(positives.map((m) => m.ecu).filter((e) => typeof e === 'string' && e))];
+    const refused = (Array.isArray(res.negatives) ? res.negatives : [])
+      .filter((n) => n && isByte(n.nrc) && n.nrc !== 0x78 && !(typeof n.ecu === 'string' && cleared.includes(n.ecu)))
+      .map((n) => ({ ecu: typeof n.ecu === 'string' && n.ecu ? n.ecu : null, nrc: n.nrc }));
+    if (positives.length) {
+      if (!refused.length) return { ok: true, error: null };
+      return {
+        ok: false,
+        partial: true,
+        error: { code: 'PARTIAL', message: partialClearMessage(refused), nrc: refused[0].nrc },
+        cleared,
+        refused,
+      };
+    }
     const err = res.error || makeError('INVALID_RESPONSE');
     if (err.code === 'NO_DATA' || err.code === 'NEGATIVE_RESPONSE') {
       const out = { code: err.code, message: MSG.clearRefused };
       if (err.nrc !== undefined) out.nrc = err.nrc;
-      return { ok: false, error: out };
+      return refused.length ? { ok: false, error: out, refused } : { ok: false, error: out };
     }
     return { ok: false, error: err };
   }
@@ -412,6 +493,9 @@ const STATS_WINDOW_MS = 5000;
  * adapter voltage (0x1001, ATRV) at most every 5 s. Yields to the event loop (setTimeout 0) between
  * cycles. After 5 consecutive failed requests it calls onError (DISCONNECTED or the last error) and
  * keeps trying with backoff; when the link drops it calls onError({ code: 'DISCONNECTED' }) and stops.
+ * The adapter answers ATRV by itself even with the ignition off, so while OBD PIDs are polled a
+ * voltage reading never resets the failure streak (only OBD replies count as the car answering; the
+ * voltage is still delivered in onSample). An ATRV success counts only when nothing else is polled.
  */
 export class LivePoller {
   /**
@@ -563,7 +647,9 @@ export class LivePoller {
         real.push(pid);
       }
     }
-    return { groups: this._obd._planPidRequests(real).groups, voltage };
+    // Whether the car itself is polled (also on the cycles that skip the slow PIDs).
+    const carPolled = this._fast.some((p) => p !== VOLTAGE_PID) || this._slow.some((p) => p !== VOLTAGE_PID);
+    return { groups: this._obd._planPidRequests(real).groups, voltage, carPolled };
   }
 
   /** @returns {Promise<boolean>} true when the link dropped */
@@ -580,7 +666,7 @@ export class LivePoller {
         r = await this._obd._requestPidGroup(group);
       } catch (err) {
         if (isDisconnect(err) || this._linkClosed()) return this._disconnected();
-        r = { values: new Map(group.map((p) => [p, { value: null }])), error: { code: 'INTERNAL_ERROR', message: MSG.internal } };
+        r = { values: new Map(groupPidList(group).map((p) => [p, { value: null }])), error: { code: 'INTERNAL_ERROR', message: MSG.internal } };
       } finally {
         this._setBusy(false);
       }
@@ -603,8 +689,11 @@ export class LivePoller {
       this._lastVoltageAt = this._now();
       const ok = typeof v === 'number' && Number.isFinite(v);
       values.set(VOLTAGE_PID, ok ? v : null);
-      if (ok) this._recordSuccess();
-      else this._recordFailure({ code: 'NO_VOLTAGE', message: MSG.noVoltage });
+      // The adapter answers ATRV from its own supply pin, also with the ignition off: while OBD PIDs
+      // are polled only their replies prove that the car answers, so an ATRV success must not reset
+      // the failure streak (onError would repeat and the backoff restart). A failure still counts.
+      if (!ok) this._recordFailure({ code: 'NO_VOLTAGE', message: MSG.noVoltage });
+      else if (!plan.carPolled) this._recordSuccess();
     }
     const t1 = this._now();
     if (requests > 0) {
@@ -726,6 +815,65 @@ function pidLength(pid) {
   const def = PIDS && Number.isInteger(pid) ? PIDS[pid] : undefined;
   const n = def ? def.bytes : undefined;
   return Number.isInteger(n) && n > 0 && n <= 64 ? n : null;
+}
+
+/**
+ * Splits PIDs into requests: with multi-PID, groups of up to 6 PIDs of known size (bitmap PIDs and
+ * unknown sizes alone, after them); otherwise one PID per request.
+ * @param {number[]} list
+ * @param {boolean} multi
+ * @returns {number[][]}
+ */
+function groupPids(list, multi) {
+  const groups = [];
+  if (!multi) {
+    for (const p of list) groups.push([p]);
+    return groups;
+  }
+  const groupable = list.filter((p) => !BITMAP_PIDS.has(p) && pidLength(p) !== null);
+  for (let i = 0; i < groupable.length; i += MAX_PIDS_PER_REQUEST) groups.push(groupable.slice(i, i + MAX_PIDS_PER_REQUEST));
+  for (const p of list) if (!groupable.includes(p)) groups.push([p]);
+  return groups;
+}
+
+/** PIDs of a planned group ({ pids, scope } or a plain list). */
+function groupPidList(group) {
+  if (Array.isArray(group)) return group;
+  return group && Array.isArray(group.pids) ? group.pids : [];
+}
+
+/** 'a' · 'a e b' · 'a, b e c' */
+function joinPt(items) {
+  if (items.length <= 1) return items.join('');
+  return `${items.slice(0, -1).join(', ')} e ${items[items.length - 1]}`;
+}
+
+/** Why an ECU refused mode 04 (pt-BR, for the PARTIAL message). */
+function clearRefusalReason(nrc) {
+  switch (nrc) {
+    case 0x10: return 'recusa geral; tente de novo';
+    case 0x11:
+    case 0x12: return 'pedido não suportado por ela';
+    case 0x21: return 'central ocupada; tente de novo em instantes';
+    case 0x22: return 'condições não atendidas: desligue o motor e mantenha a ignição ligada';
+    case 0x33: return 'exige acesso de segurança';
+    default: return `código 0x${hex2(nrc)}`;
+  }
+}
+
+/**
+ * pt-BR message for a mode 04 that some ECUs confirmed and others refused, naming the refusing ECUs.
+ * @param {{ ecu: string|null, nrc: number }[]} refused  not empty
+ * @returns {string}
+ */
+function partialClearMessage(refused) {
+  const ecus = [...new Set(refused.map((r) => r.ecu).filter((e) => typeof e === 'string' && e))];
+  const reasons = [...new Set(refused.map((r) => clearRefusalReason(r.nrc)))];
+  let who;
+  if (!ecus.length) who = refused.length > 1 ? 'Algumas centrais recusaram' : 'Uma das centrais recusou';
+  else if (ecus.length === 1) who = `A central ${ecus[0]} recusou`;
+  else who = `As centrais ${joinPt(ecus)} recusaram`;
+  return `${who} apagar os códigos (${reasons.join('; ')}). As outras centrais confirmaram o apagamento.`;
 }
 
 function safeDecode(pid, data) {

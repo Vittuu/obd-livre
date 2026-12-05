@@ -73,15 +73,20 @@ class FakeElm {
     if (r === undefined) r = 'NO DATA\r\r>';
     const lines = splitLines(r);
     const error = detectError(lines);
-    if (error) return { messages: [], error, ms: 5 };
+    if (error) return { messages: [], error, ms: 5, negatives: [] };
     const mode = parseInt(hex.slice(0, 2), 16);
     const expect = Number.isInteger(opts.expectMode) ? opts.expectMode : mode + 0x40;
     const msgs = parseResponse(lines, { protocol: this.protocol, headers: this.headers });
     const pos = msgs.filter((m) => m.bytes[0] === expect);
-    if (pos.length) return { messages: pos, error: null, ms: 5 };
+    // Final refusals (not 0x78 "response pending") of ECUs without a positive reply, like the driver.
+    const answered = new Set(pos.map((m) => m.ecu).filter(Boolean));
+    const negatives = msgs
+      .filter((m) => m.bytes[0] === 0x7f && m.bytes[1] === mode && m.bytes.length >= 3 && m.bytes[2] !== 0x78 && !(m.ecu && answered.has(m.ecu)))
+      .map((m) => ({ ecu: m.ecu, nrc: m.bytes[2] }));
+    if (pos.length) return { messages: pos, error: null, ms: 5, negatives };
     const neg = msgs.find((m) => m.bytes[0] === 0x7f && m.bytes[1] === mode);
-    if (neg) return { messages: [], error: negativeResponseError(neg.bytes[2], mode), ms: 5 };
-    return { messages: [], error: makeError('INVALID_RESPONSE'), ms: 5 };
+    if (neg) return { messages: [], error: negativeResponseError(neg.bytes[2], mode), ms: 5, negatives };
+    return { messages: [], error: makeError('INVALID_RESPONSE'), ms: 5, negatives };
   }
 
   async readVoltage() {
@@ -211,11 +216,18 @@ test('getSupportedPids: walks 00, 20, 40 bitmaps over all ECUs (union)', async (
       '0140': reply(['7E8 06 41 40 40 00 00 00 AA']),
     },
   });
-  const pids = await new OBD(elm).getSupportedPids(1);
+  const obd = new OBD(elm);
+  assert.deepEqual(obd.supportedByEcu, new Map());
+  const pids = await obd.getSupportedPids(1);
   assert.deepEqual(elm.hexCalls(), ['0100', '0120', '0140']);
   assert.ok(elm.calls.every((c) => c.scope === 'all'));
   assert.deepEqual(pids, [0x01, 0x03, 0x04, 0x05, 0x06, 0x07, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x13, 0x15, 0x1c, 0x1f, 0x20,
     0x21, 0x30, 0x31, 0x40, 0x42]);
+  // Each ECU's own list is kept too.
+  assert.equal(obd.engineEcu, '7E8');
+  assert.deepEqual([...obd.supportedByEcu.keys()], ['7E8', '7E9']);
+  assert.deepEqual(obd.supportedByEcu.get('7E8'), pids);
+  assert.deepEqual(obd.supportedByEcu.get('7E9'), [0x01, 0x04, 0x05, 0x20]);
 });
 
 test('getSupportedPids: mode 9 and mode 2 bitmaps; unsupported modes; no reply', async () => {
@@ -229,7 +241,67 @@ test('getSupportedPids: mode 9 and mode 2 bitmaps; unsupported modes; no reply',
   assert.deepEqual(await obd.getSupportedPids(9), [0x02, 0x04, 0x06, 0x0a]);
   assert.deepEqual(await obd.getSupportedPids(2), [0x02, 0x04, 0x05, 0x0c, 0x0d]);
   assert.deepEqual(await obd.getSupportedPids(3), []);
+  assert.deepEqual(obd.supportedByEcu, new Map(), 'only mode 01 fills supportedByEcu');
   assert.deepEqual(await new OBD(new FakeElm()).getSupportedPids(), []);
+});
+
+/** Engine 7E8 supports 05 0C 0D; 7E9 supports 0D and 1C (which the engine does not). */
+const SPLIT_SUPPORT = reply(['7E8 06 41 00 08 18 00 00 AA', '7E9 06 41 00 00 08 00 10 AA']);
+
+test('readPids: with physical addressing, PIDs only another ECU supports go to all ECUs in separate requests', async () => {
+  const elm = new FakeElm({
+    physical: true,
+    responses: {
+      '0100|all': SPLIT_SUPPORT,
+      '010C050D|engine': reply(isoTp('7E8', [0x41, 0x0c, 0x1a, 0xf8, 0x05, 0x7b, 0x0d, 0x32])),
+      '011C|all': reply(['7E9 03 41 1C 1D AA AA AA AA']),
+    },
+  });
+  const obd = new OBD(elm);
+  // Support unknown yet: unchanged, everything to the engine ECU.
+  await obd.readPids([0x0c, 0x1c]);
+  assert.deepEqual(elm.calls.map((c) => `${c.hex}|${c.scope}`), ['010C1C|engine']);
+
+  assert.deepEqual(await obd.getSupportedPids(1), [0x05, 0x0c, 0x0d, 0x1c]);
+  assert.deepEqual(obd.supportedByEcu.get('7E8'), [0x05, 0x0c, 0x0d]);
+  assert.deepEqual(obd.supportedByEcu.get('7E9'), [0x0d, 0x1c]);
+  elm.calls.length = 0;
+  const v = await obd.readPids([0x0c, 0x1c, 0x05, 0x0d, PSEUDO.ADAPTER_VOLTAGE]);
+  assert.deepEqual(elm.calls.map((c) => `${c.hex}|${c.scope ?? ''}`), ['010C050D|engine', '011C|all', 'ATRV|']);
+  assert.equal(elm.calls[0].maxPayloadBytes, 8);
+  // Same return shape as always.
+  assert.equal(v.size, 5);
+  assert.deepEqual(v.get(0x1c), { value: 29, raw: [0x1d], ecu: '7E9' });
+  assert.deepEqual(v.get(0x0d), { value: 50, raw: [0x32], ecu: '7E8' });
+  assert.equal(v.get(0x0c).value, 1726);
+  assert.equal(v.get(0x05).value, 83);
+
+  // Without physical addressing every ECU hears the engine requests: unchanged.
+  elm.opt = { multiPid: true, responseCount: false, physical: false };
+  elm.calls.length = 0;
+  await obd.readPids([0x0c, 0x1c]);
+  assert.deepEqual(elm.calls.map((c) => `${c.hex}|${c.scope}`), ['010C1C|engine']);
+  // One PID per request (no multi-PID): still split by scope.
+  elm.opt = { multiPid: false, responseCount: true, physical: true };
+  elm.calls.length = 0;
+  await obd.readPids([0x1c, 0x0c]);
+  assert.deepEqual(elm.calls.map((c) => `${c.hex}|${c.scope}`), ['010C|engine', '011C|all']);
+});
+
+test('readPids: per-ECU routing needs the engine ECU in the support list', async () => {
+  const elm = new FakeElm({
+    physical: true,
+    responses: { '0100|all': reply(['7E9 06 41 00 00 08 00 10 AA']) },
+  });
+  const obd = new OBD(elm);
+  await obd.getSupportedPids(1);
+  elm.calls.length = 0;
+  await obd.readPids([0x0c, 0x1c]);
+  assert.deepEqual(elm.calls.map((c) => `${c.hex}|${c.scope}`), ['010C1C|engine']);
+  // A failed walk keeps the last known lists.
+  elm.responses['0100|all'] = 'NO DATA\r\r>';
+  await obd.getSupportedPids(1);
+  assert.deepEqual([...obd.supportedByEcu.keys()], ['7E9']);
 });
 
 // --- DTCs --------------------------------------------------------------------------------------
@@ -306,6 +378,54 @@ test('clearDtcs: ok, NO DATA, negative response 7F 04 22, timeout', async () => 
   slow.request = async () => ({ messages: [], error: makeError('TIMEOUT'), ms: 10000 });
   const t = await new OBD(slow).clearDtcs();
   assert.equal(t.error.code, 'TIMEOUT');
+});
+
+test('clearDtcs: one ECU clears and another refuses → partial, never ok', async () => {
+  const elm = new FakeElm({ responses: { '04': reply(['7E8 01 44 AA AA AA AA AA AA', '7E9 03 7F 04 22 AA AA AA AA']) } });
+  const res = await new OBD(elm).clearDtcs();
+  assert.equal(res.ok, false);
+  assert.equal(res.partial, true);
+  assert.equal(res.error.code, 'PARTIAL');
+  assert.equal(res.error.message,
+    'A central 7E9 recusou apagar os códigos (condições não atendidas: desligue o motor e mantenha a ignição ligada). As outras centrais confirmaram o apagamento.');
+  assert.equal(res.error.nrc, 0x22);
+  assert.deepEqual(res.cleared, ['7E8']);
+  assert.deepEqual(res.refused, [{ ecu: '7E9', nrc: 0x22 }]);
+
+  // 7F 04 78 ("response pending") followed by the real answer is not a refusal.
+  const pending = new FakeElm({
+    responses: { '04': reply(['7E9 03 7F 04 78 AA AA AA AA', '7E8 01 44 AA AA AA AA AA AA', '7E9 01 44 AA AA AA AA AA AA']) },
+  });
+  assert.deepEqual(await new OBD(pending).clearDtcs(), { ok: true, error: null });
+
+  // Several refusing ECUs, different reasons.
+  const two = new FakeElm({
+    responses: { '04': reply(['7E8 01 44 AA AA AA AA AA AA', '7E9 03 7F 04 22 AA AA AA AA', '7EA 03 7F 04 21 AA AA AA AA']) },
+  });
+  const r2 = await new OBD(two).clearDtcs();
+  assert.equal(r2.error.code, 'PARTIAL');
+  assert.match(r2.error.message, /^As centrais 7E9 e 7EA recusaram apagar os códigos \(condições não atendidas: .+; central ocupada; tente de novo em instantes\)\./);
+
+  // Headers off: the refusing ECU cannot be named.
+  const anon = new FakeElm({ headers: false, engineEcu: null, responses: { '04': reply(['44', '7F 04 22']) } });
+  const r3 = await new OBD(anon).clearDtcs();
+  assert.equal(r3.partial, true);
+  assert.match(r3.error.message, /^Uma das centrais recusou apagar os códigos \(condições não atendidas/);
+  assert.deepEqual(r3.cleared, []);
+  assert.deepEqual(r3.refused, [{ ecu: null, nrc: 0x22 }]);
+
+  // K-line: ECU = 3rd header byte.
+  const kl = new FakeElm({ protocol: '3', engineEcu: '10', responses: { '04': reply([kline(0x10, [0x44]), kline(0x18, [0x7f, 0x04, 0x22])]) } });
+  const r4 = await new OBD(kl).clearDtcs();
+  assert.equal(r4.partial, true);
+  assert.match(r4.error.message, /^A central 18 recusou/);
+
+  // Everybody refused: as before (NEGATIVE_RESPONSE), with the refusals listed.
+  const all = await new OBD(new FakeElm({ responses: { '04': reply(['7E8 03 7F 04 22 AA AA AA AA']) } })).clearDtcs();
+  assert.equal(all.ok, false);
+  assert.equal(all.partial, undefined);
+  assert.equal(all.error.code, 'NEGATIVE_RESPONSE');
+  assert.deepEqual(all.refused, [{ ecu: '7E8', nrc: 0x22 }]);
 });
 
 // --- Monitors ----------------------------------------------------------------------------------
@@ -614,6 +734,91 @@ test('LivePoller: 5 consecutive failures → onError once (last error), keeps tr
   assert.equal(poller.running, false);
 });
 
+test('LivePoller: ignition off — ATRV still answers but does not reset the streak (onError once, backoff grows, voltage delivered)', async () => {
+  // Every OBD request fails while the adapter keeps answering ATRV (pin 16). The fake clock jumps
+  // 6 s between cycles, so every cycle also reads the voltage.
+  const clock = { t: 0 };
+  const elm = new FakeElm({ voltage: 12.4, responses: { '010C': 'SEARCHING...\rUNABLE TO CONNECT\r\r>' } });
+  const errors = [];
+  const samples = [];
+  const stats = [];
+  const poller = new LivePoller(new OBD(elm), {
+    now: () => clock.t,
+    onError: (e) => errors.push(e),
+    onSample: (t, v) => { samples.push(new Map(v)); clock.t += 6000; },
+    onStats: (s) => stats.push(s),
+  });
+  poller.setPids([0x0c, PSEUDO.ADAPTER_VOLTAGE]);
+  const count = (hex) => elm.hexCalls().filter((c) => c === hex).length;
+  try {
+    poller.start();
+    await waitFor(() => errors.length === 1);
+    assert.equal(count('010C'), 5, 'onError after 5 failed OBD requests in a row, despite the ATRV answers');
+    assert.ok(count('ATRV') >= 4);
+    assert.equal(errors[0].code, 'UNABLE_TO_CONNECT');
+    const t0 = Date.now();
+    await waitFor(() => count('010C') >= 7, 4000);
+    assert.ok(Date.now() - t0 >= 600, 'backoff keeps growing (250 ms, then 500 ms)');
+    assert.equal(errors.length, 1, 'onError is not repeated while the car stays silent');
+  } finally {
+    await poller.stop();
+  }
+  // The voltage is still delivered on every cycle; only the OBD failures count as errors.
+  assert.equal(count('ATRV'), count('010C'));
+  assert.equal(samples.length, count('010C'));
+  assert.ok(samples.every((s) => s.get(PSEUDO.ADAPTER_VOLTAGE) === 12.4 && s.get(0x0c) === null));
+  assert.equal(stats.at(-1).errors, count('010C'));
+});
+
+test('LivePoller: ATRV alone (no OBD PIDs polled) still counts as an answer', async () => {
+  const clock = { t: 0 };
+  const elm = new FakeElm({ voltage: null });
+  const errors = [];
+  const poller = new LivePoller(new OBD(elm), {
+    now: () => clock.t,
+    onError: (e) => errors.push(e),
+    onSample: () => { clock.t += 6000; },
+  });
+  poller.setPids([PSEUDO.ADAPTER_VOLTAGE]);
+  try {
+    poller.start();
+    await waitFor(() => errors.length === 1, 4000);
+    assert.equal(errors[0].code, 'NO_VOLTAGE');
+    assert.equal(elm.calls.length, 5);
+    elm.voltage = 12.6; // the adapter answers again: the streak is reset, no backoff, no new error
+    await waitFor(() => elm.calls.length >= 10, 4000);
+  } finally {
+    await poller.stop();
+  }
+  assert.equal(errors.length, 1);
+});
+
+test('LivePoller: with physical addressing, PIDs only another ECU supports are polled with scope "all"', async () => {
+  const elm = new FakeElm({
+    physical: true,
+    responses: {
+      '0100|all': SPLIT_SUPPORT,
+      '010C|engine': '7E804410C1AF8AAAAAA\r\r>',
+      '011C|all': reply(['7E9 03 41 1C 1D AA AA AA AA']),
+    },
+  });
+  const obd = new OBD(elm);
+  await obd.getSupportedPids(1);
+  elm.calls.length = 0;
+  const samples = [];
+  const poller = new LivePoller(obd, { onSample: (t, v) => samples.push(new Map(v)) });
+  poller.setPids([0x1c, 0x0c]);
+  try {
+    poller.start();
+    await waitFor(() => samples.length >= 2);
+  } finally {
+    await poller.stop();
+  }
+  assert.deepEqual(elm.calls.slice(0, 4).map((c) => `${c.hex}|${c.scope}`), ['010C|engine', '011C|all', '010C|engine', '011C|all']);
+  assert.equal(samples[0].get(0x0c), 1726);
+  assert.equal(samples[0].get(0x1c), 29);
+});
+
 test('LivePoller: link drop → onError DISCONNECTED and the loop stops', async () => {
   const elm = new FakeElm({ responses: { '010C': ['7E804410C1AF8AAAAAA\r\r>', disconnected()] } });
   const errors = [];
@@ -714,5 +919,37 @@ test('end to end (reference car, CAN 11-bit 500k): init then readPids uses 7E0 +
   assert.equal(v.get(0x0d).value, 50);
   assert.equal(v.get(0x0b).value, 33);
   assert.equal(v.get(PSEUDO.ADAPTER_VOLTAGE).value, 14.1);
+  await elm.close();
+});
+
+test('end to end: with 7E0 addressing, a PID only 7E9 supports is asked through 7DF without the count digit', async () => {
+  const E8 = '7E8064100BE3FA813AA\r'; // engine: no PID 0A
+  const E9 = '7E906410098400001AA\r'; // 7E9: 01 04 05 0A 20
+  const script = {
+    ATZ: 'ATZ\r\r\rELM327 v1.5\r\r>',
+    ATE0: 'ATE0\rOK\r\r>', ATL0: 'OK\r\r>', ATS0: 'OK\r\r>', ATH1: 'OK\r\r>', ATAT1: 'OK\r\r>', ATSP0: 'OK\r\r>',
+    ATDPN: 'A6\r\r>', ATDP: 'AUTO, ISO 15765-4 (CAN 11/500)\r\r>', ATRV: '12.6V\r\r>',
+    ATSH7E0: (t) => { t.header = '7E0'; return 'OK\r\r>'; },
+    ATSH7DF: (t) => { t.header = '7DF'; return 'OK\r\r>'; },
+    '0100': (t) => (t.header === '7E0' ? `${E8}\r>` : `${E8}${E9}\r>`),
+    '01001': `${E8}\r>`,
+    '010C0D051': '7E81008410C1AF80D32\r7E821057BAAAAAAAAAA\r\r>',
+    '0120': 'NO DATA\r\r>',
+    '010C1': (t) => (t.header === '7E0' ? '7E804410C1AF8AAAAAA\r\r>' : '?\r\r>'),
+    '010A': (t) => (t.header === '7DF' ? '7E903410A64AAAAAAAA\r\r>' : 'NO DATA\r\r>'),
+  };
+  const t = new MiniTransport(script);
+  const elm = new ELM327(t, { timeouts: { command: 300, request: 300, search: 800, reset: 300, resync: 20, settle: 0 } });
+  await elm.open();
+  const res = await elm.init();
+  assert.deepEqual(res.optimizations, { multiPid: true, responseCount: true, physical: true });
+  const obd = new OBD(elm);
+  assert.ok((await obd.getSupportedPids(1)).includes(0x0a));
+  assert.ok(!obd.supportedByEcu.get('7E8').includes(0x0a));
+  t.writes.length = 0;
+  const v = await obd.readPids([0x0c, 0x0a]);
+  assert.deepEqual(t.writes, ['ATSH7E0\r', '010C1\r', 'ATSH7DF\r', '010A\r']);
+  assert.deepEqual(v.get(0x0c), { value: 1726, raw: [0x1a, 0xf8], ecu: '7E8' });
+  assert.deepEqual(v.get(0x0a), { value: 300, raw: [0x64], ecu: '7E9' });
   await elm.close();
 });

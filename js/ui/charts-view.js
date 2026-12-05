@@ -5,6 +5,7 @@ import { PIDS, PSEUDO } from '../obd/pids.js';
 import { framesToCsv, sessionToJson, parseSessionJson, csvFilename, downloadText, shareText } from '../data/export.js';
 import { columnStats, formatDuration } from '../data/stats.js';
 import { tailSince, pickablePids, pidPicker } from './dashboard-view.js';
+import { isAndroidApp } from '../transport/android.js';
 
 const SERIES_KEY = 'obd-livre:chart-series';
 const WINDOW_KEY = 'obd-livre:chart-window';
@@ -155,20 +156,38 @@ export function createChartsView(app) {
     }
     let sessions = [];
     try { sessions = await store.listSessions(); } catch (err) { sessions = []; }
+    // Recordings cut short by the system killing the app never got an end: close them at their last
+    // sample (only when clearly abandoned, so a recording in progress is never touched).
+    let finalized = false;
+    for (const s of sessions) {
+      const mine = app.recorder?.recording && app.recorder.sessionId === s.id;
+      const last = s.lastT ?? s.startedAt;
+      if (!s.endedAt && !mine && Date.now() - last > 60000) {
+        try {
+          await store.endSession(s.id, { endedAt: last, frameCount: s.frameCount || 0 });
+          finalized = true;
+        } catch { /* leave it as is */ }
+      }
+    }
+    if (finalized) {
+      try { sessions = await store.listSessions(); } catch { /* keep the old list */ }
+    }
     clear(listEl);
     if (!sessions.length) {
       listEl.append(el('li', { class: 'empty', text: 'Nenhuma gravação ainda. Conecte ao carro e toque em Gravar.' }));
     }
     for (const s of sessions) {
-      const live = !s.endedAt && app.recorder?.sessionId === s.id;
-      const dur = (s.endedAt || (live ? Date.now() : s.startedAt)) - s.startedAt;
+      const live = !s.endedAt && app.recorder?.recording && app.recorder.sessionId === s.id;
+      const end = s.endedAt ?? s.lastT ?? (live ? Date.now() : s.startedAt);
+      const dur = (live ? Date.now() : end) - s.startedAt;
       listEl.append(el('li', { class: 'session' },
         el('button', { class: 'session-main', type: 'button', on: { click: () => openSession(s.id) } },
           el('span', { class: 'session-title' }, sessionTitle(s), live ? el('span', { class: 'badge badge-bad' }, 'gravando') : null),
           el('span', { class: 'session-meta', text: `${fmtDateTime(s.startedAt)} · ${formatDuration(dur)} · ${fmtNum(s.frameCount || 0, 0)} amostras · ${s.columns?.length || 0} canais` })),
         el('div', { class: 'session-actions' },
           el('button', { class: 'icon-btn', type: 'button', title: 'Baixar CSV (Excel)', 'aria-label': 'Baixar CSV', on: { click: () => quickCsv(s.id) } }, icon('download')),
-          el('button', { class: 'icon-btn', type: 'button', title: 'Excluir', 'aria-label': 'Excluir gravação', on: { click: () => removeSession(s) } }, icon('trash')))));
+          // The session being recorded cannot be deleted (every following write would fail).
+          live ? null : el('button', { class: 'icon-btn', type: 'button', title: 'Excluir', 'aria-label': 'Excluir gravação', on: { click: () => removeSession(s) } }, icon('trash')))));
     }
     try {
       const est = await store.estimate();
@@ -190,6 +209,10 @@ export function createChartsView(app) {
   }
 
   async function removeSession(s) {
+    if (app.recorder?.recording && app.recorder.sessionId === s.id) {
+      toast('Pare a gravação antes de excluí-la.', { type: 'warn' });
+      return;
+    }
     const ok = await confirmDialog({ title: 'Excluir gravação?', message: `"${sessionTitle(s)}" de ${fmtDateTime(s.startedAt)} será apagada deste aparelho.`, confirmText: 'Excluir', danger: true });
     if (!ok) return;
     try {
@@ -202,13 +225,18 @@ export function createChartsView(app) {
     }
   }
 
-  /** Saves a file; in the Android app it lands in Downloads/OBD Livre and we say where. */
+  /**
+   * Saves a file; in the Android app it lands in Downloads/OBD Livre and we say where.
+   * @returns {boolean} true when saved
+   */
   function save(filename, text, mime) {
     try {
       const path = downloadText(filename, text, mime);
       if (typeof path === 'string') toast(`Arquivo salvo em ${path}`, { type: 'ok', ms: 6000 });
+      return true;
     } catch (err) {
       toast(err?.message || 'Não foi possível salvar o arquivo.', { type: 'error' });
+      return false;
     }
   }
 
@@ -224,9 +252,14 @@ export function createChartsView(app) {
     const csv = framesToCsv(meta, frames, { variant: 'br' });
     let ok = false;
     try { ok = await shareText(csvFilename(meta, 'br'), csv, 'text/csv'); } catch { ok = false; }
-    if (!ok) {
-      save(csvFilename(meta, 'br'), csv, 'text/csv;charset=utf-8');
-      toast('Compartilhamento indisponível aqui; o arquivo foi salvo.');
+    if (ok) return;
+    if (isAndroidApp()) {
+      // In the app, sharing failing means writing to Downloads failed too: no point retrying.
+      toast('Não foi possível preparar o arquivo para compartilhar (confira o espaço livre no aparelho).', { type: 'error', ms: 7000 });
+      return;
+    }
+    if (save(csvFilename(meta, 'br'), csv, 'text/csv;charset=utf-8')) {
+      toast('Compartilhamento indisponível neste navegador; o arquivo foi baixado.');
     }
   }
 

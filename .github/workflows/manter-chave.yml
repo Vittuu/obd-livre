@@ -1,0 +1,30 @@
+name: Manter a chave de assinatura
+
+# GitHub removes caches nobody reads for 7 days. While the APK is signed with the cached debug key
+# (no KEYSTORE_* secrets yet), read the cache weekly so the key — and app updates — survive weeks
+# without pushes. Not needed once the permanent key is configured.
+on:
+  schedule:
+    - cron: '17 6 * * 1,4'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  manter:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ler a chave em cache
+        id: debugkey
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: obd-livre-debug-keystore-v1
+      - name: Resultado
+        run: |
+          if [ "${{ steps.debugkey.outputs.cache-hit }}" = "true" ]; then
+            echo "Chave em cache encontrada e renovada."
+          else
+            echo "::warning::A chave em cache não existe mais. Configure a chave definitiva (tools/criar-chave-assinatura.ps1)."
+          fi

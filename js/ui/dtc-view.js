@@ -190,6 +190,10 @@ export function createDtcView(app) {
     if (res?.ok) {
       toast('Códigos apagados.', { type: 'ok' });
       read();
+    } else if (res?.partial) {
+      // Some modules cleared and others refused: show which, and re-read what is left.
+      toast(res.error?.message || 'Só parte das centrais apagou os códigos.', { type: 'warn', ms: 10000 });
+      read();
     } else {
       toast(res?.error?.message || 'A central não aceitou o pedido.', { type: 'error', ms: 8000 });
     }

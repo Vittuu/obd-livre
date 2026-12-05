@@ -56,6 +56,30 @@ Dicas:
 Sem o carro por perto, use o **Simulador**: ele imita um ELM327 e um carro andando, com códigos de
 falha, para você conhecer todas as telas.
 
+## Integração com o seu bot (OBD Livre API)
+
+O app pode enviar cada viagem (km, tempo, litros estimados, custo e o contador de km da central)
+para a **OBD Livre API**, um servidor pequeno que roda no seu PC, junto do seu bot. O bot consulta o
+km de cada rota pelo horário, registra os abastecimentos, e o servidor calcula o **km/L real entre
+tanques cheios** e a calibração que o app usa para acertar a estimativa.
+
+```powershell
+npm run api
+```
+
+Na primeira vez o servidor mostra um **token**. No app, abra **Ajustes → Integração**, coloque o
+endereço do PC (ex.: `http://192.168.0.10:8787`) e o token, e toque em **Testar conexão**. As viagens
+ficam guardadas no celular e são enviadas quando ele alcança o servidor (por exemplo, ao chegar no
+Wi-Fi de casa). Viagens feitas no simulador nunca são enviadas.
+
+- [docs/API.md](docs/API.md): endpoints, formatos e o cálculo do consumo real.
+- [docs/BOT.md](docs/BOT.md): guia para passar ao seu bot (quando consultar, como interpretar cada número).
+- Se o seu bot tiver um endereço próprio para receber dados, escolha **Webhook** em Ajustes →
+  Integração: o app manda cada viagem direto para lá.
+
+Na primeira execução, o Windows pode perguntar se o Node.js pode receber conexões. Permita em
+**redes privadas**, para o celular alcançar o servidor pelo Wi-Fi.
+
 ## Onde funciona
 
 | Aparelho | Funciona? |
@@ -69,6 +93,7 @@ falha, para você conhecer todas as telas.
 
 - Nada sai do aparelho: sem servidor, sem conta, sem estatísticas de uso, sem anúncios.
 - O APK não acessa a internet: as telas vêm de dentro do próprio APK e qualquer outro endereço é bloqueado no código. Links externos, como "pesquisar" um código de falha, abrem no seu navegador.
+- A única exceção é a **integração**, que vem desligada: as viagens só são enviadas para o endereço que você configurar em Ajustes → Integração.
 - Gravações e ajustes ficam no armazenamento do app (IndexedDB e localStorage); as exportações vão para Downloads.
 
 ## Limitações conhecidas
@@ -98,6 +123,7 @@ com o Bluetooth nativo imitado pelo simulador.
 | Pasta | Conteúdo |
 |---|---|
 | `android/` | App Android (Java): WebView com as telas, Bluetooth clássico (3 formas de conexão), arquivos em Downloads |
+| `server/` | OBD Livre API (Node, sem dependências): viagens, abastecimentos, consumo real e calibração |
 | `js/transport/` | Conexões: Bluetooth nativo do APK, Web Serial (Bluetooth/USB), Web Bluetooth (LE) e o simulador |
 | `js/elm/` | Driver do ELM327: fila de comandos, inicialização, parser de respostas (CAN 11/29 bit, ISO-TP, linha K) e identificação de clones |
 | `js/obd/` | Serviço OBD (modos 01/02/03/04/07/09/0A), leitura contínua, tabela de PIDs, códigos de falha e cálculo de consumo |

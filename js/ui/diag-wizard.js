@@ -82,7 +82,8 @@ export function createDiagWizard(app, { getMethod }) {
     if (state === 'run') current = key;
     if (report && state !== 'run' && state !== 'pending') {
       report.steps = report.steps.filter((s) => s.key !== key);
-      report.steps.push({ key, title: it.title, state, detail: it.detail.textContent });
+      // diagnosticReportText() reads `status` (ok | warn | fail | skip).
+      report.steps.push({ key, title: it.title, status: state, state, detail: it.detail.textContent });
     }
   }
 
@@ -92,6 +93,9 @@ export function createDiagWizard(app, { getMethod }) {
     if (problems.includes('navegador')) {
       kind = 'bad';
       text = 'Este navegador não consegue acessar o adaptador. Veja a orientação no primeiro passo.';
+    } else if (problems.includes('adaptador')) {
+      kind = 'bad';
+      text = 'O dispositivo escolhido não respondeu como um adaptador OBD (ELM327). Confira se escolheu o adaptador certo na lista (ex.: "OBDII") e se ele está bem encaixado na tomada; se continuar, tire e coloque o adaptador de novo.';
     } else if (problems.includes('link')) {
       kind = 'bad';
       text = 'Não foi possível abrir a conexão com o adaptador. Confira o pareamento Bluetooth e se outro app não está usando o adaptador.';
@@ -149,11 +153,23 @@ export function createDiagWizard(app, { getMethod }) {
       }
 
       // 2. Link (the connect call must stay inside this click's user activation)
-      if (!app.linkOpen) {
+      if (app.status === 'connecting') {
+        // A connection started from the Início card is still opening: wait for its outcome.
+        mark('link', 'run', 'Aguardando a conexão em andamento…');
+        await new Promise((resolve) => {
+          const off = app.on('status', ({ status }) => { if (status !== 'connecting') { off(); resolve(); } });
+        });
+      } else if (!app.linkOpen) {
         mark('link', 'run', method === 'sim' ? 'Ligando o simulador…' : 'Escolha o adaptador na janela que o navegador abriu…');
         await app.connect(method);
       } else {
         mark('link', 'run', 'Já conectado.');
+      }
+      if (!app.linkOpen && app.initResult?.error?.code === 'ADAPTER_NOT_RESPONDING') {
+        mark('link', 'ok', 'A conexão Bluetooth abriu.');
+        mark('adapter', 'fail', 'O dispositivo não respondeu aos comandos do ELM327 (ATZ/ATI). Ou não é o adaptador OBD, ou o adaptador travou: tire da tomada e coloque de novo.');
+        problems.push('adaptador');
+        throw STOP;
       }
       if (!app.linkOpen) {
         mark('link', 'fail', 'Não foi possível abrir a conexão. No Android, pareie o adaptador nas configurações de Bluetooth (PIN 1234 ou 0000) e feche outros apps de OBD.');

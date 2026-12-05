@@ -99,10 +99,11 @@ function localTimestamp(t) {
 /**
  * Local date-time in pt-BR order: `DD/MM/AAAA HH:mm:ss`.
  * @param {number} t epoch ms
+ * @param {string} [invalid] returned when `t` is not a valid date (default '—')
  */
-function localDateTimeBR(t) {
+function localDateTimeBR(t, invalid = '—') {
   const d = new Date(t);
-  if (Number.isNaN(d.getTime())) return '—';
+  if (Number.isNaN(d.getTime())) return invalid;
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${pad(d.getFullYear(), 4)} ` +
     `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
@@ -127,10 +128,23 @@ function localDateTimeBR(t) {
  * @property {number|null} startedAt  epoch ms
  * @property {number|null} endedAt    epoch ms
  * @property {number} frameCount
- * @property {{ label: string, vin: string|null, protocol: string|null }} vehicle
+ * @property {SessionVehicle} vehicle
  * @property {SessionColumn[]} columns
  * @property {object|null} summary
  */
+
+/**
+ * @typedef {Object} SessionVehicle
+ * @property {string} label
+ * @property {string|null} vin
+ * @property {string|null} protocol   protocol description, e.g. 'ISO 15765-4 CAN (11 bits, 500 kbps)'
+ * @property {string} [protocolCode]  ELM327 protocol code, e.g. '6' (only present when known)
+ */
+
+/** Longest protocol description kept in session metadata. */
+const MAX_PROTOCOL_LEN = 100;
+/** Longest protocol code accepted (ELM327 codes are 1–2 characters, e.g. '6' or 'A6'). */
+const MAX_PROTOCOL_CODE_LEN = 8;
 
 /**
  * Validates and cleans a column list (malformed entries become placeholders so the value
@@ -157,17 +171,40 @@ export function normalizeColumns(columns) {
 }
 
 /**
+ * Protocol code: a short string (a non-negative integer is turned into one); '' when absent,
+ * empty or longer than {@link MAX_PROTOCOL_CODE_LEN} characters (then it is not a code).
  * @param {unknown} v
- * @returns {{ label: string, vin: string|null, protocol: string|null }}
+ * @returns {string}
+ */
+function protocolCodeOf(v) {
+  const s = Number.isInteger(v) && /** @type {number} */ (v) >= 0 ? String(v) : cleanText(v, Infinity);
+  return s.length <= MAX_PROTOCOL_CODE_LEN ? s : '';
+}
+
+/**
+ * Cleans the vehicle info of a session. `protocol` is the protocol description (up to 100
+ * characters); `protocolCode` (e.g. '6') is kept when given — either directly or through a
+ * protocol object `{ code, name }` such as `InitResult.protocol`, whose name becomes `protocol`.
+ * The `protocolCode` key is omitted when there is no code.
+ * @param {unknown} v
+ * @returns {SessionVehicle}
  */
 function normalizeVehicle(v) {
   const o = isPlainObject(v) ? v : {};
   const vin = typeof o.vin === 'string' ? o.vin.replace(/[^0-9A-Za-z]/g, '').toUpperCase().slice(0, 17) : '';
   let protocol = '';
-  if (typeof o.protocol === 'string') protocol = cleanText(o.protocol, 16);
+  let protocolCode = protocolCodeOf(o.protocolCode);
+  if (typeof o.protocol === 'string') protocol = cleanText(o.protocol, MAX_PROTOCOL_LEN);
   else if (isNum(o.protocol)) protocol = String(o.protocol);
-  else if (isPlainObject(o.protocol) && typeof o.protocol.code === 'string') protocol = cleanText(o.protocol.code, 16);
-  return { label: cleanText(o.label, 100), vin: vin || null, protocol: protocol || null };
+  else if (isPlainObject(o.protocol)) {
+    const code = protocolCodeOf(o.protocol.code);
+    protocol = cleanText(o.protocol.name, MAX_PROTOCOL_LEN) || code;
+    if (!protocolCode) protocolCode = code;
+  }
+  /** @type {SessionVehicle} */
+  const out = { label: cleanText(o.label, 100), vin: vin || null, protocol: protocol || null };
+  if (protocolCode) out.protocolCode = protocolCode;
+  return out;
 }
 
 /**
@@ -277,11 +314,14 @@ function csvCell(v, decimals, decSep, sep) {
 /**
  * Converts a session to CSV.
  *
- * Columns: `data_hora` (local time `YYYY-MM-DD HH:mm:ss.SSS`), `t_s` (seconds since the session
- * start, 3 decimals), then `<name> (<unit>)` per column (just `<name>` without a unit). Values
- * use each column's `decimals` (automatic when absent); null → empty cell. Rows end with CRLF.
- * - `'br'` (default): UTF-8 BOM, `;` separator, decimal comma (Excel in Portuguese).
- * - `'intl'`: no BOM, `,` separator, decimal point.
+ * Columns: `data_hora` (local time, format per variant), `t_s` (seconds since the session start,
+ * 3 decimals — the sub-second precision lives here), then `<name> (<unit>)` per column (just
+ * `<name>` without a unit). Values use each column's `decimals` (automatic when absent);
+ * null → empty cell. Rows end with CRLF.
+ * - `'br'` (default): UTF-8 BOM, `;` separator, decimal comma, `data_hora` as
+ *   `DD/MM/AAAA HH:mm:ss` (Excel in Portuguese reads it as a date-time; with milliseconds or in
+ *   ISO order it would be plain text).
+ * - `'intl'`: no BOM, `,` separator, decimal point, `data_hora` as `YYYY-MM-DD HH:mm:ss.SSS`.
  *
  * The start is `meta.startedAt`, or the first frame time when `startedAt` is missing or more than
  * 1 s after the first frame (inconsistent clocks).
@@ -294,6 +334,8 @@ export function framesToCsv(meta, frames, options) {
   const variant = options?.variant === 'intl' ? 'intl' : 'br';
   const sep = variant === 'br' ? ';' : ',';
   const decSep = variant === 'br' ? ',' : '.';
+  /** @type {(t: number) => string} */
+  const stamp = variant === 'br' ? (t) => localDateTimeBR(t, '') : localTimestamp;
   const columns = normalizeColumns(/** @type {any} */ (meta)?.columns);
   const rows = Array.isArray(frames) ? frames : [];
 
@@ -312,7 +354,7 @@ export function framesToCsv(meta, frames, options) {
   for (const f of rows) {
     if (!Array.isArray(f) || !isNum(f[0])) continue;
     const t = f[0];
-    const cells = [localTimestamp(t), csvNumber((t - /** @type {number} */ (base)) / 1000, 3, decSep)];
+    const cells = [stamp(t), csvNumber((t - /** @type {number} */ (base)) / 1000, 3, decSep)];
     for (let i = 0; i < columns.length; i++) cells.push(csvCell(f[i + 1], columns[i].decimals, decSep, sep));
     lines.push(cells.join(sep));
   }

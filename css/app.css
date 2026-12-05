@@ -153,6 +153,10 @@ select.input { padding-right: 30px; }
 .field { display: grid; gap: 6px; min-width: 0; }
 .field-label { font-size: 0.85rem; color: var(--muted); font-weight: 600; }
 .field-hint { font-size: 0.78rem; color: var(--faint); }
+.card > .field { margin-top: 12px; }
+.input-row { display: flex; gap: 8px; align-items: center; }
+.input-row .input { flex: 1; min-width: 0; }
+.error-text { color: #fca5a5; }
 
 .switch { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--line); cursor: pointer; position: relative; }
 .switch:last-of-type { border-bottom: 0; }

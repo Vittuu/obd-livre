@@ -1,8 +1,9 @@
 package io.github.vittuu.obdlivre;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
@@ -11,6 +12,7 @@ import android.util.Log;
 import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.ConsoleMessage;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -28,18 +30,26 @@ import java.util.Map;
 
 /**
  * Hosts the OBD Livre web app (bundled in assets/www) in a WebView and exposes the native bridges:
- * AndroidBluetooth (Bluetooth Classic SPP to the ELM327), AndroidFiles (save/share exports) and
- * AndroidApp (keep screen on, app settings). Everything runs offline: the pages are served from the
- * APK through a virtual https origin, so ES modules, IndexedDB and localStorage work normally.
+ * AndroidBluetooth (Bluetooth Classic SPP to the ELM327), AndroidFiles (save/share exports),
+ * AndroidApp (keep screen on, app settings) and AndroidNet (optional API sync). Everything runs
+ * offline: the pages are served from the APK through a virtual https origin, so ES modules,
+ * IndexedDB and localStorage work normally. File inputs (importing a session JSON) open the
+ * system file picker.
  */
 public class MainActivity extends Activity {
     static final String TAG = "OBDLivre";
     static final String HOST = "appassets.androidplatform.net";
     static final String START_URL = "https://" + HOST + "/www/index.html";
     static final int REQ_BLUETOOTH = 41;
+    static final int REQ_FILE = 42;
+    /** Types offered by the file picker: session JSON, whatever type the file manager reports. */
+    private static final String[] IMPORT_MIME_TYPES = {"application/json", "text/plain", "application/octet-stream"};
 
     private WebView web;
     private BluetoothBridge bluetooth;
+    private NetBridge net;
+    /** The page's pending file chooser; must be answered exactly once (null = cancelled). */
+    private ValueCallback<Uri[]> fileCallback;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -58,7 +68,9 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);
-        s.setAllowContentAccess(false);
+        // Files picked in the file chooser arrive as content:// URIs and must stay readable by the
+        // page. The page itself only loads the bundled assets (shouldInterceptRequest below).
+        s.setAllowContentAccess(true);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setTextZoom(100);
         s.setSupportZoom(false);
@@ -68,6 +80,8 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(bluetooth, "AndroidBluetooth");
         web.addJavascriptInterface(new FileBridge(this), "AndroidFiles");
         web.addJavascriptInterface(new AppBridge(this), "AndroidApp");
+        net = new NetBridge(web);
+        web.addJavascriptInterface(net, "AndroidNet");
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -96,6 +110,12 @@ public class MainActivity extends Activity {
             public boolean onConsoleMessage(ConsoleMessage m) {
                 Log.d(TAG, m.message() + " (" + m.sourceId() + ":" + m.lineNumber() + ")");
                 return true;
+            }
+
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                                             WebChromeClient.FileChooserParams params) {
+                return MainActivity.this.showFileChooser(callback);
             }
         });
 
@@ -158,21 +178,78 @@ public class MainActivity extends Activity {
         return "application/octet-stream";
     }
 
+    // ------------------------------------------------------------------------------- file chooser
+
+    /**
+     * &lt;input type=file&gt; (Gráficos → Importar): opens the system file picker. Only one chooser
+     * is pending at a time; the WebView's callback is always answered exactly once (with the picked
+     * file, or null when cancelled), otherwise the input stops working until the page reloads.
+     */
+    private boolean showFileChooser(ValueCallback<Uri[]> callback) {
+        completeFileChooser(null); // a previous request still pending: cancelled
+        fileCallback = callback;
+        if (!startFilePicker(Intent.ACTION_OPEN_DOCUMENT) && !startFilePicker(Intent.ACTION_GET_CONTENT)) {
+            Log.w(TAG, "Nenhum app para escolher arquivos");
+            completeFileChooser(null);
+        }
+        return true;
+    }
+
+    private boolean startFilePicker(String action) {
+        Intent pick = new Intent(action);
+        pick.addCategory(Intent.CATEGORY_OPENABLE);
+        pick.setType("*/*");
+        pick.putExtra(Intent.EXTRA_MIME_TYPES, IMPORT_MIME_TYPES);
+        try {
+            startActivityForResult(pick, REQ_FILE);
+            return true;
+        } catch (ActivityNotFoundException | SecurityException e) {
+            return false;
+        }
+    }
+
+    /** Answers the pending file chooser, if any (null = cancelled). */
+    private void completeFileChooser(Uri[] result) {
+        ValueCallback<Uri[]> callback = fileCallback;
+        fileCallback = null;
+        if (callback != null) callback.onReceiveValue(result);
+    }
+
+    /** The picked file, or null when the picker was cancelled or returned nothing usable. */
+    private static Uri[] pickedFiles(int resultCode, Intent data) {
+        Uri[] uris = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
+        if (uris != null || resultCode != RESULT_OK || data == null) return uris;
+        // Some file managers return the pick only in the ClipData.
+        ClipData clip = data.getClipData();
+        Uri first = clip != null && clip.getItemCount() > 0 ? clip.getItemAt(0).getUri() : null;
+        return first == null ? null : new Uri[]{first};
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQ_FILE) {
+            completeFileChooser(pickedFiles(resultCode, data));
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    // ------------------------------------------------------------------------------- lifecycle
+
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        // Tabs are hash routes: Back walks the app's own history before leaving the app.
+        // Tabs are hash routes: Back walks the app's own history. On the first page the app goes to
+        // the background instead of finishing (Android 10/11 would destroy the Activity, dropping
+        // the OBD link and the recording in progress), as Back does on Android 12+.
         if (web != null && web.canGoBack()) web.goBack();
-        else super.onBackPressed();
+        else moveTaskToBack(true);
     }
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQ_BLUETOOTH && bluetooth != null) {
-            boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
-            bluetooth.onPermissionResult(granted);
-        }
+        if (requestCode == REQ_BLUETOOTH && bluetooth != null) bluetooth.onPermissionResult(grantResults);
     }
 
     @Override
@@ -183,7 +260,9 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        completeFileChooser(null);
         if (bluetooth != null) bluetooth.shutdown();
+        if (net != null) net.shutdown();
         if (web != null) {
             web.destroy();
             web = null;

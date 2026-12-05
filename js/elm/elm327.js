@@ -19,6 +19,8 @@
 //    while cranking): the configuration is re-applied and the request retried once.
 //  - Optimizations (CAN 11-bit, reference car): physical addressing (ATSH 7E0) plus the
 //    response-count digit, and multi-PID requests. init() verifies each one and keeps only what works.
+//    What is used = what the user requested (setOptimizations(), kept across init()) AND what the
+//    last init() verified; capabilities are always tested, whatever was requested.
 //    The datasheet defines the count digit as the number of lines to wait for; whether a multi-frame
 //    ISO-TP reply counts as one is verified at init with a multi-frame multi-PID request. When it is
 //    not, the digit is only used for replies that fit in one CAN frame.
@@ -106,9 +108,19 @@ function disconnectedError() {
  */
 
 /**
+ * A final refusal `7F <mode> <nrc>` of one ECU.
+ * @typedef {Object} NegativeReply
+ * @property {string|null} ecu  responder ('7E9'…); null with headers off
+ * @property {number} nrc       negative response code (0x22 = conditions not correct…)
+ */
+
+/**
  * @typedef {Object} RequestResult
  * @property {Message[]} messages      positive replies only (first byte = expected mode)
  * @property {null|ElmErrorInfo} error null when at least one positive reply arrived
+ * @property {NegativeReply[]} negatives  final refusals of ECUs that did not answer positively, also
+ *   when other ECUs did (e.g. one ECU refuses mode 04 while another clears). NRC 0x78 ("response
+ *   pending") is not final and never listed. One entry per ECU; always an array.
  * @property {number} ms
  */
 
@@ -130,8 +142,10 @@ function disconnectedError() {
  * @property {number[]} supported01           from the 0100 bitmap of all ECUs (may include 0x20)
  * @property {boolean} connected              true when the car answered 0100
  * @property {null|ElmErrorInfo} error
- * @property {Optimizations} optimizations    what will be used (verified and requested)
- * @property {Optimizations} capabilities     what the adapter/car proved to support
+ * @property {Optimizations} optimizations    what will be used: requested through setOptimizations()
+ *   (kept across init(), so call it before init() with the user's settings) AND verified by this init()
+ * @property {Optimizations} capabilities     what this init() verified, regardless of setOptimizations()
+ *   (all false when the car did not answer, on non-CAN protocols or with `optimize: false`)
  * @property {boolean} headers                header mode actually in use
  * @property {string[]} notes                 pt-BR remarks (clone limitations, fallbacks…)
  */
@@ -282,7 +296,9 @@ export class ELM327 {
   }
 
   /**
-   * What init() proved to work, regardless of setOptimizations().
+   * What the last init() proved to work, regardless of setOptimizations(). Lowered at run time when
+   * an optimization stops working (ATSH refused, count digit answered '?'); the next init() tests
+   * everything again.
    * @returns {Optimizations & { countMultiFrame: boolean }}
    */
   get capabilities() {
@@ -300,7 +316,8 @@ export class ELM327 {
   }
 
   /**
-   * Optimizations in effect: requested through setOptimizations() AND verified by init().
+   * Optimizations in effect: requested through setOptimizations() AND verified by the last init()
+   * (see `capabilities`). All false before init().
    * @returns {Optimizations}
    */
   get optimizations() {
@@ -313,9 +330,13 @@ export class ELM327 {
   }
 
   /**
-   * Enables or disables optimizations. Flags left undefined keep their value. An optimization is only
-   * used if init() also verified it, so passing true never forces something the adapter failed.
-   * Header changes are applied lazily by the next request().
+   * Enables or disables optimizations (the user's choice; all requested by default). Flags left
+   * undefined keep their value. The choice is kept across init(): call this before init() with the
+   * user's settings, and init() reports `optimizations` (requested AND verified) and `capabilities`
+   * (verified, whatever was requested); never AND the result back into this method, or a flag that
+   * failed once would stay off. An optimization is only used if init() also verified it, so passing
+   * true never forces something the adapter failed. Can also be called after init(): header changes
+   * are applied lazily by the next request().
    * @param {Partial<Optimizations>} [opts]
    */
   setOptimizations(opts = {}) {
@@ -353,7 +374,8 @@ export class ELM327 {
    * scope 'all' uses functional addressing (ATSH 7DF on 11-bit CAN when physical addressing is on) and
    * no response-count digit; scope 'engine' uses physical addressing / the count digit when enabled.
    * Replies whose first byte differs from `expectMode` (default: request mode + 0x40) are dropped;
-   * a `7F <mode> <nrc>` reply alone becomes a NEGATIVE_RESPONSE error.
+   * a `7F <mode> <nrc>` reply alone becomes a NEGATIVE_RESPONSE error. Final refusals are always
+   * listed in `negatives`, also next to positive replies of other ECUs.
    * @param {string} hex  e.g. '010C', '010C0D11', '03'
    * @param {Object} [options]
    * @param {'engine'|'all'} [options.scope='engine']
@@ -379,7 +401,12 @@ export class ELM327 {
    * Sequence: ATZ (retried, then ATWS), ATE0, ATL0, ATS0, ATH1 (H0 fallback), ATAT1, ATSP{protocol},
    * 0100 (search), ATDPN, ATDP, optimization tests (CAN), ATRV.
    * onStep(stepKey, info) keys: reset, configure, search, protocol, ecus, optimize, voltage, done;
-   * info always has `status` ('running'|'ok'|'warn'|'error') and usually a pt-BR `message`.
+   * info always has `status` ('running'|'ok'|'warn'|'error') and usually a pt-BR `message`. The
+   * 'optimize' info also has `optimizations`, `capabilities` and `requested`, and its message says
+   * which optimizations are active, which the user turned off and whether the rest failed.
+   * The optimizations are always tested; what is used also depends on setOptimizations(), which keeps
+   * its value across init() (call it before init()). Everything learned before is forgotten here,
+   * including optimizations lowered at run time.
    * Rejects only when the link drops (DISCONNECTED).
    * @param {Object} [options]
    * @param {string} [options.protocol='0']  '0' (auto) or '1'..'C'
@@ -667,7 +694,7 @@ export class ELM327 {
     const { scope, timeoutMs, expectMode, maxPayloadBytes } = opts;
     const retried = opts._retried === true;
     const norm = typeof hex === 'string' ? hex.replace(/\s+/g, '').toUpperCase() : '';
-    if (!/^(?:[0-9A-F]{2})+$/.test(norm)) return { messages: [], error: makeError('INVALID_REQUEST'), ms: 0 };
+    if (!/^(?:[0-9A-F]{2})+$/.test(norm)) return { messages: [], error: makeError('INVALID_REQUEST'), ms: 0, negatives: [] };
     if (!this.isOpen) throw disconnectedError();
     if (this._needsReconfigure) await this._reconfigure();
 
@@ -718,7 +745,7 @@ export class ELM327 {
         return this._retryRequest(hex, opts, started);
       }
     }
-    if (res.error) return { messages: [], error: res.error, ms: Math.max(0, this._now() - started) };
+    if (res.error) return { messages: [], error: res.error, ms: Math.max(0, this._now() - started), negatives: [] };
 
     // 5. A search happened (or the protocol is unknown): learn the protocol before parsing.
     if (this._protocol === null || res.lines.some((l) => /SEARCHING/i.test(l))) await this._refreshProtocol();
@@ -736,14 +763,17 @@ export class ELM327 {
       }
     }
     const ms = Math.max(0, this._now() - started);
-    if (positives.length) return { messages: positives, error: null, ms };
-    const negatives = messages.filter((m) => m.bytes.length >= 3 && m.bytes[0] === 0x7f && m.bytes[1] === mode);
-    if (negatives.length) {
-      const final = negatives.filter((m) => m.bytes[2] !== 0x78);
-      const pick = (final.length ? final : negatives)[(final.length ? final : negatives).length - 1];
-      return { messages: [], error: negativeResponseError(pick.bytes[2], mode), ms };
+    // Refusals of other ECUs must not vanish behind a positive reply (one ECU may refuse mode 04
+    // while another clears).
+    const negatives = finalNegatives(messages, mode, positives);
+    if (positives.length) return { messages: positives, error: null, ms, negatives };
+    const refusals = messages.filter((m) => m.bytes.length >= 3 && m.bytes[0] === 0x7f && m.bytes[1] === mode);
+    if (refusals.length) {
+      const final = refusals.filter((m) => m.bytes[2] !== 0x78);
+      const pick = (final.length ? final : refusals)[(final.length ? final : refusals).length - 1];
+      return { messages: [], error: negativeResponseError(pick.bytes[2], mode), ms, negatives };
     }
-    return { messages: [], error: makeError('INVALID_RESPONSE'), ms };
+    return { messages: [], error: makeError('INVALID_RESPONSE'), ms, negatives };
   }
 
   async _retryRequest(hex, opts, started) {
@@ -929,23 +959,21 @@ export class ELM327 {
         message: 'O carro respondeu (cabeçalhos desligados: não dá para saber qual central).',
       });
 
-    // 5. Optimizations (CAN only).
-    if (optimize !== false && this.isCan) {
+    // 5. Optimizations (CAN only). Always tested, whatever the user turned off: capabilities are
+    //    reported as verified, and setOptimizations() only decides what is used.
+    const tested = optimize !== false && this.isCan;
+    if (tested) {
       await this._testOptimizations(result.supported01, result.notes);
     }
     const eff = this.optimizations;
-    const active = [
-      eff.multiPid && 'vários sensores por pedido',
-      eff.physical && 'endereço direto da central do motor',
-      eff.responseCount && 'resposta imediata',
-    ].filter(Boolean);
+    const caps = { multiPid: this._caps.multiPid, responseCount: this._caps.responseCount, physical: this._caps.physical };
+    const requested = { ...this._optRequested };
     step('optimize', {
       status: 'ok',
       optimizations: eff,
-      capabilities: { multiPid: this._caps.multiPid, responseCount: this._caps.responseCount, physical: this._caps.physical },
-      message: active.length
-        ? `Ativas: ${active.join(', ')}.`
-        : (this.isCan ? 'Nenhuma otimização funcionou com este adaptador; a leitura segue no modo normal.' : 'Otimizações só existem em carros CAN; a leitura segue no modo normal.'),
+      capabilities: caps,
+      requested,
+      message: optimizationSummary({ effective: eff, capabilities: caps, requested, isCan: this.isCan, tested }),
     });
 
     // 6. Voltage.
@@ -1164,4 +1192,73 @@ function voltageStep(voltage) {
   return voltage === null
     ? { status: 'warn', voltage: null, message: 'O adaptador não informou a tensão.' }
     : { status: 'ok', voltage };
+}
+
+/**
+ * Final refusals (`7F <mode> <nrc>`) in a reply. NRC 0x78 ("response pending": the real answer
+ * follows) is not final. An ECU that also answered positively did not refuse. One entry per ECU (the
+ * last refusal wins); replies without a header (ecu null) cannot be told apart and are all kept.
+ * @param {Message[]} messages  every parsed message of the reply
+ * @param {number} mode         request mode
+ * @param {Message[]} positives the positive replies among them
+ * @returns {NegativeReply[]}
+ */
+function finalNegatives(messages, mode, positives) {
+  const answered = new Set(positives.map((m) => m.ecu).filter((e) => typeof e === 'string' && e));
+  const out = [];
+  for (const m of messages) {
+    const b = m.bytes;
+    if (b.length < 3 || b[0] !== 0x7f || b[1] !== mode || b[2] === 0x78) continue;
+    const ecu = typeof m.ecu === 'string' && m.ecu ? m.ecu : null;
+    if (ecu !== null && answered.has(ecu)) continue;
+    const entry = { ecu, nrc: b[2] };
+    const i = ecu === null ? -1 : out.findIndex((x) => x.ecu === ecu);
+    if (i >= 0) out[i] = entry;
+    else out.push(entry);
+  }
+  return out;
+}
+
+const OPTIMIZATION_KEYS = Object.freeze(['multiPid', 'physical', 'responseCount']);
+const OPTIMIZATION_LABELS = Object.freeze({
+  multiPid: 'vários sensores por pedido',
+  physical: 'endereço direto da central do motor',
+  responseCount: 'resposta imediata',
+});
+
+/** 'a' · 'a e b' · 'a, b e c' */
+function joinPt(items) {
+  if (items.length <= 1) return items.join('');
+  return `${items.slice(0, -1).join(', ')} e ${items[items.length - 1]}`;
+}
+
+/**
+ * pt-BR message of the 'optimize' init step: what is active, what the user turned off
+ * (setOptimizations) and whether the rest failed with this adapter/car.
+ * @param {{ effective: Optimizations, capabilities: Optimizations, requested: Optimizations,
+ *   isCan: boolean, tested: boolean }} info
+ * @returns {string}
+ */
+function optimizationSummary({ effective, capabilities, requested, isCan, tested }) {
+  if (!isCan) return 'Otimizações só existem em carros CAN; a leitura segue no modo normal.';
+  if (!tested) return 'As otimizações não foram testadas nesta conexão; a leitura segue no modo normal.';
+  const labels = (keys) => joinPt(keys.map((k) => OPTIMIZATION_LABELS[k]));
+  const active = OPTIMIZATION_KEYS.filter((k) => effective[k]);
+  const off = OPTIMIZATION_KEYS.filter((k) => requested[k] === false);
+  const failed = OPTIMIZATION_KEYS.filter((k) => requested[k] !== false && !capabilities[k]);
+  const parts = [];
+  if (active.length) parts.push(`Ativas: ${labels(active)}.`);
+  if (off.length) {
+    // The response-count digit needs physical addressing: say why it is off too.
+    const dependent = off.includes('physical') && !off.includes('responseCount') && capabilities.responseCount
+      ? ' (a resposta imediata depende do endereço direto)'
+      : '';
+    parts.push(`${off.length === 1 ? 'Desativada' : 'Desativadas'} nas configurações: ${labels(off)}${dependent}.`);
+  }
+  if (!active.length) {
+    if (!off.length) parts.push('Nenhuma otimização funcionou com este adaptador; a leitura segue no modo normal.');
+    else if (failed.length) parts.push('As demais não funcionaram com este adaptador; a leitura segue no modo normal.');
+    else parts.push('A leitura segue no modo normal.');
+  }
+  return parts.join(' ');
 }

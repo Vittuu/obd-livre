@@ -100,9 +100,18 @@ const IDLE_SPEED_KMH = 1;
 const ENGINE_OFF_RPM = 50;
 /** Upper bound of the instantaneous economy (coasting with fuel cut-off reads as this). */
 const MAX_INST_ECONOMY = 99.9;
-/** Bounds of the fill-up correction factor. */
-const CORRECTION_MIN = 0.5;
-const CORRECTION_MAX = 2;
+
+/**
+ * Lowest accepted fuel-estimate correction factor (fill-up calibration). The trip computer, the
+ * calibration helpers and the settings clamp the factor to CORRECTION_MIN..CORRECTION_MAX; the UI
+ * should validate user input against the same bounds.
+ */
+export const CORRECTION_MIN = 0.5;
+/** Highest accepted fuel-estimate correction factor (see {@link CORRECTION_MIN}). */
+export const CORRECTION_MAX = 2;
+
+/** Current version of the {@link TripComputer#snapshot} format. */
+export const TRIP_SNAPSHOT_VERSION = 1;
 
 /**
  * How long a sample field stays valid when later samples omit it (ms). Slow PIDs (IAT,
@@ -360,19 +369,44 @@ export function fuelProperties(config) {
 }
 
 /**
- * New fuel-estimate correction multiplier after a fill-up ("tanque cheio a tanque cheio").
- * `estimated` must be the amount the app estimated WITH the `current` correction applied.
+ * Fill-up calibration ("tanque cheio a tanque cheio") with range information for the UI.
+ * `estimated` must be the amount the app estimated WITH the `current` correction applied (the
+ * trip's `fuelUsed` since the previous fill-up).
  * @param {{ estimated: number, actual: number, current?: number }} params Amounts in the fuel's
- *   unit (L or m³); `current` defaults to 1.
- * @returns {number} `current · actual / estimated`, clamped to 0.5..2 and rounded to 4 decimals.
- *   Invalid input (missing, zero or negative amounts) returns `current` unchanged.
+ *   unit (L or m³). `current` defaults to 1 (also when it is not a positive number) and is clamped
+ *   to {@link CORRECTION_MIN}..{@link CORRECTION_MAX}, like the factor the trip computer applies.
+ * @returns {{ raw: number|null, value: number, inRange: boolean }}
+ *   - `raw`: `current · actual / estimated`, neither clamped nor rounded; null when an amount is
+ *     missing, not finite, zero or negative;
+ *   - `value`: `raw` clamped to CORRECTION_MIN..CORRECTION_MAX and rounded to 4 decimals (what
+ *     {@link correctionFromFillUp} returns); `current` unchanged when `raw` is null;
+ *   - `inRange`: true when CORRECTION_MIN <= `raw` <= CORRECTION_MAX. When false, ask the user to
+ *     check the numbers instead of silently applying the clamped `value`.
  */
-export function correctionFromFillUp(params) {
+export function suggestCorrection(params) {
   const { estimated, actual, current } = params ?? {};
   const cur = isNum(current) && current > 0 ? clamp(current, CORRECTION_MIN, CORRECTION_MAX) : 1;
-  if (!isNum(estimated) || !isNum(actual) || estimated <= 0 || actual <= 0) return cur;
-  const next = clamp(cur * (actual / estimated), CORRECTION_MIN, CORRECTION_MAX);
-  return Math.round(next * 1e4) / 1e4;
+  if (!isNum(estimated) || !isNum(actual) || estimated <= 0 || actual <= 0) {
+    return { raw: null, value: cur, inRange: false };
+  }
+  const raw = cur * (actual / estimated);
+  const value = Math.round(clamp(raw, CORRECTION_MIN, CORRECTION_MAX) * 1e4) / 1e4;
+  return { raw, value, inRange: raw >= CORRECTION_MIN && raw <= CORRECTION_MAX };
+}
+
+/**
+ * New fuel-estimate correction multiplier after a fill-up ("tanque cheio a tanque cheio").
+ * `estimated` must be the amount the app estimated WITH the `current` correction applied.
+ * Same as `suggestCorrection(params).value` (see {@link suggestCorrection}, which also tells
+ * whether the result had to be clamped).
+ * @param {{ estimated: number, actual: number, current?: number }} params Amounts in the fuel's
+ *   unit (L or m³); `current` defaults to 1.
+ * @returns {number} `current · actual / estimated`, clamped to CORRECTION_MIN..CORRECTION_MAX
+ *   (0.5..2) and rounded to 4 decimals. Invalid input (missing, zero or negative amounts) returns
+ *   `current` unchanged.
+ */
+export function correctionFromFillUp(params) {
+  return suggestCorrection(params).value;
 }
 
 /**
@@ -381,7 +415,8 @@ export function correctionFromFillUp(params) {
  * @property {number} [ethanolShare]  hydrated ethanol share 0..1 for 'flex' (default 0.5)
  * @property {number} displacementL   engine displacement in liters (default 1.0)
  * @property {number} ve              volumetric efficiency for speed-density (default 0.85)
- * @property {number} correction      multiplier from fill-up calibration (default 1)
+ * @property {number} correction      multiplier from fill-up calibration (default 1), clamped to
+ *   {@link CORRECTION_MIN}..{@link CORRECTION_MAX}
  * @property {number|null} pricePerUnit price per L or m³ (null → cost is null)
  * @property {'auto'|'pid5e'|'maf'|'map'} [method] force a method (default 'auto')
  */
@@ -415,7 +450,76 @@ export function correctionFromFillUp(params) {
  * @property {'maf'|'map'|'pid5e'|null} method method of the current fuel-rate figure
  * @property {'L'|'m³'} unit
  * @property {number} gaps               number of data gaps (> 5 s) skipped
+ * @property {number} startedAt          epoch ms when the trip was created or last reset (kept
+ *   by {@link TripComputer#restore}, so it can be days ago)
  */
+
+/**
+ * Accumulated totals of a trip, saved between app sessions (e.g. as JSON in localStorage) so the
+ * trip — and the fill-up calibration that divides the liters pumped by the trip's `fuelUsed` —
+ * can cover a whole tank driven over several days. Produced by {@link TripComputer#snapshot},
+ * consumed by {@link TripComputer#restore}. Plain JSON-serializable object.
+ * @typedef {Object} TripSnapshot
+ * @property {number} version            format version ({@link TRIP_SNAPSHOT_VERSION})
+ * @property {number} startedAt          epoch ms when the trip was created or last reset
+ * @property {'L'|'m³'} unit             unit of the fuel totals
+ * @property {number} durationS          integrated time (gaps excluded)
+ * @property {number} distanceKm
+ * @property {number} fuelUsed           in `unit`
+ * @property {number} distanceWithFuelKm distance covered while the fuel rate was known (the
+ *   numerator of `avgKmPerUnit`)
+ * @property {number} idleFuelUsed
+ * @property {number} idleTimeS
+ * @property {number} gaps
+ * @property {'maf'|'map'|'pid5e'|null} method last fuel-rate method used
+ */
+
+/** Numeric fields of a {@link TripSnapshot}; all must be finite and >= 0. */
+const SNAPSHOT_NUMBERS = Object.freeze([
+  'startedAt', 'durationS', 'distanceKm', 'fuelUsed', 'distanceWithFuelKm', 'idleFuelUsed', 'idleTimeS', 'gaps',
+]);
+const RATE_METHODS = Object.freeze(['maf', 'map', 'pid5e']);
+
+/**
+ * Validates a trip snapshot (see {@link TripComputer#restore} for the rules).
+ * @param {unknown} snap
+ * @returns {TripSnapshot|null} a clean copy, or null when invalid
+ */
+function parseTripSnapshot(snap) {
+  if (snap === null || typeof snap !== 'object' || Array.isArray(snap)) return null;
+  const s = /** @type {Record<string, unknown>} */ (snap);
+  const version = s.version;
+  if (!Number.isInteger(version) || /** @type {number} */ (version) < 1 ||
+      /** @type {number} */ (version) > TRIP_SNAPSHOT_VERSION) return null;
+  if (s.unit !== 'L' && s.unit !== 'm³') return null;
+  /** @type {Record<string, number>} */
+  const n = {};
+  for (const key of SNAPSHOT_NUMBERS) {
+    const v = s[key];
+    if (!isNum(v) || v < 0) return null;
+    n[key] = v;
+  }
+  if (!Number.isInteger(n.gaps)) return null;
+  // Partial totals are sums of a subset of the same terms as their totals (tolerance for float
+  // rounding): anything else is corrupted data.
+  /** @param {number} part @param {number} whole */
+  const within = (part, whole) => part <= whole + whole * 1e-6 + 1e-9;
+  if (!within(n.idleFuelUsed, n.fuelUsed) || !within(n.idleTimeS, n.durationS) ||
+      !within(n.distanceWithFuelKm, n.distanceKm)) return null;
+  return {
+    version: /** @type {number} */ (version),
+    startedAt: n.startedAt,
+    unit: /** @type {'L'|'m³'} */ (s.unit),
+    durationS: n.durationS,
+    distanceKm: n.distanceKm,
+    fuelUsed: n.fuelUsed,
+    distanceWithFuelKm: n.distanceWithFuelKm,
+    idleFuelUsed: n.idleFuelUsed,
+    idleTimeS: n.idleTimeS,
+    gaps: n.gaps,
+    method: RATE_METHODS.includes(/** @type {any} */ (s.method)) ? /** @type {any} */ (s.method) : null,
+  };
+}
 
 const TRIP_DEFAULTS = Object.freeze({
   fuel: 'flex',
@@ -461,20 +565,31 @@ function mergeTripConfig(base, patch) {
  * - Instantaneous figures use EMA smoothing (τ = 2 s); below 3 km/h the instantaneous economy is
  *   null (show `instRatePerHour` instead).
  * - Changing to a fuel with a different unit (L ↔ m³) resets the fuel totals.
+ * - Persistence: the totals live in memory only. To keep a trip across app restarts (needed by
+ *   the tank-to-tank fill-up calibration, which spans days), save {@link TripComputer#snapshot}
+ *   (e.g. periodically and when the page is hidden) and call {@link TripComputer#restore} with it
+ *   right after creating the trip computer on the next start, before feeding samples.
  */
 export class TripComputer {
   /**
    * @param {Partial<TripConfig>} [config]
+   * @param {{ now?: () => number }} [options] `now` gives the wall-clock time (epoch ms) recorded as
+   *   `startedAt` by the constructor and {@link TripComputer#reset}; default `Date.now`.
    */
-  constructor(config) {
+  constructor(config, options) {
+    /** @type {() => number} */
+    this._now = typeof options?.now === 'function' ? options.now : () => Date.now();
     /** @type {TripConfig} */
     this._config = mergeTripConfig(TRIP_DEFAULTS, config);
     this._fuel = this._resolveFuel();
     this.reset();
   }
 
-  /** Clears all totals and history; keeps the configuration. */
+  /** Clears all totals and history and starts a new trip now (`startedAt`); keeps the configuration. */
   reset() {
+    const now = this._now();
+    /** Epoch ms when this trip was created or last reset. */
+    this._startedAt = isNum(now) && now >= 0 ? now : Date.now();
     /** @type {{ t: number, speed: number|null, rate: number|null } | null} */
     this._prev = null;
     /** @type {Record<string, { v: number, t: number }>} */
@@ -517,6 +632,67 @@ export class TripComputer {
   /** @returns {TripConfig} copy of the current configuration */
   get config() {
     return { ...this._config };
+  }
+
+  /**
+   * Accumulated totals as a plain JSON-serializable object, to be saved (e.g. in localStorage)
+   * and given back to {@link TripComputer#restore} after the app restarts. Holds only totals,
+   * `startedAt`, the fuel unit and the last method: no configuration, no instantaneous figures and
+   * no sample history.
+   * @returns {TripSnapshot}
+   */
+  snapshot() {
+    return {
+      version: TRIP_SNAPSHOT_VERSION,
+      startedAt: this._startedAt,
+      unit: this._fuel.unit,
+      durationS: this._durationS,
+      distanceKm: this._distanceKm,
+      fuelUsed: this._fuelUsed,
+      distanceWithFuelKm: this._distanceWithFuelKm,
+      idleFuelUsed: this._idleFuelUsed,
+      idleTimeS: this._idleTimeS,
+      gaps: this._gaps,
+      method: this._method,
+    };
+  }
+
+  /**
+   * Restores the totals saved by {@link TripComputer#snapshot}, so a trip (and the fill-up
+   * calibration based on it) continues across app restarts. Call it right after the constructor,
+   * before feeding samples; the totals accumulated so far are replaced.
+   *
+   * - Only the accumulators, `startedAt` and the last method are restored. The instantaneous
+   *   state (EMAs) and the previous sample are cleared, never restored: the first sample after a
+   *   restore starts a new segment instead of integrating the time the app was closed.
+   * - The configuration is not part of the snapshot and stays as it is. When the snapshot's fuel
+   *   unit differs from the configured fuel's (L ↔ m³), the fuel totals start from zero and only
+   *   time, distance, gaps and `startedAt` are restored — as {@link TripComputer#setConfig} does.
+   * - Validation: `version` must be an integer 1..{@link TRIP_SNAPSHOT_VERSION}; `unit` 'L' or
+   *   'm³'; `startedAt` and every total a finite number >= 0 (`gaps` an integer); idle fuel, idle
+   *   time and distance with fuel cannot exceed fuel, duration and distance. An unknown `method`
+   *   becomes null. Invalid input changes nothing.
+   * @param {unknown} snapshot
+   * @returns {boolean} true when restored; false (nothing changed) when the input is invalid
+   */
+  restore(snapshot) {
+    const s = parseTripSnapshot(snapshot);
+    if (!s) return false;
+    this._prev = null;
+    this._lastT = null;
+    this._lastSpeed = null;
+    this._resetSmoothing();
+    this._startedAt = s.startedAt;
+    this._durationS = s.durationS;
+    this._distanceKm = s.distanceKm;
+    this._gaps = s.gaps;
+    const sameUnit = s.unit === this._fuel.unit;
+    this._fuelUsed = sameUnit ? s.fuelUsed : 0;
+    this._distanceWithFuelKm = sameUnit ? s.distanceWithFuelKm : 0;
+    this._idleFuelUsed = sameUnit ? s.idleFuelUsed : 0;
+    this._idleTimeS = sameUnit ? s.idleTimeS : 0;
+    this._method = sameUnit ? s.method : null;
+    return true;
   }
 
   /**
@@ -606,6 +782,7 @@ export class TripComputer {
       method: rateFresh ? this._method : null,
       unit: this._fuel.unit,
       gaps: this._gaps,
+      startedAt: this._startedAt,
     };
   }
 

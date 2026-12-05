@@ -17,6 +17,7 @@
     let sim = null;
     let pending = '';
     let granted = false;
+    let session = 0; // like the real bridge: every link has a number, and events carry it
     window.AndroidBluetooth = {
       status: () => JSON.stringify({ supported: true, enabled: true, permission: granted, connected: !!sim, sdk: 35 }),
       requestPermission() { granted = true; emit('permission', { granted: true }, 300); },
@@ -29,9 +30,11 @@
         ],
       }),
       connect() {
+        const s = ++session;
         sim = new CarSimulator({ protocol: '6' });
         pending = '';
-        emit('open', { ok: true, name: 'OBDII' }, 700);
+        emit('open', { session: s, ok: true, name: 'OBDII' }, 700);
+        return s;
       },
       write(text) {
         if (!sim) return;
@@ -41,10 +44,10 @@
           const cmd = pending.slice(0, i);
           pending = pending.slice(i + 1);
           const { response, delayMs } = sim.handle(cmd);
-          emit('data', response, delayMs);
+          emit('data', { s: session, d: response }, delayMs);
         }
       },
-      disconnect() { sim = null; },
+      disconnect() { sim = null; session++; },
       openSettings() { console.log('[prévia] abrir configurações de Bluetooth'); },
     };
     window.AndroidFiles = {

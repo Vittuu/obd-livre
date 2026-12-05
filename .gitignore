@@ -2,6 +2,9 @@
 node_modules/
 *.log
 
+# OBD Livre API: data and token stay on the machine that runs it
+server/data/
+
 # Android build
 android/.gradle/
 android/build/

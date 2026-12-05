@@ -1,7 +1,9 @@
 // "Consumo": trip computer (instant/average economy, distance, fuel, cost) and fuel configuration
 // for Brazilian fuels, with fill-up calibration.
-import { el, icon, card, kvRow, toast, fmtNum, fmtMoney, fmtClock, select, field, parseNum, confirmDialog, replaceChildren, rafThrottle } from './dom.js';
-import { FUELS } from '../obd/fuel.js';
+import { el, icon, card, kvRow, toast, fmtNum, fmtMoney, fmtClock, fmtDateTime, select, field, parseNum, confirmDialog, replaceChildren, rafThrottle } from './dom.js';
+import { FUELS, CORRECTION_MIN, CORRECTION_MAX, suggestCorrection } from '../obd/fuel.js';
+
+const RANGE_TEXT = `${fmtNum(CORRECTION_MIN, 1)} e ${fmtNum(CORRECTION_MAX, 0)}`;
 
 const METHOD_TEXT = {
   pid5e: 'Taxa de combustível informada pela própria central (PID 5E) — o método mais preciso.',
@@ -22,6 +24,7 @@ export function createTripView(app) {
     el('div', { class: 'hero-item' }, instLabel, el('div', { class: 'hero-num' }, instVal, instUnit)),
     el('div', { class: 'hero-item' }, el('div', { class: 'hero-label', text: 'Média da viagem' }), el('div', { class: 'hero-num' }, avgVal, avgUnit)));
   const rows = {
+    since: kvRow('Contando desde'),
     distance: kvRow('Distância'),
     fuel: kvRow('Combustível usado'),
     cost: kvRow('Custo'),
@@ -33,7 +36,7 @@ export function createTripView(app) {
   const resetBtn = el('button', { class: 'btn ghost', type: 'button' }, icon('refresh'), 'Zerar viagem');
   resetBtn.addEventListener('click', async () => {
     const ok = await confirmDialog({ title: 'Zerar a viagem?', message: 'Distância, combustível e custo voltam para zero.', confirmText: 'Zerar' });
-    if (ok) { app.trip.reset(); render(); toast('Viagem zerada.'); }
+    if (ok) { app.resetTrip(); render(); toast('Viagem zerada.'); }
   });
   const tripCard = card({ title: 'Viagem atual', actions: resetBtn }, hero, el('div', { class: 'kv-list' }, Object.values(rows).map((r) => r.element)), methodEl);
 
@@ -59,8 +62,14 @@ export function createTripView(app) {
     if (!(actual > 0)) { toast('Informe quantos litros entraram no tanque.', { type: 'warn' }); return; }
     if (!(estimated > 0.5)) { toast('A viagem ainda tem pouco consumo registrado. Rode mais com o app conectado.', { type: 'warn' }); return; }
     const current = Number(app.settings.vehicle?.correction) || 1;
-    const next = Math.round(current * (actual / estimated) * 1000) / 1000;
-    if (!(next > 0.3 && next < 3)) { toast('O resultado ficou fora do esperado; confira os números.', { type: 'warn' }); return; }
+    const s = suggestCorrection({ estimated, actual, current });
+    if (s.raw == null) { toast('Não foi possível calcular: confira os números.', { type: 'warn' }); return; }
+    if (!s.inRange) {
+      // Far off: the configuration is wrong (displacement, VE, fuel), not something to paper over.
+      toast(`O ajuste necessário (${fmtNum(s.raw, 2)}) ficou fora da faixa de ${RANGE_TEXT}. Confira a cilindrada, a eficiência volumétrica e o combustível escolhido: com eles errados a estimativa fica muito longe do real.`, { type: 'warn', ms: 12000 });
+      return;
+    }
+    const next = Math.round(s.value * 1000) / 1000;
     const ok = await confirmDialog({
       title: 'Aplicar calibração?',
       message: `O app estimou ${fmtNum(estimated, 2)} e a bomba marcou ${fmtNum(actual, 2)}. O fator de correção vai de ${fmtNum(current, 3)} para ${fmtNum(next, 3)}.`,
@@ -111,7 +120,7 @@ export function createTripView(app) {
         app.updateVehicle({ ve: n / 100 });
       }), 'Padrão 85%. A calibração por abastecimento já compensa este valor.'),
       field('Fator de correção', numberInput(v.correction ?? 1, 3, (n, inp) => {
-        if (n < 0.3 || n > 3) { toast('Use um fator entre 0,3 e 3.', { type: 'warn' }); inp.value = fmtNum(app.settings.vehicle.correction ?? 1, 3); return; }
+        if (n < CORRECTION_MIN || n > CORRECTION_MAX) { toast(`Use um fator entre ${RANGE_TEXT}.`, { type: 'warn' }); inp.value = fmtNum(app.settings.vehicle.correction ?? 1, 3); return; }
         app.updateVehicle({ correction: n });
       }), 'Ajustado automaticamente pela calibração abaixo.'),
       field(`Preço por ${unitLabel} (R$)`, numberInput(v.pricePerUnit, 2, (n) => app.updateVehicle({ pricePerUnit: n }))),
@@ -137,6 +146,7 @@ export function createTripView(app) {
     }
     avgVal.textContent = fmtNum(st.avgKmPerUnit, 1);
     avgUnit.textContent = ecoUnit;
+    rows.since.set(st.startedAt ? fmtDateTime(st.startedAt) : '—');
     rows.distance.set(st.distanceKm != null ? `${fmtNum(st.distanceKm, 2)} km` : '—');
     rows.fuel.set(st.fuelUsed != null ? `${fmtNum(st.fuelUsed, 2)} ${unit}` : '—');
     rows.cost.set(fmtMoney(st.cost));

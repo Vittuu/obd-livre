@@ -2,7 +2,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   FUELS, FUEL_CONSTANTS, blendGasEthanol, fuelFromEthanolPercent, airMassFromMap, fuelRateLph,
-  fuelProperties, TripComputer, correctionFromFillUp,
+  fuelProperties, TripComputer, correctionFromFillUp, suggestCorrection, CORRECTION_MIN, CORRECTION_MAX,
+  TRIP_SNAPSHOT_VERSION,
 } from '../js/obd/fuel.js';
 
 /** @param {number} actual @param {number} expected @param {number} [tol] */
@@ -440,5 +441,248 @@ describe('correctionFromFillUp', () => {
     assert.equal(correctionFromFillUp({ estimated: 0, actual: 10 }), 1);
     assert.equal(correctionFromFillUp({ estimated: 30, actual: -1, current: 1.05 }), 1.05);
     assert.equal(correctionFromFillUp(/** @type {any} */ (null)), 1);
+  });
+});
+
+describe('correction bounds and suggestCorrection', () => {
+  it('exports the bounds the trip computer and the fill-up helpers clamp to (0.5–2)', () => {
+    assert.equal(CORRECTION_MIN, 0.5);
+    assert.equal(CORRECTION_MAX, 2);
+    assert.equal(new TripComputer({ correction: 0.1 }).config.correction, CORRECTION_MIN);
+    assert.equal(new TripComputer({ correction: 9 }).config.correction, CORRECTION_MAX);
+    assert.equal(correctionFromFillUp({ estimated: 1, actual: 1000 }), CORRECTION_MAX);
+    assert.equal(correctionFromFillUp({ estimated: 1000, actual: 1 }), CORRECTION_MIN);
+  });
+
+  it('returns the raw factor, the clamped value and whether the raw factor is in range', () => {
+    assert.deepEqual(suggestCorrection({ estimated: 40, actual: 44 }), { raw: 44 / 40, value: 1.1, inRange: true });
+    assert.deepEqual(suggestCorrection({ estimated: 10, actual: 35 }), { raw: 3.5, value: CORRECTION_MAX, inRange: false });
+    const low = suggestCorrection({ estimated: 50, actual: 12, current: 1.2 });
+    near(low.raw, 1.2 * 12 / 50, 1e-12);
+    assert.equal(low.value, CORRECTION_MIN);
+    assert.equal(low.inRange, false);
+    // Factors the UI used to accept (0.3–3) but the trip computer would clamp are flagged.
+    assert.equal(suggestCorrection({ estimated: 40, actual: 100 }).inRange, false); // 2.5
+    assert.equal(suggestCorrection({ estimated: 40, actual: 16 }).inRange, false); // 0.4
+    // The bounds themselves are in range.
+    assert.deepEqual(suggestCorrection({ estimated: 20, actual: 40 }), { raw: 2, value: 2, inRange: true });
+    assert.deepEqual(suggestCorrection({ estimated: 40, actual: 20 }), { raw: 0.5, value: 0.5, inRange: true });
+  });
+
+  it('multiplies by the current factor (clamped like the applied one); value has 4 decimals, raw is exact', () => {
+    const r = suggestCorrection({ estimated: 40, actual: 44, current: 1.1 });
+    near(r.raw, 1.21, 1e-12);
+    assert.equal(r.value, 1.21);
+    assert.equal(r.inRange, true);
+    // A stored factor above the bounds (older versions accepted up to 3) acts as the clamped one.
+    assert.equal(suggestCorrection({ estimated: 40, actual: 40, current: 3 }).raw, CORRECTION_MAX);
+    assert.equal(suggestCorrection({ estimated: 30, actual: 31 }).value, 1.0333);
+    assert.equal(suggestCorrection({ estimated: 30, actual: 31 }).raw, 31 / 30);
+    assert.deepEqual(suggestCorrection({ estimated: 40, actual: 44, current: -1 }), { raw: 44 / 40, value: 1.1, inRange: true },
+      'invalid current → 1');
+  });
+
+  it('invalid amounts give raw null, keep the current factor and are not in range', () => {
+    const cases = [{ estimated: 0, actual: 10 }, { estimated: 10, actual: 0 }, { estimated: -5, actual: 10 },
+      { estimated: NaN, actual: 10 }, { estimated: 10, actual: Infinity }, { estimated: '40', actual: 44 }, {}];
+    for (const p of cases) {
+      assert.deepEqual(suggestCorrection(/** @type {any} */ (p)), { raw: null, value: 1, inRange: false }, JSON.stringify(p));
+    }
+    assert.deepEqual(suggestCorrection({ estimated: 0, actual: 10, current: 1.05 }), { raw: null, value: 1.05, inRange: false });
+    assert.deepEqual(suggestCorrection(/** @type {any} */ (null)), { raw: null, value: 1, inRange: false });
+  });
+
+  it('agrees with correctionFromFillUp', () => {
+    const cases = [{ estimated: 40, actual: 44 }, { estimated: 40, actual: 44, current: 1.1 }, { estimated: 10, actual: 400 },
+      { estimated: 400, actual: 10 }, { estimated: 0, actual: 10 }, { estimated: 30, actual: -1, current: 1.05 },
+      { estimated: 33.3, actual: 35.17, current: 0.97 }];
+    for (const p of cases) assert.equal(correctionFromFillUp(p), suggestCorrection(p).value, JSON.stringify(p));
+  });
+});
+
+describe('TripComputer snapshot / restore (trip across app restarts)', () => {
+  const cfg = { fuel: 'gasolina_c', displacementL: 1.0, ve: 0.85, correction: 1, pricePerUnit: 6.5 };
+  const day1 = new Date(2026, 11, 1, 8, 0, 0).getTime();
+  const DAY_MS = 24 * 3600 * 1000;
+
+  /** 10 min at 60 km/h, then 1 min idling, from sample time `t0` (MAF method). */
+  function driveDay(trip, t0) {
+    drive(trip, { t0, t1: t0 + 600000, speedKmh: 60, mafGs: 8, rpm: 2200 });
+    drive(trip, { t0: t0 + 601000, t1: t0 + 660000, speedKmh: 0, mafGs: 2, rpm: 800 });
+  }
+
+  it('snapshot() is a JSON-serializable copy of the totals with a version and startedAt', () => {
+    const trip = new TripComputer(cfg, { now: () => day1 });
+    assert.equal(trip.state.startedAt, day1);
+    driveDay(trip, 0);
+    const snap = trip.snapshot();
+    assert.deepEqual(Object.keys(snap).sort(), ['distanceKm', 'distanceWithFuelKm', 'durationS', 'fuelUsed', 'gaps',
+      'idleFuelUsed', 'idleTimeS', 'method', 'startedAt', 'unit', 'version']);
+    assert.equal(snap.version, TRIP_SNAPSHOT_VERSION);
+    assert.equal(snap.version, 1);
+    assert.equal(snap.startedAt, day1);
+    assert.equal(snap.unit, 'L');
+    assert.equal(snap.method, 'maf');
+    const st = trip.state;
+    for (const k of ['durationS', 'distanceKm', 'fuelUsed', 'idleFuelUsed', 'idleTimeS', 'gaps']) assert.equal(snap[k], st[k], k);
+    near(snap.distanceWithFuelKm, snap.distanceKm, 1e-12);
+    assert.ok(snap.idleFuelUsed > 0 && snap.idleTimeS > 0);
+    assert.deepEqual(JSON.parse(JSON.stringify(snap)), snap);
+    assert.notEqual(trip.snapshot(), snap, 'a new object every time');
+  });
+
+  it('restore() continues the trip in a new instance: a tank can span several app sessions', () => {
+    const first = new TripComputer(cfg, { now: () => day1 });
+    driveDay(first, 0);
+    const saved = JSON.stringify(first.snapshot()); // e.g. kept in localStorage
+
+    // Next day the app starts again (new instance, sample clock restarted from another origin).
+    const second = new TripComputer(cfg, { now: () => day1 + DAY_MS });
+    assert.equal(second.restore(JSON.parse(saved)), true);
+    const restored = second.state;
+    const one = first.state;
+    assert.equal(restored.startedAt, day1, 'startedAt is the original trip start');
+    for (const k of ['durationS', 'distanceKm', 'fuelUsed', 'avgKmPerUnit', 'idleFuelUsed', 'idleTimeS', 'gaps', 'cost']) {
+      assert.equal(restored[k], one[k], k);
+    }
+    assert.equal(restored.instRatePerHour, null, 'no instantaneous figures come from a snapshot');
+    assert.equal(restored.instKmPerUnit, null);
+    assert.equal(restored.method, null, 'the method is reported only with a fresh rate');
+    assert.deepEqual(second.snapshot(), JSON.parse(saved), 'snapshot() right after restore() round-trips');
+
+    driveDay(second, 5000000);
+    const two = second.state;
+    near(two.durationS, 2 * one.durationS, 1e-9);
+    near(two.distanceKm, 2 * one.distanceKm, 1e-9);
+    near(two.fuelUsed, 2 * one.fuelUsed, 1e-9);
+    near(two.idleFuelUsed, 2 * one.idleFuelUsed, 1e-9);
+    near(two.idleTimeS, 2 * one.idleTimeS, 1e-9);
+    near(two.avgKmPerUnit, one.avgKmPerUnit, 1e-9);
+    assert.equal(two.method, 'maf');
+    assert.equal(two.gaps, 0, 'the time the app was closed is not a data gap');
+    assert.equal(two.startedAt, day1);
+    // Fill-up calibration: the pumped liters are compared with the fuel of the whole tank.
+    assert.equal(suggestCorrection({ estimated: two.fuelUsed, actual: two.fuelUsed * 1.1 }).value, 1.1);
+  });
+
+  it('the first sample after restore() does not integrate the time the app was closed', () => {
+    const trip = new TripComputer(cfg);
+    drive(trip, { t1: 10000, speedKmh: 36, mafGs: 5, rpm: 1500 });
+    const snap = trip.snapshot();
+    const next = new TripComputer(cfg);
+    assert.equal(next.restore(snap), true);
+    const later = 10000 + 3 * 3600 * 1000; // same sample clock, 3 h later
+    next.update({ t: later, speedKmh: 36, mafGs: 5, rpm: 1500 });
+    assert.deepEqual(next.snapshot(), snap, 'nothing integrated and no gap counted');
+    next.update({ t: later + 1000, speedKmh: 36, mafGs: 5, rpm: 1500 });
+    near(next.state.durationS, snap.durationS + 1, 1e-9);
+    near(next.state.distanceKm, snap.distanceKm + 0.01, 1e-12);
+    assert.ok(next.state.fuelUsed > snap.fuelUsed);
+  });
+
+  it('restore() on a running trip replaces the totals and drops the previous sample', () => {
+    const a = new TripComputer(cfg, { now: () => day1 });
+    drive(a, { t1: 60000, speedKmh: 60, mafGs: 8, rpm: 2200 });
+    const b = new TripComputer(cfg);
+    drive(b, { t1: 5000, speedKmh: 36, mafGs: 5, rpm: 1500 });
+    assert.equal(b.restore(a.snapshot()), true);
+    assert.deepEqual(b.snapshot(), a.snapshot());
+    assert.equal(b.state.instRatePerHour, null);
+    b.update({ t: 6000, speedKmh: 36, mafGs: 5, rpm: 1500 }); // 1 s after b's last sample: not integrated
+    assert.deepEqual(b.snapshot(), a.snapshot());
+    b.update({ t: 7000, speedKmh: 36, mafGs: 5, rpm: 1500 });
+    near(b.state.durationS, 61, 1e-9);
+  });
+
+  it('keeps the current configuration (price, correction) when restoring', () => {
+    const trip = new TripComputer(cfg);
+    drive(trip, { t1: 60000, speedKmh: 60, mafGs: 8, rpm: 2200 });
+    const snap = trip.snapshot();
+    const pricier = new TripComputer({ ...cfg, pricePerUnit: 7, correction: 1.2 });
+    assert.equal(pricier.restore(snap), true);
+    near(pricier.state.cost, snap.fuelUsed * 7, 1e-12);
+    assert.equal(pricier.config.pricePerUnit, 7);
+    assert.equal(pricier.config.correction, 1.2);
+  });
+
+  it('a snapshot taken with another fuel unit restores time and distance but not the fuel totals', () => {
+    const gas = new TripComputer(cfg, { now: () => day1 });
+    driveDay(gas, 0);
+    const snap = gas.snapshot();
+    const gnv = new TripComputer({ ...cfg, fuel: 'gnv' });
+    assert.equal(gnv.restore(snap), true);
+    const s = gnv.state;
+    assert.equal(s.unit, 'm³');
+    assert.equal(s.distanceKm, snap.distanceKm);
+    assert.equal(s.durationS, snap.durationS);
+    assert.equal(s.startedAt, day1);
+    assert.equal(s.fuelUsed, 0);
+    assert.equal(s.idleFuelUsed, 0);
+    assert.equal(s.idleTimeS, 0);
+    assert.equal(s.avgKmPerUnit, null);
+    const back = gnv.snapshot();
+    assert.equal(back.unit, 'm³');
+    assert.equal(back.distanceWithFuelKm, 0);
+    assert.equal(back.method, null);
+    // Same unit (gasolina → etanol, both in liters): the fuel totals are kept, as setConfig() does.
+    const eth = new TripComputer({ ...cfg, fuel: 'etanol' });
+    assert.equal(eth.restore(snap), true);
+    assert.equal(eth.state.fuelUsed, snap.fuelUsed);
+  });
+
+  it('rejects invalid snapshots and changes nothing', () => {
+    const trip = new TripComputer(cfg, { now: () => day1 });
+    drive(trip, { t1: 10000, speedKmh: 36, mafGs: 5, rpm: 1500 });
+    const good = trip.snapshot();
+    const { version: _v, ...noVersion } = good;
+    const { distanceWithFuelKm: _d, ...noDistanceWithFuel } = good;
+    const bad = [
+      null, undefined, 42, 'x', [], [good], {}, noVersion, noDistanceWithFuel,
+      { ...good, version: 0 }, { ...good, version: 2 }, { ...good, version: '1' }, { ...good, version: 1.5 },
+      { ...good, unit: 'gal' }, { ...good, unit: undefined },
+      { ...good, fuelUsed: -0.1 }, { ...good, distanceKm: NaN }, { ...good, durationS: Infinity },
+      { ...good, startedAt: '2026-12-01' }, { ...good, startedAt: -1 }, { ...good, startedAt: null },
+      { ...good, gaps: 1.5 }, { ...good, gaps: -1 }, { ...good, idleTimeS: null }, { ...good, fuelUsed: '0.1' },
+      { ...good, idleFuelUsed: good.fuelUsed + 1 }, { ...good, idleTimeS: good.durationS + 1 },
+      { ...good, distanceWithFuelKm: good.distanceKm + 1 },
+      JSON.parse(JSON.stringify({ ...good, fuelUsed: NaN })), // NaN is saved as null in JSON
+    ];
+    for (const b of bad) {
+      assert.equal(trip.restore(/** @type {any} */ (b)), false, JSON.stringify(b));
+      assert.deepEqual(trip.snapshot(), good);
+    }
+    trip.update({ t: 11000, speedKmh: 36, mafGs: 5, rpm: 1500 }); // the previous sample was kept
+    near(trip.state.durationS, 11, 1e-9);
+  });
+
+  it('accepts an empty trip and an unknown method (stored as null)', () => {
+    const empty = new TripComputer(cfg, { now: () => day1 }).snapshot();
+    const trip = new TripComputer(cfg);
+    drive(trip, { t1: 10000, speedKmh: 36, mafGs: 5, rpm: 1500 });
+    assert.equal(trip.restore(empty), true);
+    assert.deepEqual(trip.snapshot(), empty);
+    assert.equal(trip.state.distanceKm, 0);
+    assert.equal(trip.restore({ ...empty, method: 'magic' }), true);
+    assert.equal(trip.snapshot().method, null);
+    assert.equal(trip.restore({ ...empty, method: 'pid5e' }), true);
+    assert.equal(trip.snapshot().method, 'pid5e');
+  });
+
+  it('reset() starts a new trip with a new startedAt; the default clock is Date.now', () => {
+    let clock = day1;
+    const trip = new TripComputer(cfg, { now: () => clock });
+    drive(trip, { t1: 10000, speedKmh: 36 });
+    clock = day1 + 3 * DAY_MS;
+    trip.reset();
+    assert.equal(trip.state.startedAt, day1 + 3 * DAY_MS);
+    assert.equal(trip.snapshot().startedAt, day1 + 3 * DAY_MS);
+    assert.equal(trip.state.distanceKm, 0);
+
+    const before = Date.now();
+    const real = new TripComputer(cfg);
+    const after = Date.now();
+    assert.ok(real.state.startedAt >= before && real.state.startedAt <= after);
+    const broken = new TripComputer(cfg, { now: () => NaN });
+    assert.ok(Number.isFinite(broken.state.startedAt) && broken.state.startedAt >= before);
   });
 });

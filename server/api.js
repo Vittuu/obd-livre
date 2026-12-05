@@ -1,0 +1,619 @@
+/**
+ * OBD Livre API — HTTP layer: routing, bearer-token check, CORS, JSON bodies (1 MB limit), validation
+ * with pt-BR messages and the handlers of every endpoint in docs/API.md.
+ *
+ * The request handler never throws and never leaves a request unanswered: invalid input becomes a
+ * 4xx JSON error ({ error: { code, message, field? } }), unexpected failures a logged 500.
+ */
+import crypto from 'node:crypto';
+import {
+  API_BASE_PATH,
+  API_VERSION,
+  FUEL_CODES,
+  ID_PATTERN,
+  LIST_LIMIT,
+  MAX_BODY_BYTES,
+  MAX_NUMBER,
+  SERVICE_NAME,
+  TEXT_LIMITS,
+  TRIP_METHODS,
+  createOpenApiDocument,
+} from './openapi.js';
+import { DAY_MS, DEFAULT_PERIOD_DAYS, computeCalibration, computeSummary, round } from './summary.js';
+
+/** Oversized bodies up to this size are read to the end before the 413, so the client reliably gets the answer. */
+const DRAIN_LIMIT = 8 * MAX_BODY_BYTES;
+const ID_REGEX = new RegExp(ID_PATTERN);
+const UTF8 = new TextDecoder('utf-8', { fatal: true });
+const API_SEGMENTS = API_BASE_PATH.split('/').filter(Boolean);
+const AUTH_REALM = 'Bearer realm="obd-livre-api"';
+const BASE_HEADERS = Object.freeze({
+  'Access-Control-Allow-Origin': '*',
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
+});
+const ALL_METHODS = 'GET, HEAD, POST, DELETE, OPTIONS';
+const DEFAULT_ALLOWED_HEADERS = 'Authorization, Content-Type';
+const REQUEST_HEADER_LIST = /^[A-Za-z0-9!#$%&'*+.^_`|~-]+(?:\s*,\s*[A-Za-z0-9!#$%&'*+.^_`|~-]+)*$/;
+const ISO_DATE =
+  /^(\d{4})-(\d{2})-(\d{2})(?:[Tt ](\d{2}):(\d{2})(?::(\d{2})(?:[.,](\d{1,9}))?)?(?:([Zz])|([+-])(\d{2}):?(\d{2}))?)?$/;
+
+/** An error that becomes a JSON error response. */
+class HttpError extends Error {
+  /**
+   * @param {number} status
+   * @param {string} code
+   * @param {string} message pt-BR
+   * @param {{ field?: string, headers?: Record<string, string>, close?: boolean }} [extra]
+   */
+  constructor(status, code, message, { field, headers, close = false } = {}) {
+    super(message);
+    this.status = status;
+    this.code = code;
+    this.field = field;
+    this.headers = headers;
+    this.close = close;
+  }
+}
+
+/** The client went away before the request body arrived: there is nobody to answer. */
+class ClientGoneError extends Error {}
+
+const route = (method, path, operationId, auth, run) =>
+  Object.freeze({ method, path, operationId, auth, segments: path.split('/').filter(Boolean), run });
+
+/**
+ * Every route: method, path (OpenAPI template, relative to /api/v1), operationId and whether it needs
+ * the token. tests/server.test.js checks this table against the OpenAPI document.
+ * @type {ReadonlyArray<{ method: string, path: string, operationId: string, auth: boolean }>}
+ */
+export const ROUTES = Object.freeze([
+  route('GET', '/health', 'getHealth', false, ({ version }) => ok({ ok: true, service: SERVICE_NAME, version })),
+  route('GET', '/openapi.json', 'getOpenApi', false, ({ version, req }) =>
+    ok(createOpenApiDocument({ version, serverUrl: publicBaseUrl(req) })),
+  ),
+  route('GET', '/trips', 'listTrips', true, (ctx) => listRecords(ctx, 'trips')),
+  route('POST', '/trips', 'saveTrip', true, saveTrip),
+  route('DELETE', '/trips/{id}', 'deleteTrip', true, (ctx) => deleteRecord(ctx, 'trips')),
+  route('GET', '/fillups', 'listFillups', true, (ctx) => listRecords(ctx, 'fillups')),
+  route('POST', '/fillups', 'saveFillup', true, saveFillup),
+  route('DELETE', '/fillups/{id}', 'deleteFillup', true, (ctx) => deleteRecord(ctx, 'fillups')),
+  route('GET', '/summary', 'getSummary', true, getSummary),
+  route('GET', '/calibration', 'getCalibration', true, ({ store }) =>
+    ok(computeCalibration({ trips: store.all('trips'), fillups: store.all('fillups') })),
+  ),
+]);
+
+/**
+ * Creates the request handler.
+ * @param {{ store: import('./store.js').Store, token: string, version?: string,
+ *   log?: (line: string) => void, now?: () => number }} options `log` gets one line per request
+ *   (never the token) plus the details of 500s; `now` is the clock (epoch ms) for defaults.
+ * @returns {(req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => Promise<void>}
+ *   never rejects
+ */
+export function createHandler({ store, token, version = API_VERSION, log = () => {}, now = Date.now } = {}) {
+  if (!store || typeof store.all !== 'function') throw new TypeError('createHandler: informe o store.');
+  if (typeof token !== 'string' || token === '') throw new TypeError('createHandler: informe o token.');
+  const expectedDigest = sha256(token);
+  const shared = { store, version, now };
+
+  return async function handleRequest(req, res) {
+    const started = Date.now();
+    const method = typeof req.method === 'string' ? req.method.toUpperCase() : 'GET';
+    const target = typeof req.url === 'string' ? req.url.slice(0, 300) : '?';
+    let response;
+    try {
+      response = await dispatch(req, method, shared, expectedDigest);
+    } catch (err) {
+      if (err instanceof ClientGoneError) {
+        safeLog(log, `--- ${method} ${target}: o cliente desconectou antes de enviar tudo`);
+        return;
+      }
+      response = errorResponse(err);
+      if (response.status >= 500) safeLog(log, `Erro em ${method} ${target}: ${err?.stack ?? err}`);
+    }
+    try {
+      send(res, response);
+    } catch (err) {
+      safeLog(log, `Erro ao responder ${method} ${target}: ${err?.message ?? err}`);
+    }
+    safeLog(log, `${response.status} ${method} ${target} (${Date.now() - started} ms)`);
+  };
+}
+
+/**
+ * Parses an ISO 8601 date: 2026-12-05, 2026-12-05T08:30, 2026-12-05T08:30:00.123Z,
+ * 2026-12-05T08:30:00-03:00 (space instead of T and offsets without ':' also work). Without an offset
+ * the time is in the server's time zone (date only = local midnight). Impossible dates (Feb 30,
+ * 24:00) and years before 1970 are rejected.
+ * @param {unknown} value
+ * @returns {number|null} epoch ms, or null when invalid
+ */
+export function parseIsoDate(value) {
+  if (typeof value !== 'string' || value.length > 40) return null;
+  const match = ISO_DATE.exec(value.trim());
+  if (!match) return null;
+  const [, y, mo, d, h = '0', mi = '0', s = '0', fraction = '', zulu, sign, offsetH, offsetM] = match;
+  const [year, month, day, hour, minute, second] = [y, mo, d, h, mi, s].map(Number);
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  if (year < 1970 || month < 1 || month > 12 || day < 1 || day > daysInMonth || hour > 23 || minute > 59 || second > 59) {
+    return null;
+  }
+  const ms = fraction ? Math.floor(Number(`0.${fraction}`) * 1000) : 0;
+  if (sign) {
+    if (Number(offsetH) > 23 || Number(offsetM) > 59) return null;
+    const offsetMinutes = (sign === '-' ? -1 : 1) * (Number(offsetH) * 60 + Number(offsetM));
+    return Date.UTC(year, month - 1, day, hour, minute, second, ms) - offsetMinutes * 60_000;
+  }
+  if (zulu) return Date.UTC(year, month - 1, day, hour, minute, second, ms);
+  return new Date(year, month - 1, day, hour, minute, second, ms).getTime();
+}
+
+// ---------------------------------------------------------------------------------------------
+// Dispatch
+
+async function dispatch(req, method, shared, expectedDigest) {
+  const target = parseTarget(req.url);
+  const matches = target ? matchRoutes(target.segments) : [];
+  if (method === 'OPTIONS') return preflight(req, matches);
+  if (!target) throw new HttpError(400, 'invalid_url', 'URL inválida.');
+  if (matches.length === 0) {
+    throw new HttpError(
+      404,
+      'not_found',
+      `Rota não encontrada: ${method} ${target.pathname.slice(0, 200)}. As rotas estão em ${API_BASE_PATH}/openapi.json.`,
+    );
+  }
+  const wanted = method === 'HEAD' ? 'GET' : method;
+  const match = matches.find((candidate) => candidate.route.method === wanted);
+  if (!match) {
+    const allowed = allowedMethods(matches);
+    throw new HttpError(
+      405,
+      'method_not_allowed',
+      `O método ${method} não é aceito em ${target.pathname.slice(0, 200)}. Use: ${allowed}.`,
+      { headers: { Allow: allowed } },
+    );
+  }
+  if (match.route.auth) authorize(req, expectedDigest);
+  const body = wanted === 'POST' ? await readJsonBody(req) : undefined;
+  return match.route.run({ ...shared, req, params: match.params, query: target.query, body });
+}
+
+function parseTarget(rawUrl) {
+  if (typeof rawUrl !== 'string' || rawUrl === '' || rawUrl.length > 8192) return null;
+  let url;
+  try {
+    url = new URL(rawUrl.startsWith('/') ? `http://localhost${rawUrl}` : rawUrl);
+  } catch {
+    return null;
+  }
+  let segments;
+  try {
+    segments = url.pathname.split('/').filter(Boolean).map((segment) => decodeURIComponent(segment));
+  } catch {
+    return null; // malformed percent-encoding
+  }
+  const underApi = API_SEGMENTS.every((part, index) => segments[index] === part);
+  return { pathname: url.pathname, query: url.searchParams, segments: underApi ? segments.slice(API_SEGMENTS.length) : null };
+}
+
+function matchRoutes(segments) {
+  if (!segments) return [];
+  const matches = [];
+  for (const candidate of ROUTES) {
+    if (candidate.segments.length !== segments.length) continue;
+    const params = {};
+    const fits = candidate.segments.every((part, index) => {
+      if (part.startsWith('{')) {
+        params[part.slice(1, -1)] = segments[index];
+        return true;
+      }
+      return part === segments[index];
+    });
+    if (fits) matches.push({ route: candidate, params });
+  }
+  return matches;
+}
+
+function allowedMethods(matches) {
+  const methods = matches.map((match) => match.route.method);
+  if (methods.includes('GET')) methods.splice(methods.indexOf('GET') + 1, 0, 'HEAD');
+  return [...methods, 'OPTIONS'].join(', ');
+}
+
+/** CORS preflight (and plain OPTIONS): 204, no token needed. */
+function preflight(req, matches) {
+  const requested = req.headers['access-control-request-headers'];
+  const headers = {
+    'Access-Control-Allow-Methods': matches.length > 0 ? allowedMethods(matches) : ALL_METHODS,
+    'Access-Control-Allow-Headers':
+      typeof requested === 'string' && requested.length <= 1000 && REQUEST_HEADER_LIST.test(requested.trim())
+        ? `${DEFAULT_ALLOWED_HEADERS}, ${requested.trim()}`
+        : DEFAULT_ALLOWED_HEADERS,
+    'Access-Control-Max-Age': '86400',
+    Vary: 'Access-Control-Request-Headers',
+  };
+  if (matches.length > 0) headers.Allow = allowedMethods(matches);
+  // Chrome's Private Network Access: lets a public page (the web app) reach this server on the LAN.
+  if (String(req.headers['access-control-request-private-network'] ?? '').toLowerCase() === 'true') {
+    headers['Access-Control-Allow-Private-Network'] = 'true';
+  }
+  return { status: 204, headers };
+}
+
+function authorize(req, expectedDigest) {
+  const header = req.headers.authorization;
+  const match = typeof header === 'string' ? /^Bearer[ \t]+(\S+)[ \t]*$/i.exec(header) : null;
+  if (!match) {
+    throw new HttpError(401, 'missing_token', 'Falta o token de acesso. Envie o cabeçalho Authorization: Bearer <token>.', {
+      headers: { 'WWW-Authenticate': AUTH_REALM },
+    });
+  }
+  // Comparing fixed-size digests keeps the check constant-time whatever the token length.
+  if (!crypto.timingSafeEqual(sha256(match[1]), expectedDigest)) {
+    throw new HttpError(
+      401,
+      'invalid_token',
+      'Token de acesso inválido. O token certo está em server/data/config.json (ou na variável OBD_API_TOKEN do servidor).',
+      { headers: { 'WWW-Authenticate': `${AUTH_REALM}, error="invalid_token"` } },
+    );
+  }
+}
+
+function sha256(text) {
+  return crypto.createHash('sha256').update(text, 'utf8').digest();
+}
+
+/** API base URL as the client sees it (Host + X-Forwarded-Proto from a tunnel), for the OpenAPI `servers`. */
+function publicBaseUrl(req) {
+  const host = req.headers.host;
+  if (typeof host !== 'string' || !/^(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::\d{1,5})?$/.test(host)) return API_BASE_PATH;
+  const proto = String(req.headers['x-forwarded-proto'] ?? '').split(',')[0].trim().toLowerCase();
+  return `${proto === 'https' ? 'https' : 'http'}://${host}${API_BASE_PATH}`;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Bodies and responses
+
+/**
+ * Reads the body (at most MAX_BODY_BYTES). Larger bodies are drained up to DRAIN_LIMIT and then
+ * answered with 413, so the client reads the error instead of a connection reset; beyond that (or when
+ * Content-Length already says so) the 413 goes out at once and the connection is closed.
+ */
+function readBody(req) {
+  const declared = Number(req.headers['content-length']);
+  if (Number.isFinite(declared) && declared > DRAIN_LIMIT) return Promise.reject(tooLarge(true));
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    let settled = false;
+    const finish = (err, value) => {
+      if (settled) return;
+      settled = true;
+      req.off('data', onData);
+      req.off('end', onEnd);
+      req.off('error', onGone);
+      req.off('close', onGone);
+      if (err) reject(err);
+      else resolve(value);
+    };
+    const onData = (chunk) => {
+      size += chunk.length;
+      if (size > DRAIN_LIMIT) {
+        req.pause();
+        finish(tooLarge(true));
+      } else if (size <= MAX_BODY_BYTES) {
+        chunks.push(chunk);
+      }
+    };
+    const onEnd = () => (size > MAX_BODY_BYTES ? finish(tooLarge(false)) : finish(null, Buffer.concat(chunks, size)));
+    const onGone = () => finish(new ClientGoneError('cliente desconectou'));
+    req.on('data', onData);
+    req.on('end', onEnd);
+    req.on('error', onGone);
+    req.on('close', onGone); // fires after 'end' normally (then ignored), or alone when the client aborts
+  });
+}
+
+function tooLarge(close) {
+  return new HttpError(413, 'payload_too_large', 'O corpo da requisição passa do limite de 1 MB.', { close });
+}
+
+async function readJsonBody(req) {
+  const raw = await readBody(req);
+  let text;
+  try {
+    text = UTF8.decode(raw); // also drops a UTF-8 BOM
+  } catch {
+    throw new HttpError(400, 'invalid_json', 'O corpo da requisição não está em UTF-8 válido.');
+  }
+  if (text.trim() === '') throw new HttpError(400, 'invalid_body', 'O corpo da requisição está vazio: envie um objeto JSON.');
+  let value;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    throw new HttpError(400, 'invalid_json', 'O corpo da requisição não é um JSON válido. Confira aspas, vírgulas e chaves.');
+  }
+  if (!isPlainObject(value)) {
+    throw new HttpError(400, 'invalid_body', 'O corpo da requisição deve ser um objeto JSON, por exemplo {"liters": 38.5}.');
+  }
+  return value;
+}
+
+function ok(body, status = 200) {
+  return { status, body };
+}
+
+function errorResponse(err) {
+  if (err instanceof HttpError) {
+    const error = { code: err.code, message: err.message };
+    if (err.field) error.field = err.field;
+    return { status: err.status, body: { error }, headers: err.headers, close: err.close };
+  }
+  if (err?.code && typeof err.syscall === 'string') {
+    return {
+      status: 500,
+      body: { error: { code: 'storage_error', message: 'Não foi possível gravar os dados no disco do servidor. Tente de novo.' } },
+    };
+  }
+  return {
+    status: 500,
+    body: { error: { code: 'internal_error', message: 'Erro interno do servidor. Tente de novo; se continuar, veja o terminal do servidor.' } },
+  };
+}
+
+function send(res, { status, body, headers, close = false }) {
+  if (res.headersSent || res.writableEnded || res.destroyed) return;
+  const payload = body === undefined ? null : Buffer.from(JSON.stringify(body), 'utf8');
+  const all = { ...BASE_HEADERS, ...headers };
+  if (payload) {
+    all['Content-Type'] = 'application/json; charset=utf-8';
+    all['Content-Length'] = String(payload.length);
+  }
+  if (close) all.Connection = 'close';
+  res.writeHead(status, all);
+  res.end(payload ?? undefined);
+}
+
+function safeLog(log, line) {
+  try {
+    log(line);
+  } catch {
+    // logging must never break a response
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Handlers
+
+function listRecords({ store, query }, kind) {
+  const { from, to } = readRange(query);
+  const limit = readLimit(query);
+  const items = store.list(kind, { from, to, limit });
+  return ok({ [kind]: items, count: items.length });
+}
+
+async function deleteRecord({ store, params }, kind) {
+  const removed = await store.remove(kind, params.id);
+  if (!removed) throw new HttpError(404, 'not_found', kind === 'trips' ? 'Viagem não encontrada.' : 'Abastecimento não encontrado.');
+  return ok({ deleted: true });
+}
+
+async function saveTrip({ store, body, now }) {
+  const trip = parseTrip(body);
+  const receivedAt = new Date(now()).toISOString();
+  const { created, record } = await store.upsert('trips', trip.id, () => ({ ...trip, receivedAt }));
+  return ok(record, created ? 201 : 200);
+}
+
+async function saveFillup({ store, body, now }) {
+  const fillup = parseFillup(body);
+  const receivedAt = new Date(now()).toISOString();
+  const id = fillup.id ?? crypto.randomUUID();
+  const { created, record } = await store.upsert('fillups', id, (existing) => ({
+    ...fillup,
+    id,
+    // "date: padrão agora" means the moment it was first registered: an update without date keeps it.
+    date: fillup.date ?? existing?.date ?? receivedAt,
+    receivedAt,
+  }));
+  return ok(record, created ? 201 : 200);
+}
+
+function getSummary({ store, query, now }) {
+  const range = readRange(query);
+  const to = range.to ?? now();
+  const from = range.from ?? to - DEFAULT_PERIOD_DAYS * DAY_MS;
+  if (from >= to) {
+    throw invalid('from', 'O parâmetro from deve ser anterior a to (sem to, vale o momento atual).');
+  }
+  return ok(computeSummary({ trips: store.all('trips'), fillups: store.all('fillups'), from, to }));
+}
+
+function readRange(query) {
+  const from = readDateParam(query, 'from');
+  const to = readDateParam(query, 'to');
+  if (from !== null && to !== null && from >= to) throw invalid('from', 'O parâmetro from deve ser anterior a to.');
+  return { from, to };
+}
+
+function readDateParam(query, name) {
+  const raw = query.get(name);
+  if (raw === null || raw.trim() === '') return null;
+  // An unencoded '+' in a query string arrives as a space: "…T08:30:00 03:00" means "+03:00".
+  const value = raw.trim().replace(/(\d{2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?) (\d{2}:?\d{2})$/, '$1+$2');
+  const time = parseIsoDate(value);
+  if (time === null) {
+    throw invalid(name, `O parâmetro ${name} deve ser uma data ISO 8601, por exemplo 2026-12-01 ou 2026-12-01T00:00:00-03:00.`);
+  }
+  return time;
+}
+
+function readLimit(query) {
+  const raw = query.get('limit');
+  if (raw === null || raw.trim() === '') return LIST_LIMIT.default;
+  const limit = /^\d{1,7}$/.test(raw.trim()) ? Number(raw.trim()) : NaN;
+  if (!(limit >= LIST_LIMIT.min && limit <= LIST_LIMIT.max)) {
+    throw invalid('limit', `O parâmetro limit deve ser um número inteiro de ${LIST_LIMIT.min} a ${LIST_LIMIT.max}.`);
+  }
+  return limit;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Validation
+
+function invalid(field, message) {
+  return new HttpError(400, 'validation_error', message, { field });
+}
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** Reads typed fields of a JSON object; null and absent are the same. Throws 400 with pt-BR messages. */
+function fieldReader(body, prefix = '') {
+  const present = (key) => Object.hasOwn(body, key) && body[key] !== null && body[key] !== undefined;
+  const absent = (key, required) => {
+    if (required) throw invalid(prefix + key, `O campo ${prefix + key} é obrigatório.`);
+    return null;
+  };
+  return {
+    id(key, { required = false } = {}) {
+      if (!present(key)) return absent(key, required);
+      if (typeof body[key] !== 'string' || !ID_REGEX.test(body[key])) {
+        throw invalid(
+          prefix + key,
+          `O campo ${prefix + key} deve ser um texto de 1 a 128 caracteres, começando por letra ou número, ` +
+            'só com letras sem acento, números e os símbolos - _ . :',
+        );
+      }
+      return body[key];
+    },
+    date(key, { required = false } = {}) {
+      if (!present(key)) return absent(key, required);
+      const time = parseIsoDate(body[key]);
+      if (time === null) {
+        throw invalid(prefix + key, `O campo ${prefix + key} deve ser uma data ISO 8601, por exemplo 2026-12-05T08:30:00-03:00.`);
+      }
+      return new Date(time).toISOString();
+    },
+    number(key, { required = false, min = 0, exclusiveMin = false, max = MAX_NUMBER } = {}) {
+      if (!present(key)) return absent(key, required);
+      const value = body[key];
+      const name = prefix + key;
+      if (typeof value !== 'number') throw invalid(name, `O campo ${name} deve ser um número (com ponto decimal, por exemplo 12.5).`);
+      if (!Number.isFinite(value) || value > max) throw invalid(name, `O campo ${name} deve ser no máximo ${max}.`);
+      if (exclusiveMin ? value <= min : value < min) {
+        throw invalid(name, `O campo ${name} deve ser ${exclusiveMin ? 'maior que' : 'maior ou igual a'} ${min}.`);
+      }
+      return value;
+    },
+    choice(key, values) {
+      if (!present(key)) return null;
+      const value = typeof body[key] === 'string' ? body[key].trim().toLowerCase() : body[key];
+      if (!values.includes(value)) throw invalid(prefix + key, `O campo ${prefix + key} deve ser um destes: ${values.join(', ')}.`);
+      return value;
+    },
+    unit(key) {
+      if (!present(key)) return null;
+      const value = typeof body[key] === 'string' ? body[key].trim() : '';
+      if (/^l$/i.test(value)) return 'L';
+      if (/^m[³3]$/i.test(value)) return 'm³';
+      throw invalid(prefix + key, `O campo ${prefix + key} deve ser "L" (litros) ou "m³" (GNV).`);
+    },
+    flag(key) {
+      if (!present(key)) return null;
+      if (typeof body[key] !== 'boolean') throw invalid(prefix + key, `O campo ${prefix + key} deve ser true ou false.`);
+      return body[key];
+    },
+    text(key, maxLength) {
+      if (!present(key)) return null;
+      if (typeof body[key] !== 'string') throw invalid(prefix + key, `O campo ${prefix + key} deve ser um texto.`);
+      const value = body[key].trim();
+      if (value.length > maxLength) throw invalid(prefix + key, `O campo ${prefix + key} deve ter no máximo ${maxLength} caracteres.`);
+      return value === '' ? null : value;
+    },
+    object(key) {
+      if (!present(key)) return null;
+      if (!isPlainObject(body[key])) {
+        throw invalid(prefix + key, `O campo ${prefix + key} deve ser um objeto, por exemplo {"label": "Meu carro"}.`);
+      }
+      return fieldReader(body[key], `${prefix + key}.`);
+    },
+  };
+}
+
+/** Validates and normalizes a trip (fields in the order of docs/API.md); unknown fields are ignored. */
+function parseTrip(body) {
+  const read = fieldReader(body);
+  const id = read.id('id', { required: true });
+  const startedAt = read.date('startedAt', { required: true });
+  const endedAt = read.date('endedAt', { required: true });
+  if (Date.parse(endedAt) < Date.parse(startedAt)) throw invalid('endedAt', 'O campo endedAt deve ser igual ou posterior a startedAt.');
+  const distanceKm = read.number('distanceKm', { required: true });
+  const fuelUsed = read.number('fuelUsed');
+  const fuelUnit = read.unit('fuelUnit');
+  const idleFuelUsed = read.number('idleFuelUsed');
+  const durationS = read.number('durationS');
+  const maxSpeedKmh = read.number('maxSpeedKmh');
+  const avgKmPerUnit = read.number('avgKmPerUnit');
+  const cost = read.number('cost');
+  const fuel = read.choice('fuel', FUEL_CODES);
+  const ethanolShare = read.number('ethanolShare', { max: 1 });
+  const method = read.choice('method', TRIP_METHODS);
+  const correction = read.number('correction', { exclusiveMin: true });
+  const carDistanceStartKm = read.number('carDistanceStartKm');
+  const carDistanceEndKm = read.number('carDistanceEndKm');
+  const odometerStartKm = read.number('odometerStartKm');
+  const odometerEndKm = read.number('odometerEndKm');
+  const vehicle = read.object('vehicle');
+  const label = vehicle ? vehicle.text('label', TEXT_LIMITS.label) : null;
+  const vin = vehicle ? vehicle.text('vin', TEXT_LIMITS.vin) : null;
+  const appVersion = read.text('appVersion', TEXT_LIMITS.appVersion);
+  return {
+    id,
+    startedAt,
+    endedAt,
+    distanceKm,
+    fuelUsed,
+    fuelUnit: fuelUnit ?? (fuel === 'gnv' ? 'm³' : 'L'),
+    idleFuelUsed,
+    durationS,
+    maxSpeedKmh,
+    avgKmPerUnit,
+    cost,
+    fuel,
+    ethanolShare: fuel === 'flex' ? ethanolShare : null,
+    method,
+    correction: correction ?? 1,
+    carDistanceStartKm,
+    carDistanceEndKm,
+    odometerStartKm,
+    odometerEndKm,
+    vehicle: label === null && vin === null ? null : { label, vin },
+    appVersion,
+  };
+}
+
+/**
+ * Validates and normalizes a fill-up. With total or pricePerLiter alone the other is computed
+ * (total to the cent, price with 3 decimals like the pump); with both, both are kept as sent (discounts).
+ */
+function parseFillup(body) {
+  const read = fieldReader(body);
+  const id = read.id('id');
+  const date = read.date('date');
+  const liters = read.number('liters', { required: true, exclusiveMin: true });
+  let total = read.number('total', { exclusiveMin: true });
+  let pricePerLiter = read.number('pricePerLiter', { exclusiveMin: true });
+  if (total !== null && pricePerLiter === null) pricePerLiter = round(total / liters, 3);
+  else if (pricePerLiter !== null && total === null) total = round(pricePerLiter * liters, 2);
+  const fuel = read.choice('fuel', FUEL_CODES);
+  const fullTank = read.flag('fullTank');
+  const odometerKm = read.number('odometerKm');
+  const station = read.text('station', TEXT_LIMITS.station);
+  const note = read.text('note', TEXT_LIMITS.note);
+  return { id, date, liters, total, pricePerLiter, fuel, fullTank: fullTank ?? true, odometerKm, station, note };
+}

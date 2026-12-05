@@ -371,6 +371,76 @@ test('setOptimizations: disabling physical reverts to 7DF lazily; cannot force w
   assert.deepEqual(other.elm.optimizations, { multiPid: true, responseCount: false, physical: false });
 });
 
+test('setOptimizations before init: kept across init(); capabilities verified anyway; the step says what the user turned off', async () => {
+  const { t, elm } = await makeElm(car6());
+  elm.setOptimizations({ physical: false });
+  assert.deepEqual(elm.optimizations, { multiPid: false, responseCount: false, physical: false }); // nothing verified yet
+  const steps = [];
+  const res = await elm.init({ onStep: (k, info) => steps.push([k, info]) });
+  assert.deepEqual(t.cmds(), INIT_WRITES_CAR6, 'everything is still tested');
+  assert.deepEqual(res.capabilities, { multiPid: true, responseCount: true, physical: true });
+  assert.deepEqual(res.optimizations, { multiPid: true, responseCount: false, physical: false });
+  assert.deepEqual(elm.optimizations, res.optimizations);
+  const opt = steps.find(([k]) => k === 'optimize')[1];
+  assert.equal(opt.message, 'Ativas: vários sensores por pedido. Desativada nas configurações: endereço direto da central do motor (a resposta imediata depende do endereço direto).');
+  assert.deepEqual(opt.requested, { multiPid: true, responseCount: true, physical: false });
+  assert.deepEqual(opt.capabilities, res.capabilities);
+  assert.deepEqual(opt.optimizations, res.optimizations);
+  t.writes.length = 0;
+  await elm.request('010C');
+  assert.deepEqual(t.cmds(), ['ATSH7DF', '010C']);
+
+  // Turned back on before the next init on the same link: it comes back.
+  elm.setOptimizations({ physical: true });
+  const again = await elm.init();
+  assert.deepEqual(again.optimizations, { multiPid: true, responseCount: true, physical: true });
+  t.writes.length = 0;
+  await elm.request('010C');
+  assert.deepEqual(t.cmds(), ['010C1']);
+});
+
+test('init: everything turned off by the user → the step says so instead of "nothing worked"', async () => {
+  const { elm } = await makeElm(car6());
+  elm.setOptimizations({ multiPid: false, responseCount: false, physical: false });
+  const steps = [];
+  const res = await elm.init({ onStep: (k, info) => steps.push([k, info]) });
+  assert.deepEqual(res.optimizations, { multiPid: false, responseCount: false, physical: false });
+  assert.deepEqual(res.capabilities, { multiPid: true, responseCount: true, physical: true });
+  const { message } = steps.find(([k]) => k === 'optimize')[1];
+  assert.equal(message, 'Desativadas nas configurações: vários sensores por pedido, endereço direto da central do motor e resposta imediata. A leitura segue no modo normal.');
+
+  // Turned off by the user + the rest failed with this adapter.
+  const clone = await makeElm(car6({ '01001': '?\r\r>' }));
+  clone.elm.setOptimizations({ multiPid: false });
+  const cloneSteps = [];
+  const r2 = await clone.elm.init({ onStep: (k, info) => cloneSteps.push([k, info]) });
+  assert.deepEqual(r2.optimizations, { multiPid: false, responseCount: false, physical: false });
+  assert.deepEqual(r2.capabilities, { multiPid: true, responseCount: false, physical: false });
+  assert.equal(cloneSteps.find(([k]) => k === 'optimize')[1].message,
+    'Desativada nas configurações: vários sensores por pedido. As demais não funcionaram com este adaptador; a leitura segue no modo normal.');
+
+  // Nothing turned off and nothing worked: the old message.
+  const bad = await makeElm(car6({ '01001': '?\r\r>', '010C0D05': '7E804410C1AF8AAAAAA\r\r>' }));
+  const badSteps = [];
+  await bad.elm.init({ onStep: (k, info) => badSteps.push([k, info]) });
+  assert.match(badSteps.find(([k]) => k === 'optimize')[1].message, /^Nenhuma otimização funcionou/);
+});
+
+test('init again on the same link re-tests what was lowered at run time', async () => {
+  const { t, elm } = await makeElm(car6());
+  await elm.init();
+  t.script['010C1'] = ['?\r\r>', '7E804410C1AF8AAAAAA\r\r>'];
+  await elm.request('010C');
+  assert.equal(elm.optimizations.responseCount, false);
+  assert.equal(elm.capabilities.responseCount, false);
+  const res = await elm.init();
+  assert.deepEqual(res.capabilities, { multiPid: true, responseCount: true, physical: true });
+  assert.deepEqual(res.optimizations, { multiPid: true, responseCount: true, physical: true });
+  t.writes.length = 0;
+  await elm.request('010C');
+  assert.deepEqual(t.cmds(), ['010C1']);
+});
+
 test('init: count digit rejected ("?") → physical and count disabled, back to 7DF, multi-PID tested without digit', async () => {
   const { t, elm } = await makeElm(car6({ '01001': '?\r\r>' }));
   const res = await elm.init();
@@ -603,6 +673,38 @@ test('request: negative response 7F → NEGATIVE_RESPONSE with nrc', async () =>
   assert.deepEqual(r.messages, []);
   assert.equal(r.error.code, 'NEGATIVE_RESPONSE');
   assert.equal(r.error.nrc, 0x22);
+  assert.deepEqual(r.negatives, [{ ecu: '7E8', nrc: 0x22 }]);
+});
+
+test('request: refusals of other ECUs are returned next to the positive replies (0x78 is not final)', async () => {
+  const { t, elm } = await makeElm(car6({ '04': '7E80144AAAAAAAAAAAA\r7E9037F0422AAAAAAAA\r\r>' }));
+  await elm.init();
+  const r = await elm.request('04', { scope: 'all' });
+  assert.equal(r.error, null);
+  assert.deepEqual(r.messages, [{ ecu: '7E8', bytes: [0x44] }]);
+  assert.deepEqual(r.negatives, [{ ecu: '7E9', nrc: 0x22 }]);
+
+  // "Response pending" then the real answer: no refusal.
+  t.script['04'] = '7E9037F0478AAAAAAAA\r7E80144AAAAAAAAAAAA\r7E90144AAAAAAAAAAAA\r\r>';
+  const p = await elm.request('04', { scope: 'all' });
+  assert.equal(p.messages.length, 2);
+  assert.deepEqual(p.negatives, []);
+
+  // Pending then a final refusal: only the final one, once per ECU.
+  t.script['04'] = '7E9037F0478AAAAAAAA\r7E80144AAAAAAAAAAAA\r7E9037F0422AAAAAAAA\r\r>';
+  assert.deepEqual((await elm.request('04', { scope: 'all' })).negatives, [{ ecu: '7E9', nrc: 0x22 }]);
+
+  // Only "response pending" and nothing else: still the NEGATIVE_RESPONSE error, nothing final listed.
+  t.script['04'] = '7E9037F0478AAAAAAAA\r\r>';
+  const w = await elm.request('04', { scope: 'all' });
+  assert.equal(w.error.code, 'NEGATIVE_RESPONSE');
+  assert.equal(w.error.nrc, 0x78);
+  assert.deepEqual(w.negatives, []);
+
+  // Always an array, also on errors and plain successes.
+  assert.deepEqual((await elm.request('010C')).negatives, []);
+  assert.deepEqual((await elm.request('0105')).negatives, []);
+  assert.deepEqual((await elm.request('zz')).negatives, []);
 });
 
 test('request: replies of another mode are filtered (expectMode)', async () => {

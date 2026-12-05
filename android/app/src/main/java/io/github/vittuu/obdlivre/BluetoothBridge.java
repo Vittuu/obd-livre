@@ -29,11 +29,18 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 
 /**
  * Bluetooth Classic (SPP/RFCOMM) link to an ELM327 adapter, exposed to JavaScript as
  * window.AndroidBluetooth. Events go back to the page through window.__obdNative(type, payload):
- * "open" {ok, code, message, name}, "data" "<text>", "close" {message}, "permission" {granted}.
+ * "open" {session, ok, code, message, name}, "data" {s: session, d: "<text>"},
+ * "close" {session, message}, "permission" {granted}.
+ *
+ * Every link has a session number: connect() starts a new session and returns its number, and
+ * every open/data/close event carries it, so the page ignores events of a connection it already
+ * gave up. disconnect() and a new connect() end the current session: they close its socket, also
+ * the socket of a connection attempt still in progress (which aborts the blocking connect()).
  *
  * Cheap ELM327 clones are picky, so connect() tries three socket types in order: secure SPP,
  * insecure SPP and the hidden createRfcommSocket(1) used by most OBD apps as a last resort.
@@ -50,11 +57,19 @@ public final class BluetoothBridge {
     private final ExecutorService writer = Executors.newSingleThreadExecutor();
     private final Object lock = new Object();
 
+    // Guarded by lock.
     private BluetoothSocket socket;
+    /** Socket of the connection attempt in progress: closing it aborts its blocking connect(). */
+    private BluetoothSocket connecting;
     private OutputStream out;
-    /** Incremented on every connect/disconnect so stale threads never emit events. */
+    /**
+     * Current link number, incremented on every connect/disconnect/link loss. Events carry it and
+     * threads of an ended session never emit events.
+     */
     private int session = 0;
     private volatile boolean destroyed = false;
+    /** A BLUETOOTH_CONNECT request is on screen (main thread only). */
+    private boolean permissionPending = false;
 
     public BluetoothBridge(Activity activity, WebView web) {
         this.activity = activity;
@@ -85,17 +100,34 @@ public final class BluetoothBridge {
         return o.toString();
     }
 
+    /**
+     * Asks for BLUETOOTH_CONNECT (Android 12+); the answer arrives as a "permission" event. While a
+     * request is on screen, further calls wait for its answer instead of starting another one:
+     * Android would answer an overlapping request at once with an empty result.
+     */
     @JavascriptInterface
     public void requestPermission() {
-        if (hasPermission()) {
-            emit("permission", "{\"granted\":true}");
-            return;
-        }
-        main.post(() -> activity.requestPermissions(
-                new String[]{Manifest.permission.BLUETOOTH_CONNECT}, MainActivity.REQ_BLUETOOTH));
+        main.post(() -> {
+            if (destroyed) return;
+            if (hasPermission()) {
+                emit("permission", "{\"granted\":true}");
+                return;
+            }
+            if (permissionPending) return;
+            permissionPending = true;
+            activity.requestPermissions(
+                    new String[]{Manifest.permission.BLUETOOTH_CONNECT}, MainActivity.REQ_BLUETOOTH);
+        });
     }
 
-    void onPermissionResult(boolean granted) {
+    /**
+     * Main thread: result of the permission request. An empty result means the request was
+     * interrupted, not denied: the page gets the current permission state.
+     */
+    void onPermissionResult(int[] grantResults) {
+        permissionPending = false;
+        boolean granted = (grantResults != null && grantResults.length > 0
+                && grantResults[0] == PackageManager.PERMISSION_GRANTED) || hasPermission();
         emit("permission", granted ? "{\"granted\":true}" : "{\"granted\":false}");
     }
 
@@ -141,14 +173,24 @@ public final class BluetoothBridge {
 
     // ------------------------------------------------------------------------------- link
 
+    /**
+     * Connects to a paired adapter in the background and returns the session number of the new
+     * link; its "open" event tells the outcome. Ends the current session first (closes its link or
+     * aborts its connection attempt).
+     */
     @JavascriptInterface
-    public void connect(String address) {
+    public int connect(String address) {
         final int mySession;
         synchronized (lock) {
             closeLocked();
             mySession = ++session;
         }
-        connector.execute(() -> doConnect(address, mySession));
+        try {
+            connector.execute(() -> doConnect(address, mySession));
+        } catch (RejectedExecutionException e) {
+            Log.w(TAG, "Bluetooth já encerrado", e); // the Activity is being destroyed
+        }
+        return mySession;
     }
 
     @JavascriptInterface
@@ -171,7 +213,10 @@ public final class BluetoothBridge {
         });
     }
 
-    /** Closes the link on the page's request (the page fires its own close event). */
+    /**
+     * Ends the current session on the page's request: closes the link, or aborts the connection
+     * attempt in progress. No event is sent (the page fires its own close event).
+     */
     @JavascriptInterface
     public void disconnect() {
         synchronized (lock) {
@@ -216,16 +261,27 @@ public final class BluetoothBridge {
         BluetoothSocket connected = null;
         String lastError = "";
         for (int attempt = 0; attempt < 3 && connected == null; attempt++) {
-            if (!isCurrent(mySession)) return;
             BluetoothSocket candidate = null;
             try {
                 candidate = createSocket(device, attempt);
+                synchronized (lock) {
+                    if (mySession != session || destroyed) {
+                        closeQuietly(candidate); // the page gave up meanwhile
+                        return;
+                    }
+                    // disconnect() or a new connect() closes it, which aborts candidate.connect().
+                    connecting = candidate;
+                }
                 candidate.connect();
                 connected = candidate;
             } catch (IOException | SecurityException | ReflectiveOperationException e) {
+                closeQuietly(candidate);
+                synchronized (lock) {
+                    if (connecting == candidate) connecting = null;
+                }
+                if (!isCurrent(mySession)) return; // aborted by the page: nothing to report
                 lastError = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
                 Log.w(TAG, "Tentativa " + (attempt + 1) + " falhou: " + lastError);
-                closeQuietly(candidate);
             }
         }
         if (connected == null) {
@@ -235,6 +291,7 @@ public final class BluetoothBridge {
 
         InputStream in;
         synchronized (lock) {
+            if (connecting == connected) connecting = null;
             if (mySession != session || destroyed) {
                 closeQuietly(connected);
                 return;
@@ -270,7 +327,8 @@ public final class BluetoothBridge {
                 if (n < 0) throw new IOException("fim da conexão");
                 if (n > 0) {
                     if (!isCurrent(mySession)) return;
-                    emit("data", JSONObject.quote(new String(buf, 0, n, StandardCharsets.ISO_8859_1)));
+                    String text = new String(buf, 0, n, StandardCharsets.ISO_8859_1);
+                    emit("data", "{\"s\":" + mySession + ",\"d\":" + JSONObject.quote(text) + "}");
                 }
             }
         } catch (IOException e) {
@@ -291,6 +349,7 @@ public final class BluetoothBridge {
         if (!current) return;
         JSONObject o = new JSONObject();
         try {
+            o.put("session", mySession);
             o.put("message", message);
         } catch (JSONException ignored) {
             // cannot happen
@@ -333,7 +392,12 @@ public final class BluetoothBridge {
         }
     }
 
+    /** Closes the link and the connection attempt in progress (callers then end the session). */
     private void closeLocked() {
+        if (connecting != null) {
+            closeQuietly(connecting); // makes a connect() blocked in the connector thread fail now
+            connecting = null;
+        }
         if (socket != null) {
             closeQuietly(socket);
             socket = null;
@@ -373,6 +437,7 @@ public final class BluetoothBridge {
         if (!isCurrent(mySession)) return;
         JSONObject o = new JSONObject();
         try {
+            o.put("session", mySession);
             o.put("ok", ok);
             if (code != null) o.put("code", code);
             if (message != null) o.put("message", message);

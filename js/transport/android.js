@@ -1,7 +1,10 @@
 // Native Android transport. Inside the OBD Livre APK the Java side exposes
 // window.AndroidBluetooth (Bluetooth Classic SPP) and sends events back through
-// window.__obdNative(type, payload): "open" {ok, code, message, name}, "data" "<text>",
-// "close" {message}, "permission" {granted}. Implements the Transport contract (ARCHITECTURE 4.1),
+// window.__obdNative(type, payload): "open" {session, ok, code, message, name},
+// "data" {s: session, d: "<text>"}, "close" {session, message}, "permission" {granted}.
+// AndroidBluetooth.connect(address) returns the session number of the new link; events of other
+// sessions (a connection given up or replaced) are ignored. Payloads without a session (a bare
+// string for "data") are still accepted. Implements the Transport contract (ARCHITECTURE 4.1),
 // so the ELM327 driver works unchanged on top of it.
 import { TransportError, ERROR_CODES } from './util.js';
 
@@ -10,6 +13,7 @@ const LAST_DEVICE_KEY = 'obd-livre:last-device';
 /** Names cheap ELM327 adapters usually advertise (used to highlight and sort the list). */
 export const OBD_NAME = /OBD|ELM|V-?LINK|VGATE|ICAR|KONNWEI|VEEPEAK|CHX|ODB/i;
 
+/** pt-BR messages for the error codes of the Java bridge. */
 const MESSAGES = {
   NOT_SUPPORTED: 'Este aparelho não tem Bluetooth.',
   PERMISSION_DENIED: 'O app não tem permissão para usar o Bluetooth. Toque em Conectar de novo e permita "Dispositivos próximos" (ou libere nas configurações do app).',
@@ -17,6 +21,31 @@ const MESSAGES = {
   NO_DEVICE: 'Adaptador não encontrado. Confira se ele está pareado nas configurações de Bluetooth.',
   CONNECT_FAILED: 'Não foi possível conectar ao adaptador. Confira se ele está na tomada OBD (luz acesa), perto do celular e se nenhum outro app (Car Scanner, Torque…) está conectado nele.',
 };
+
+const CONNECT_TIMEOUT_MESSAGE = 'O adaptador não respondeu ao pedido de conexão Bluetooth. Confira se ele está na tomada OBD (luz acesa) e perto do celular.';
+const LINK_LOST_MESSAGE = 'A conexão Bluetooth com o adaptador caiu.';
+const CLOSED_MESSAGE = 'A conexão com o adaptador está fechada.';
+
+/** open() cancelled by close() (same code and text as the other transports). */
+function abortedError() {
+  return new TransportError('A conexão foi cancelada.', { code: ERROR_CODES.ABORTED });
+}
+
+/** Own (not inherited) key of a plain lookup table: codes come from outside. */
+function hasKey(table, key) {
+  return typeof key === 'string' && Object.prototype.hasOwnProperty.call(table, key);
+}
+
+/**
+ * Native session number carried by an event payload, or null (legacy payloads have none).
+ * @param {unknown} payload
+ * @param {'session'|'s'} [key] 's' for "data" events
+ * @returns {number|null}
+ */
+function sessionOf(payload, key = 'session') {
+  const s = payload && typeof payload === 'object' ? /** @type {any} */ (payload)[key] : undefined;
+  return Number.isInteger(s) ? s : null;
+}
 
 function bridge() {
   return typeof window !== 'undefined' ? window.AndroidBluetooth : undefined;
@@ -68,21 +97,51 @@ export function bluetoothStatus() {
   return parse(b.status(), { supported: false, enabled: false, permission: false, connected: false });
 }
 
-/** Asks for BLUETOOTH_CONNECT (Android 12+) when needed. Resolves true when granted. */
+/** Current BLUETOOTH_CONNECT state; false when the bridge cannot tell. */
+function hasPermissionNow() {
+  try {
+    return !!bluetoothStatus().permission;
+  } catch {
+    return false;
+  }
+}
+
+/** @type {Promise<boolean>|null} the permission request in flight, shared by concurrent callers */
+let permissionRequest = null;
+
+/**
+ * Asks for BLUETOOTH_CONNECT (Android 12+) when needed. Resolves true when granted, never rejects.
+ * Concurrent calls share one system request (Android answers an overlapping request at once with
+ * an empty result); `timeoutMs` of the call that started it applies.
+ * @param {{ timeoutMs?: number }} [options]
+ * @returns {Promise<boolean>}
+ */
 export function ensurePermission({ timeoutMs = 120000 } = {}) {
   const b = bridge();
   if (!b) return Promise.resolve(false);
-  if (bluetoothStatus().permission) return Promise.resolve(true);
-  return new Promise((resolve) => {
-    let timer = null;
-    const off = on('permission', (p) => {
-      clearTimeout(timer);
-      off();
-      resolve(!!p?.granted);
-    });
-    timer = setTimeout(() => { off(); resolve(false); }, timeoutMs);
+  if (hasPermissionNow()) return Promise.resolve(true);
+  if (permissionRequest) return permissionRequest;
+  /** @type {(granted: boolean) => void} */
+  let settle = () => {};
+  const request = new Promise((resolve) => { settle = resolve; });
+  permissionRequest = request;
+  let timer = null;
+  let off = null;
+  const finish = (granted) => {
+    clearTimeout(timer);
+    off?.();
+    if (permissionRequest === request) permissionRequest = null;
+    // An interrupted request may be reported as "not granted": the current state decides too.
+    settle(granted || hasPermissionNow());
+  };
+  off = on('permission', (p) => finish(!!p?.granted));
+  timer = setTimeout(() => finish(false), timeoutMs);
+  try {
     b.requestPermission();
-  });
+  } catch {
+    finish(false);
+  }
+  return request;
 }
 
 /**
@@ -128,14 +187,49 @@ export function lastDevice() {
   }
 }
 
+let httpSeq = 0;
+
+/**
+ * HTTP through the Android app (window.AndroidNet): reaches http:// servers on the local network,
+ * which the WebView would block as mixed content. Never rejects.
+ * @returns {Promise<{ status: number, body: string, error: string|null }>}
+ */
+export function nativeHttp(method, url, headers = {}, body, timeoutMs = 15000) {
+  const net = typeof window !== 'undefined' ? window.AndroidNet : undefined;
+  if (!net || typeof net.request !== 'function') return Promise.resolve({ status: 0, body: '', error: 'unsupported' });
+  return new Promise((resolve) => {
+    const id = `h${++httpSeq}_${Date.now()}`;
+    let timer = null;
+    const off = on('http', (p) => {
+      if (p?.id !== id) return;
+      clearTimeout(timer);
+      off();
+      resolve({ status: Number(p.status) || 0, body: typeof p.body === 'string' ? p.body : '', error: p.error || null });
+    });
+    timer = setTimeout(() => { off(); resolve({ status: 0, body: '', error: 'timeout' }); }, timeoutMs + 3000);
+    try {
+      net.request(id, String(method), String(url), JSON.stringify(headers || {}), body == null ? '' : String(body), Math.round(timeoutMs));
+    } catch (err) {
+      clearTimeout(timer);
+      off();
+      resolve({ status: 0, body: '', error: String(err?.message || err) });
+    }
+  });
+}
+
 /** pt-BR message for a failed "open" event. */
 export function connectErrorMessage(payload) {
   const code = payload?.code || 'CONNECT_FAILED';
-  return MESSAGES[code] || MESSAGES.CONNECT_FAILED;
+  return hasKey(MESSAGES, code) ? MESSAGES[code] : MESSAGES.CONNECT_FAILED;
 }
 
 /**
  * Transport over the native Bluetooth link to one paired adapter.
+ *
+ * Each open() starts a native session (the number returned by AndroidBluetooth.connect) and only
+ * events of that session are accepted. close() while open() is still pending cancels it: open()
+ * rejects at once with a TransportError of code ABORTED, and the native connection attempt is
+ * aborted too (close() always calls AndroidBluetooth.disconnect() unless already closed).
  * @param {{ name?: string, address: string }} device
  * @param {{ connectTimeoutMs?: number }} [options]
  */
@@ -144,15 +238,93 @@ export function createAndroidTransport(device, { connectTimeoutMs = 45000 } = {}
   let closeHandler = null;
   let open = false;
   let closed = false;
-  const offs = [];
-  const detach = () => { for (const off of offs.splice(0)) off(); };
+  /**
+   * The link being opened or open: its native session, its event listeners and, while open() is
+   * pending, how to cancel it. null when there is none.
+   * @type {null | { session: number|null, aborted: boolean, offs: Array<() => void>,
+   *   cancel: (() => void)|null, abort: (() => void)|null, promise: Promise<void>|null }}
+   */
+  let link = null;
+
+  /** True for events of the link's native session (legacy payloads without one are accepted). */
+  const isOwn = (l, session) => session === null || l.session === null || session === l.session;
+  const release = (l) => { for (const off of l.offs.splice(0)) off(); };
 
   function fireClose(err) {
     if (closed) return;
     closed = true;
     open = false;
-    detach();
+    const l = link;
+    link = null;
+    if (l) release(l);
     try { closeHandler?.(err); } catch (e) { console.error(e); }
+  }
+
+  /** Starts the native connection and waits for the "open" event of its session. */
+  function connectNative(b, l) {
+    return new Promise((resolve, reject) => {
+      let timer = null;
+      let offOpen = null;
+      const stop = () => {
+        clearTimeout(timer);
+        offOpen?.();
+        l.cancel = null;
+      };
+      l.cancel = () => {
+        stop();
+        reject(abortedError());
+      };
+      offOpen = on('open', (p) => {
+        if (!isOwn(l, sessionOf(p))) return; // late answer of a connection given up before
+        stop();
+        if (p?.ok) {
+          resolve();
+          return;
+        }
+        const code = hasKey(ERROR_CODES, p?.code) ? ERROR_CODES[p.code] : ERROR_CODES.CONNECT_FAILED;
+        const err = new TransportError(connectErrorMessage(p), { code });
+        err.detail = p?.message || '';
+        reject(err);
+      });
+      timer = setTimeout(() => {
+        stop();
+        try { bridge()?.disconnect(); } catch { /* ignore */ }
+        reject(new TransportError(CONNECT_TIMEOUT_MESSAGE, { code: ERROR_CODES.TIMEOUT }));
+      }, connectTimeoutMs);
+      try {
+        const session = b.connect(String(device.address));
+        l.session = Number.isInteger(session) ? session : null;
+      } catch (err) {
+        stop();
+        reject(new TransportError(MESSAGES.CONNECT_FAILED, { code: ERROR_CODES.CONNECT_FAILED, cause: err }));
+      }
+    });
+  }
+
+  async function runOpen(b, l) {
+    const granted = await ensurePermission();
+    if (l.aborted) throw abortedError();
+    if (!granted) throw new TransportError(MESSAGES.PERMISSION_DENIED, { code: ERROR_CODES.PERMISSION_DENIED });
+    l.offs.push(on('data', (p) => {
+      if (!open || link !== l) return;
+      // {s, d}; a bare string is the legacy payload (no session).
+      const chunk = typeof p === 'string' ? p : (isOwn(l, sessionOf(p, 's')) ? p?.d : null);
+      if (typeof chunk === 'string' && chunk) receiver?.(chunk);
+    }));
+    l.offs.push(on('close', (p) => {
+      if (!open || link !== l || !isOwn(l, sessionOf(p))) return;
+      const message = typeof p?.message === 'string' && p.message ? p.message : LINK_LOST_MESSAGE;
+      fireClose(new TransportError(message, { code: ERROR_CODES.DISCONNECTED }));
+    }));
+    try {
+      await connectNative(b, l);
+    } catch (err) {
+      release(l);
+      throw err;
+    }
+    if (l.aborted) throw abortedError(); // close() ran while the "open" event was handled
+    open = true;
+    rememberDevice(device);
   }
 
   return {
@@ -165,55 +337,39 @@ export function createAndroidTransport(device, { connectTimeoutMs = 45000 } = {}
       const b = bridge();
       if (!b) throw new TransportError(MESSAGES.NOT_SUPPORTED, { code: ERROR_CODES.NOT_SUPPORTED });
       if (open) return;
+      if (link) return link.promise; // already opening: same outcome
       if (!device?.address) throw new TransportError(MESSAGES.NO_DEVICE, { code: ERROR_CODES.NO_DEVICE });
-      if (!(await ensurePermission())) {
-        throw new TransportError(MESSAGES.PERMISSION_DENIED, { code: ERROR_CODES.PERMISSION_DENIED });
-      }
       closed = false;
-      offs.push(on('data', (chunk) => {
-        if (open && typeof chunk === 'string' && chunk) receiver?.(chunk);
-      }));
-      offs.push(on('close', (p) => {
-        if (open) fireClose(new TransportError(p?.message || 'A conexão Bluetooth com o adaptador caiu.', { code: ERROR_CODES.DISCONNECTED }));
-      }));
-      try {
-        await new Promise((resolve, reject) => {
-          let offOpen = null;
-          const timer = setTimeout(() => {
-            offOpen?.();
-            try { b.disconnect(); } catch { /* ignore */ }
-            reject(new TransportError('O adaptador não respondeu ao pedido de conexão Bluetooth. Confira se ele está na tomada OBD (luz acesa) e perto do celular.', { code: ERROR_CODES.TIMEOUT }));
-          }, connectTimeoutMs);
-          offOpen = on('open', (p) => {
-            clearTimeout(timer);
-            offOpen();
-            if (p?.ok) resolve();
-            else {
-              const err = new TransportError(connectErrorMessage(p), { code: ERROR_CODES[p?.code] || ERROR_CODES.CONNECT_FAILED });
-              err.detail = p?.message || '';
-              reject(err);
-            }
-          });
-          b.connect(String(device.address));
+      const l = { session: null, aborted: false, offs: [], cancel: null, abort: null, promise: null };
+      link = l;
+      l.promise = new Promise((resolve, reject) => {
+        l.abort = () => reject(abortedError());
+        runOpen(b, l).then(resolve, (err) => {
+          if (link === l) link = null; // failed: the next open() starts over
+          reject(err);
         });
-      } catch (err) {
-        detach();
-        throw err;
-      }
-      open = true;
-      rememberDevice(device);
+      });
+      return l.promise;
     },
 
     async write(text) {
-      if (!open) throw new TransportError('A conexão com o adaptador está fechada.', { code: ERROR_CODES.DISCONNECTED });
-      bridge().write(String(text));
+      const b = bridge();
+      if (!open || !b) throw new TransportError(CLOSED_MESSAGE, { code: ERROR_CODES.DISCONNECTED });
+      b.write(String(text));
     },
 
     async close() {
       if (closed) return;
-      if (open) {
-        try { bridge()?.disconnect(); } catch { /* ignore */ }
+      const l = link;
+      if (l && !open) {
+        // close() during open(): give up at once. No timer or "open" listener is left behind,
+        // a late answer of this session is ignored and open() rejects with ABORTED.
+        l.aborted = true;
+        l.cancel?.();
+        l.abort?.();
       }
+      // Always: this also aborts a native connection attempt still in progress.
+      try { bridge()?.disconnect(); } catch { /* ignore */ }
       fireClose();
     },
 

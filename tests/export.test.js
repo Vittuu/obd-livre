@@ -36,9 +36,9 @@ describe('framesToCsv', () => {
   it('br: BOM, ";" separator, decimal comma, per-column decimals, empty cells for null', () => {
     const expected = BOM +
       'data_hora;t_s;Rotação (rpm);Temperatura do motor (°C);"Tensão; bateria (V)"\r\n' +
-      '2026-12-04 23:10:05.123;0,123;812;85,3;14,10\r\n' +
-      '2026-12-04 23:10:06.123;1,123;;0,0;13,99\r\n' +
-      '2026-12-04 23:10:07.500;2,500;1501;90,0;\r\n';
+      '04/12/2026 23:10:05;0,123;812;85,3;14,10\r\n' +
+      '04/12/2026 23:10:06;1,123;;0,0;13,99\r\n' +
+      '04/12/2026 23:10:07;2,500;1501;90,0;\r\n';
     const csv = framesToCsv(meta, frames, { variant: 'br' });
     assert.equal(csv.charCodeAt(0), 0xfeff, 'starts with the UTF-8 BOM');
     assert.equal(csv, expected);
@@ -55,6 +55,20 @@ describe('framesToCsv', () => {
     const csv = framesToCsv(meta, frames, { variant: 'intl' });
     assert.notEqual(csv.charCodeAt(0), 0xfeff, 'no BOM');
     assert.equal(csv, expected);
+  });
+
+  it('data_hora: DD/MM/AAAA HH:mm:ss for br (a date in Excel pt-BR), ISO order with ms for intl', () => {
+    const t = new Date(2026, 0, 2, 3, 4, 5, 6).getTime(); // single digits are zero padded
+    const m = { startedAt: t, columns: [{ name: 'v', unit: '' }] };
+    const br = framesToCsv(m, [[t, 1], [t + 999, 2]], { variant: 'br' }).slice(1).split('\r\n');
+    assert.deepEqual(br.slice(1, 3), ['02/01/2026 03:04:05;0,000;1', '02/01/2026 03:04:06;0,999;2']);
+    assert.match(br[1].split(';')[0], /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}:\d{2}$/, 'no milliseconds: t_s has them');
+    const intl = framesToCsv(m, [[t, 1]], { variant: 'intl' }).split('\r\n');
+    assert.equal(intl[1], '2026-01-02 03:04:05.006,0.000,1');
+    // A finite timestamp outside the Date range gives an empty cell, never a placeholder.
+    const huge = 8.64e15 + 1;
+    assert.equal(framesToCsv({ columns: [] }, [[huge]], { variant: 'br' }), `${BOM}data_hora;t_s\r\n;0,000\r\n`);
+    assert.equal(framesToCsv({ columns: [] }, [[huge]], { variant: 'intl' }), 'data_hora,t_s\r\n,0.000\r\n');
   });
 
   it('quotes fields with separators, quotes or line breaks and neutralizes formulas', () => {
@@ -207,9 +221,40 @@ describe('normalizeSessionMeta', () => {
     assert.equal('id' in m, false);
   });
 
-  it('accepts a protocol object and cleans the VIN', () => {
+  it('accepts a protocol object (name → protocol, code → protocolCode) and cleans the VIN', () => {
     const m = normalizeSessionMeta({ vehicle: { vin: ' 9zz teste0xx000001 ', protocol: { code: '6', name: 'CAN' } } }, []);
-    assert.deepEqual(m.vehicle, { label: '', vin: '9ZZTESTE0XX000001', protocol: '6' });
+    assert.deepEqual(m.vehicle, { label: '', vin: '9ZZTESTE0XX000001', protocol: 'CAN', protocolCode: '6' });
+    const codeOnly = normalizeSessionMeta({ vehicle: { protocol: { code: 'A6' } } }, []);
+    assert.deepEqual(codeOnly.vehicle, { label: '', vin: null, protocol: 'A6', protocolCode: 'A6' });
+  });
+
+  it('keeps the full protocol name (up to 100 characters)', () => {
+    const name = 'ISO 15765-4 CAN (11 bits, 500 kbps)';
+    const m = normalizeSessionMeta({ vehicle: { protocol: name } }, []);
+    assert.equal(m.vehicle.protocol, name, 'not cut at "ISO 15765-4 CAN "');
+    assert.equal('protocolCode' in m.vehicle, false, 'no code key when there is no code');
+    assert.equal(normalizeSessionMeta({ vehicle: { protocol: 'x'.repeat(150) } }, []).vehicle.protocol, 'x'.repeat(100));
+    assert.equal(normalizeSessionMeta({ vehicle: { protocol: { code: '6', name: 'y'.repeat(150) } } }, []).vehicle.protocol,
+      'y'.repeat(100));
+  });
+
+  it('keeps an optional short protocolCode', () => {
+    const vehicle = (v) => normalizeSessionMeta({ vehicle: v }, []).vehicle;
+    assert.deepEqual(vehicle({ label: 'Gol', protocol: 'ISO 15765-4 CAN (11 bits, 500 kbps)', protocolCode: ' 6 ' }),
+      { label: 'Gol', vin: null, protocol: 'ISO 15765-4 CAN (11 bits, 500 kbps)', protocolCode: '6' });
+    assert.equal(vehicle({ protocolCode: 6 }).protocolCode, '6', 'integer code becomes a string');
+    assert.deepEqual(vehicle({ protocolCode: '3' }), { label: '', vin: null, protocol: null, protocolCode: '3' });
+    assert.equal(vehicle({ protocol: { code: '6', name: 'CAN' }, protocolCode: '7' }).protocolCode, '7', 'explicit code wins');
+    for (const bad of ['', '   ', 'ISO 15765-4 CAN', null, -1, 1.5, NaN, { code: '6' }, ['6']]) {
+      assert.equal('protocolCode' in vehicle({ protocol: 'CAN', protocolCode: bad }), false, `rejects ${String(bad)}`);
+    }
+  });
+
+  it('round-trips the protocol name and code through JSON', () => {
+    const name = 'ISO 15765-4 CAN (11 bits, 500 kbps)';
+    const withCode = { ...meta, vehicle: { label: 'Gol 1.0', vin: null, protocol: name, protocolCode: '6' } };
+    const back = parseSessionJson(sessionToJson(withCode, frames));
+    assert.deepEqual(back.meta.vehicle, { label: 'Gol 1.0', vin: null, protocol: name, protocolCode: '6' });
   });
 });
 

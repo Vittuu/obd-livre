@@ -7,8 +7,9 @@
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
-    <!-- WebView blocks https loads without it, even for pages served from the APK. The app never
-         uses the network: MainActivity answers 403 to every host except the bundled pages. -->
+    <!-- WebView blocks https loads without it, even for pages served from the APK. The WebView
+         never loads anything from the network: MainActivity answers 403 to every host except the
+         bundled pages. Only the optional sync (NetBridge) reaches the server the user typed in. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
@@ -19,7 +20,17 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
+        android:usesCleartextTraffic="true"
         android:theme="@style/AppTheme">
+
+        <!-- Privacy: the WebView sends no usage metrics to Google and makes no Safe Browsing
+             lookups (it only shows the pages bundled in the APK; every other host is blocked). -->
+        <meta-data
+            android:name="android.webkit.WebView.MetricsOptOut"
+            android:value="true" />
+        <meta-data
+            android:name="android.webkit.WebView.EnableSafeBrowsing"
+            android:value="false" />
 
         <activity
             android:name=".MainActivity"
