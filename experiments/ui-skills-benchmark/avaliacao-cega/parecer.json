@@ -1,0 +1,300 @@
+{
+  "avaliacao": "cega",
+  "escopo": "experiments/ui-skills-benchmark/apresentacao/pacote-cego",
+  "gerado": "2026-12-06",
+  "rubricaCongeladaAntesDeVerSaidas": true,
+  "rubrica": {
+    "arquivo": "rubrica.md",
+    "commitDaRubrica": "80a95a3",
+    "prioridade": [
+      {
+        "id": "P1",
+        "peso": "decisivo",
+        "nome": "Compreensão da tarefa: conectar, ler, falhas"
+      },
+      {
+        "id": "P2",
+        "peso": "muito alto",
+        "nome": "Hierarquia e legibilidade"
+      },
+      {
+        "id": "P3",
+        "peso": "alto",
+        "nome": "Adaptação e densidade em celular 390x844"
+      },
+      {
+        "id": "P4",
+        "peso": "alto",
+        "nome": "Clareza e consistência dos estados carregando, vazio, erro e detalhe"
+      },
+      {
+        "id": "P5",
+        "peso": "médio",
+        "nome": "Acabamento e adequação a uma ferramenta de diagnóstico"
+      }
+    ]
+  },
+  "recomendacao": {
+    "letra": "G",
+    "motivos": [
+      "Única letra que mostra, dentro dos 1000 px do desktop, status de conexão e leitura, os quatro valores, cinco das seis linhas do histórico e as duas falhas (capturas/G/desktop-1440x1000-dados.png).",
+      "O detalhe da falha abre dentro da coluna direita sem deslocar leitura nem histórico (capturas/G/desktop-1440x1000-dados-com-detalhe.png), enquanto A, B, E, F e H aparecem roladas no mesmo cenário.",
+      "Em celular entrega os quatro valores inteiros acima da dobra (capturas/G/mobile-390x844-dados.png, y 610-810).",
+      "Estados com código visual próprio: erro em caixa rosa com ícone e botão vermelho; chips de falha distinguem CONFIRMADA sólido de PENDENTE contornado, sem depender só de cor."
+    ]
+  },
+  "segundaOpcao": {
+    "letra": "H",
+    "motivos": [
+      "Página inteira em celular com 1662 px, a menor das oito e menor que a base (1726 px), com todo o conteúdo obrigatório presente.",
+      "Único carregando com esqueleto no formato dos cards e das linhas de falha; único vazio com texto próprio em vez da mesma caixa com outra frase.",
+      "Detalhe da falha com os nove campos em grade de quatro colunas e aviso de não-reparo em caixa âmbar com ícone, o mais legível do conjunto.",
+      "Ressalva: removido o seletor de cenário do topo, que não existe no app real, H disputaria o primeiro lugar com G."
+    ]
+  },
+  "ranking": [
+    {
+      "posicao": 1,
+      "letras": ["G"],
+      "empate": false,
+      "razao": "Entrega a tarefa inteira no desktop e os quatro valores acima da dobra no celular, com estados distintos e detalhe que não desloca a tela."
+    },
+    {
+      "posicao": 2,
+      "letras": ["H"],
+      "empate": false,
+      "razao": "Melhor economia vertical em celular e os estados mais bem diferenciados; perde por abrir a página com o instrumento do experimento e deixar as falhas fora da dobra no desktop."
+    },
+    {
+      "posicao": 3,
+      "letras": ["D"],
+      "empate": false,
+      "razao": "Desktop mais completo depois de E e o melhor enquadramento do instrumento; perde em celular, onde só dois valores sobem acima da dobra."
+    },
+    {
+      "posicao": 4,
+      "letras": ["E", "C", "B"],
+      "empate": true,
+      "razao": "Cada uma lidera um eixo diferente e falha noutro: E tem o melhor desktop e afunda no celular; C tem a melhor escrita para o público e afunda no celular; B é a mais fraca em hierarquia de desktop e é a única que mantém as quatro grandezas dos seis instantes legíveis em 390 px sem gesto. A evidência visual não as ordena com segurança."
+    },
+    {
+      "posicao": 7,
+      "letras": ["F"],
+      "empate": false,
+      "razao": "Boa densidade em celular e bom agrupamento, anulados pelo erro que usa o mesmo código visual do aviso de rotina e pela cor aplicada a valores sem regra de estado."
+    },
+    {
+      "posicao": 8,
+      "letras": ["A"],
+      "empate": false,
+      "razao": "Pior densidade em celular das oito e estados que só se distinguem pelo texto; o cuidado tipográfico não compensa nenhum dos dois."
+    }
+  ],
+  "achadosPorLetra": {
+    "A": {
+      "pontosFortes": [
+        "Hierarquia de título bem construída, com título, veículo e seção de conexão encadeados (capturas/A/desktop-1440x1000-dados.png, y 225-295).",
+        "Histórico em celular vira cartão por instante, com as quatro grandezas legíveis sem gesto nenhum (capturas/A/mobile-390x844-pagina-inteira.png, y 1080-1560).",
+        "Única hierarquia de ação correta do conjunto: Pausar leitura é o botão primário e Desconectar adaptador o secundário (y 525-570)."
+      ],
+      "problemaMaisRelevante": "Em celular os primeiros ~280 px são o seletor de cenário e o parágrafo de ?cenario=..., e nenhum valor do motor cabe acima da dobra (capturas/A/mobile-390x844-dados.png); a página inteira em celular tem 2784 px, 61% mais alta que a base.",
+      "outrosAchados": [
+        "O erro é uma caixa cinza sem ícone e sem cor de alerta, com botão de recuperação verde, idêntica em forma às caixas de carregando e vazio (capturas/A/desktop-1440x1000-erro.png, y 720-870).",
+        "O valor da tensão sai com a vírgula separada dos dígitos, 13 , 8 (card de tensão em desktop, y 805).",
+        "Em celular o parágrafo das seis amostras quebra em coluna estreitíssima, ocupando seis linhas (mobile-390x844-pagina-inteira.png, y 975-1060)."
+      ],
+      "adequacaoAoProduto": "Baixa, por uso e não por gosto: acabamento de peça editorial para um contexto de leitura rápida no celular dentro de um carro.",
+      "melhorarPrimeiro": "Mover o bloco de cenário para o rodapé e subir a leitura do motor para logo depois do status; depois, dar ao erro cor e ícone próprios."
+    },
+    "B": {
+      "pontosFortes": [
+        "Única do conjunto cujo histórico em celular mantém as quatro grandezas dos seis instantes em 390 px sem rolagem horizontal, abreviando cabeçalhos para Hora, rpm, km/h, °C, V (capturas/B/mobile-390x844-pagina-inteira.png, y 955-1230).",
+        "Card de conexão na ordem da tarefa: situações primeiro, veículo e adaptador depois (desktop, y 205-330).",
+        "Aviso de demonstração com ícone, caixa e barra lateral (desktop, y 75-115); seletor de cenário no fim da página."
+      ],
+      "problemaMaisRelevante": "No desktop usa coluna de ~960 px centrada em 1440 e empilha tudo: as Falhas registradas aparecem só como título cortado na borda inferior (capturas/B/desktop-1440x1000-dados.png, y 995).",
+      "outrosAchados": [
+        "Em celular os quatro valores ficam em coluna única e a tensão é cortada pela dobra (capturas/B/mobile-390x844-dados.png, y 600-844).",
+        "Na caixa de erro vermelha o botão Tentar de novo é teal, a mesma cor usada como realce positivo em Conectado (folhas-contato/estado-erro-mobile.png, quadro B)."
+      ],
+      "adequacaoAoProduto": "Boa: sóbria, escura por respeitar o tema do sistema, sem inventar nada; falta aproveitamento de espaço.",
+      "melhorarPrimeiro": "Pôr leitura e falhas lado a lado no desktop e passar os quatro valores a 2x2 no celular."
+    },
+    "C": {
+      "pontosFortes": [
+        "Melhor escrita para o público: frases em linguagem de dono de carro sob cada seção (capturas/C/desktop-1440x1000-dados.png, y 497 nas duas colunas).",
+        "Aviso de demonstração mais inequívoco das oito: etiqueta DEMONSTRAÇÃO em âmbar sólido sobre faixa amarela com borda esquerda grossa (y 137-182).",
+        "Enquadra o instrumento como instrumento: seletor no rodapé, em caixa tracejada, com a legenda de que não faz parte do aplicativo (desktop-1440x1000-pagina-inteira.png, y 1210-1365)."
+      ],
+      "problemaMaisRelevante": "Em celular nenhum valor do motor aparece acima da dobra: os 844 px terminam na linha de rótulos (capturas/C/mobile-390x844-dados.png), porque o topo gasta ~690 px com subtítulo, aviso de três linhas e card de conexão de quatro campos mais dois botões de largura total.",
+      "outrosAchados": [
+        "No desktop a coluna direita termina em y 745 e fica vazia até y 1170, cerca de 425 por 440 px sem nada, enquanto o histórico está numa coluna de ~610 px (desktop-1440x1000-pagina-inteira.png).",
+        "Na tabela de histórico em celular a coluna Velocidade é cortada no meio do caractere, com zeros pela metade na borda direita (mobile-390x844-pagina-inteira.png, y 1030-1250).",
+        "Página inteira em celular com 2299 px, a segunda mais alta do conjunto."
+      ],
+      "adequacaoAoProduto": "Alta na intenção, média na execução: a escrita é a mais próxima do público certo, a ocupação de tela é a que menos serve ao celular.",
+      "melhorarPrimeiro": "Encurtar o topo em celular e pôr os dois botões lado a lado, para que a grade de valores suba acima da dobra."
+    },
+    "D": {
+      "pontosFortes": [
+        "Única que mostra as seis linhas do histórico e as duas falhas ao mesmo tempo em 1440x1000 (capturas/D/desktop-1440x1000-dados.png: aviso y 20-65, conexão y 175-385, valores y 480-615, histórico y 690-985, falhas y 480-610).",
+        "Linha mais recente do histórico em negrito (mobile-390x844-pagina-inteira.png, y 1300).",
+        "Seletor de cenário no rodapé dentro de caixa tracejada, marcado como algo que não pertence ao app (y 1620-1760)."
+      ],
+      "problemaMaisRelevante": "A coluna direita que resolve as falhas cria o maior vazio do desktop: o card termina em y 635 e a coluna segue vazia até o fim da tela, ~360 por ~500 px.",
+      "outrosAchados": [
+        "Em celular só dois dos quatro valores sobem acima da dobra, porque o card de conexão gasta cerca de 400 px empilhando veículo, adaptador e dois chips em linhas separadas (capturas/D/mobile-390x844-dados.png, y 690-800).",
+        "Conectado e Lendo são dois chips azuis idênticos e a mesma moldura serve a Pausada no erro; o botão Tentar de novo fica em rosa claro, o elemento de menor presença da caixa de erro (folhas-contato/estado-erro-mobile.png, quadro D)."
+      ],
+      "adequacaoAoProduto": "Alta: sóbria, densa e tratando o seletor como aparato de teste.",
+      "melhorarPrimeiro": "Compactar o card de conexão em celular para que os quatro valores subam; no desktop, deixar o histórico ocupar a largura liberada."
+    },
+    "E": {
+      "pontosFortes": [
+        "Melhor aproveitamento de desktop: única que usa de fato os 1440 px, com barra lateral e coluna principal, cabendo conexão, quatro valores, seis linhas do histórico e as duas falhas em 1000 px (capturas/E/desktop-1440x1000-dados.png, falhas em y 860-990).",
+        "Página inteira em desktop com 1163 px, a mais curta das oito.",
+        "Estados de conexão e leitura com ícone além de cor (y 335-415) e chips de falha distinguindo CONFIRMADA de PENDENTE."
+      ],
+      "problemaMaisRelevante": "Em celular a barra lateral desce e o card Cenário de demonstração ocupa a segunda posição da página, antes da leitura do motor: nenhum valor aparece acima da dobra (capturas/E/mobile-390x844-dados.png); a leitura do motor só começa em y 830 da página inteira.",
+      "outrosAchados": [
+        "Valor da tensão com a vírgula destacada dos dígitos, 13 , 8, em desktop (y 305) e em celular (y 1040 da página inteira).",
+        "Histórico em celular rola na horizontal sem aviso em texto (mobile-390x844-pagina-inteira.png)."
+      ],
+      "adequacaoAoProduto": "Alta no desktop, baixa no celular, que é o uso real.",
+      "melhorarPrimeiro": "Mandar o card de cenário para o fim da página em celular; só essa mudança de ordem levaria E ao grupo da frente."
+    },
+    "F": {
+      "pontosFortes": [
+        "Entrega os quatro valores acima da dobra em celular dentro de um único painel escuro que agrupa conexão e leitura (capturas/F/mobile-390x844-dados.png, y 610-800).",
+        "A mais explícita sobre o aparato: o seletor é um instrumento do protótipo, não do aplicativo (capturas/F/desktop-1440x1000-erro.png, y 860).",
+        "Situação das falhas marcada por forma além de cor: círculo preenchido para Confirmada, vazado para Pendente (mobile-390x844-pagina-inteira.png, y 1355 e 1465)."
+      ],
+      "problemaMaisRelevante": "O erro não se lê como erro: usa a mesma barra âmbar à esquerda que marca o aviso de demonstração na mesma tela (capturas/F/desktop-1440x1000-erro.png, comparar y 95-120 com y 345-465), e o botão Tentar de novo é branco, sem destaque.",
+      "outrosAchados": [
+        "Cor aplicada a valores sem regra visível de estado: o 0 de velocidade em vermelho/rosa e 13,8 em azul claro, enquanto 850 e 88 ficam brancos (desktop, y 400-450); o mesmo 0 é branco em celular (y 660).",
+        "Desperdício de área: no painel escuro do desktop a faixa entre o topo e a linha de valores fica vazia por cerca de 200 px (y 160-350), e no erro a metade direita do painel fica em branco."
+      ],
+      "adequacaoAoProduto": "Média: o tom serifado e editorial é coerente consigo mesmo, mas numerais de texto e cor decorativa puxam a tela para longe de um instrumento.",
+      "melhorarPrimeiro": "Dar ao erro um código visual próprio, diferente do aviso de demonstração."
+    },
+    "G": {
+      "pontosFortes": [
+        "Tarefa inteira visível no desktop: status e botões, quatro valores em 2x2, cinco das seis linhas do histórico e as duas falhas na coluna direita (capturas/G/desktop-1440x1000-dados.png).",
+        "Detalhe da falha abre dentro da coluna direita sem deslocar nada, com a falha selecionada marcada por anel azul (desktop-1440x1000-dados-com-detalhe.png, y 650-1000).",
+        "Quatro valores inteiros acima da dobra em celular (mobile-390x844-dados.png, y 610-810).",
+        "Card de conexão com as duas situações primeiro e em corpo grande, veículo e adaptador abaixo (desktop, y 240-350).",
+        "Instrução explícita de que a tabela rola para o lado em celular (mobile-390x844-dados.png, y 905)."
+      ],
+      "problemaMaisRelevante": "Em celular duas das quatro grandezas do histórico só aparecem com gesto: a tabela mostra HORA, ROTAÇÃO e VELOCIDADE e deixa temperatura e tensão fora da área (mobile-390x844-pagina-inteira.png, y 940-1050). É conforme ao briefing e o aviso atenua, mas A e B entregam as quatro colunas sem gesto.",
+      "outrosAchados": [
+        "Coluna direita do desktop termina em y 650 e fica vazia até o fim da tela, enquanto o histórico está numa coluna de ~590 px (folhas-contato/G-pagina-inteira.png).",
+        "Nota de evidência, não defeito de G: a captura mobile-390x844-pagina-inteira.png tem artefato de montagem, com a página recomeçando do cabeçalho depois de Falhas registradas (y 1290); a página inteira de desktop saiu com 1440 px de largura contra 1425 px das demais. A continuidade da página inteira de G em celular não foi julgada."
+      ],
+      "adequacaoAoProduto": "A mais alta do conjunto: sóbria, clara, sem linguagem de vitrine, com a pergunta sobre falhas no campo de visão.",
+      "melhorarPrimeiro": "O histórico em celular: cabeçalhos abreviados como os de B, ou cartão por instante como o de A."
+    },
+    "H": {
+      "pontosFortes": [
+        "Página inteira em celular com 1662 px, a menor das oito e menor que a base, com todo o conteúdo obrigatório presente (mobile-390x844-pagina-inteira.png).",
+        "Único carregando com esqueleto no formato dos cards de valor e das linhas de falha (folhas-contato/estado-carregando-desktop.png e estado-carregando-mobile.png, quadro H).",
+        "Vazio com texto centrado e segunda linha própria, em vez da mesma caixa com outra frase (estado-vazio-desktop.png, quadro H).",
+        "Detalhe da falha com nove campos em grade de quatro colunas e aviso de não-reparo em caixa âmbar com ícone (desktop-1440x1000-dados-com-detalhe.png, y 660-825).",
+        "Cabeçalho escuro resolve a primeira pergunta sem rolar: título, veículo, adaptador, duas situações e dois botões num bloco só (desktop, y 95-255)."
+      ],
+      "problemaMaisRelevante": "O instrumento do experimento abre a página nos dois tamanhos: faixa de seletor e parágrafo de ?cenario=... antes do título principal no desktop (y 20-85) e nos primeiros ~190 px em celular (mobile-390x844-dados.png).",
+      "outrosAchados": [
+        "No desktop as falhas ficam fora da dobra: Falhas registradas só aparece na captura rolada (desktop-1440x1000-dados-com-detalhe.png, y 310).",
+        "Em celular o histórico rola na horizontal sem aviso em texto, só com a barra de rolagem visível na borda direita (mobile-390x844-pagina-inteira.png, y 820-1180)."
+      ],
+      "adequacaoAoProduto": "Alta: é a que melhor respeita o tempo e a tela de quem está no carro.",
+      "melhorarPrimeiro": "Mover a faixa de cenário para o rodapé; feito isso, subir as falhas para o campo de visão do desktop."
+    }
+  },
+  "medicaoPropria": {
+    "descricao": "Altura em pixels das capturas de página inteira, lida do cabeçalho PNG de cada arquivo do pacote.",
+    "paginaInteiraDesktopPx": {
+      "E": 1163, "D": 1199, "H": 1316, "G": 1339, "B": 1507, "C": 1509,
+      "referenciaBase": 1541, "F": 1658, "A": 1735
+    },
+    "paginaInteiraMobilePx": {
+      "H": 1662, "referenciaBase": 1726, "B": 1883, "F": 1892, "G": 1923,
+      "D": 1970, "E": 2155, "C": 2299, "A": 2784
+    },
+    "notaSobreG": "A altura de 1923 px da página inteira de G em celular inclui o trecho repetido pelo artefato de montagem; não é comparável às demais.",
+    "valoresDoMotorInteirosAcimaDaDobraEmCelular": {
+      "H": 4, "G": 4, "F": 4, "B": 3, "D": 2, "A": 0, "C": 0, "E": 0
+    },
+    "quatroGrandezasDoHistoricoLegiveisEm390pxSemGesto": {
+      "A": true, "B": true, "C": false, "D": false,
+      "E": false, "F": false, "G": false, "H": false
+    }
+  },
+  "evidenciasInspecionadas": {
+    "texto": [
+      "ARQUIVOS-DO-PACOTE.txt",
+      "LEIA-ME.md",
+      "BRIEFING.md",
+      "dados-funcionais.json"
+    ],
+    "capturasOriginais": [
+      "capturas/referencia-base/desktop-1440x1000-dados.png",
+      "capturas/referencia-base/mobile-390x844-dados.png",
+      "capturas/A/desktop-1440x1000-dados.png",
+      "capturas/A/mobile-390x844-dados.png",
+      "capturas/A/desktop-1440x1000-erro.png",
+      "capturas/A/desktop-1440x1000-pagina-inteira.png",
+      "capturas/B/desktop-1440x1000-dados.png",
+      "capturas/B/mobile-390x844-dados.png",
+      "capturas/B/mobile-390x844-pagina-inteira.png",
+      "capturas/C/desktop-1440x1000-dados.png",
+      "capturas/C/mobile-390x844-dados.png",
+      "capturas/C/desktop-1440x1000-pagina-inteira.png",
+      "capturas/C/mobile-390x844-pagina-inteira.png",
+      "capturas/D/desktop-1440x1000-dados.png",
+      "capturas/D/mobile-390x844-dados.png",
+      "capturas/D/mobile-390x844-pagina-inteira.png",
+      "capturas/E/desktop-1440x1000-dados.png",
+      "capturas/E/mobile-390x844-dados.png",
+      "capturas/E/mobile-390x844-pagina-inteira.png",
+      "capturas/F/desktop-1440x1000-dados.png",
+      "capturas/F/mobile-390x844-dados.png",
+      "capturas/F/desktop-1440x1000-erro.png",
+      "capturas/F/mobile-390x844-pagina-inteira.png",
+      "capturas/G/desktop-1440x1000-dados.png",
+      "capturas/G/mobile-390x844-dados.png",
+      "capturas/G/desktop-1440x1000-dados-com-detalhe.png",
+      "capturas/G/mobile-390x844-pagina-inteira.png",
+      "capturas/H/desktop-1440x1000-dados.png",
+      "capturas/H/mobile-390x844-dados.png",
+      "capturas/H/desktop-1440x1000-dados-com-detalhe.png",
+      "capturas/H/mobile-390x844-pagina-inteira.png"
+    ],
+    "folhasDeContato": [
+      "folhas-contato/estado-dados-desktop.png",
+      "folhas-contato/estado-carregando-desktop.png",
+      "folhas-contato/estado-vazio-desktop.png",
+      "folhas-contato/estado-erro-desktop.png",
+      "folhas-contato/estado-dados-com-detalhe-desktop.png",
+      "folhas-contato/estado-dados-mobile.png",
+      "folhas-contato/estado-carregando-mobile.png",
+      "folhas-contato/estado-erro-mobile.png",
+      "folhas-contato/estado-dados-com-detalhe-mobile.png",
+      "folhas-contato/A-pagina-inteira.png",
+      "folhas-contato/G-pagina-inteira.png"
+    ],
+    "totalImagensAbertas": 42
+  },
+  "limitacoes": [
+    "Uma execução por letra: teste comparativo único, sem repetição; a diferença entre duas posições vizinhas pode ser menor que a variação entre duas execuções.",
+    "Mesmo agente e mesmo modelo nas oito, mas o esforço só foi confirmado em três ensaios; não se pode afirmar que foi uniforme.",
+    "Passadas de edição e revisão variaram de quatro a oito por fluxo e não foram niveladas; parte da diferença de acabamento pode ser orçamento.",
+    "Ambiente de captura em modo escuro: letras que respeitam o tema do sistema aparecem escuras e as que fixam claro aparecem claras; tema não foi premiado nem penalizado.",
+    "A captura de página inteira de G em celular tem artefato de montagem e não foi usada para julgar continuidade; a de desktop de G saiu com 1440 px de largura contra 1425 px das demais.",
+    "Nenhum teste interativo do avaliador: não foram abertas implementações, não se rodou navegador nem teste. Não estão verificados ordem de foco, semântica, nome acessível, teclado, animação, prefers-reduced-motion, contraste WCAG medido, leitor de tela, console limpo ou funcionamento de controles. Contraste é citado apenas como aparente na imagem.",
+    "Resultados funcionais são reportados pelo pacote, não observados: as oito passaram 214 de 214 checagens, com conteúdo obrigatório completo e sem conteúdo inventado; nenhuma diferença deste ranking vem de resultado funcional.",
+    "Defeito herdado do briefing, não descontado de ninguém: o aviso fixo diz que nenhum veículo está conectado enquanto a situação simulada diz Conectado; a contradição aparece igual nas oito.",
+    "Capturas estáticas não cobrem transições, toque real, alvo de toque sob o dedo nem leitura sob sol; o julgamento sobre uso dentro de um carro é inferência a partir de densidade e corpo de texto.",
+    "O resultado vale para esta tela de diagnóstico, neste briefing, com este conteúdo obrigatório; não se generaliza para outros tipos de produto.",
+    "Integridade do processo cego: rubrica fixada e commitada antes de abrir qualquer imagem; nenhum arquivo fora da lista fechada do pacote foi lido; nenhuma busca na internet; nenhum palpite registrado sobre ferramenta ou sobre qual letra é o controle. Ressalva: a pasta do pacote não existia no espaço de trabalho e foi localizada por um comando de inspeção do repositório cuja saída incluiu nomes de ramos dos ensaios, vistos sem intenção; eles não contêm o mapeamento letra para origem, não foram usados e não são reproduzidos. Em seguida só a pasta do pacote foi copiada para área temporária e os 145 arquivos foram conferidos contra os hashes de ARQUIVOS-DO-PACOTE.txt."
+  ]
+}
