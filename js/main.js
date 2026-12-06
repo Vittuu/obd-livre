@@ -16,7 +16,8 @@ import { requestBleTransport } from './transport/ble.js';
 import { createSimTransport } from './transport/sim.js';
 import {
   isAndroidApp, createAndroidTransport, lastDevice, bluetoothStatus, backgroundStatus,
-  startBackgroundRecording, stopBackgroundRecording, ensureNotificationPermission, onAppVisibility,
+  startBackgroundRecording, stopBackgroundRecording, confirmBackgroundRecording,
+  ensureNotificationPermission, onAppVisibility, onBackgroundState,
 } from './transport/android.js';
 import { friendlyError } from './transport/util.js';
 import { pickPairedDevice } from './ui/device-picker.js';
@@ -57,6 +58,16 @@ const AUTO_SYNC_EVERY_MS = 2 * 60 * 1000;
  */
 export const COUNTER_PIDS = [0x31, 0xA6];
 const BITMAP_PIDS = new Set([0x00, 0x20, 0x40, 0x60, 0x80, 0xA0, 0xC0, 0xE0]);
+/**
+ * How long the recording with the screen off is held after the car stopped answering, waiting for
+ * it to answer again (App#startBackgroundGrace). A transient read error is recovered in seconds;
+ * past this, the ignition really was switched off and there is nothing left to collect.
+ */
+const BG_GRACE_MS = 2 * 60 * 1000;
+/** How long the page waits for the service to confirm it reached the foreground. */
+const BG_CONFIRM_MS = 4000;
+/** The only thing the user can do when the service is not up: the kilometres depend on it. */
+const SCREEN_ON_WARNING = 'Não foi possível seguir gravando com a tela apagada. Deixe a tela ligada até o fim da viagem (Ajustes → Manter a tela ligada), senão os quilômetros rodados não entram no cálculo do consumo.';
 const HISTORY_MS = 10 * 60 * 1000;
 const STALE_MS = 15000;
 
@@ -258,6 +269,12 @@ export class App extends Emitter {
     /** Generation of the background recording: a drive that ends makes an older start give up. */
     this._bgGen = 0;
     this._bgWarned = false;
+    /** True while the service is held waiting for the car to answer again (startBackgroundGrace). */
+    this._bgGrace = false;
+    this._bgGraceTimer = null;
+    /** Grace window and confirmation deadline, in ms (the tests shorten them). */
+    this.bgGraceMs = BG_GRACE_MS;
+    this.bgConfirmMs = BG_CONFIRM_MS;
     this.installPrompt = null;
     this.updateReady = false;
     this.views = new Map();
@@ -593,6 +610,11 @@ export class App extends Emitter {
     // switched off) and come back to "connected" by itself when samples flow again (onSample).
     if (this.status === 'connected') {
       this.ecuLost = true;
+      // Nothing here tells a transient read error from the ignition being switched off for good —
+      // only time does. So the drive ends right away (the common case), but the recording with the
+      // screen off is held for a while: the poller is still retrying, and if the car answers again
+      // the rest of the route is collected instead of being lost (see startBackgroundGrace).
+      this.startBackgroundGrace();
       this.endDrive(); // ignition off: the drive is over (a new one starts when the car answers again)
       this.setStatus('no-ecu', `A central do carro parou de responder. O app continua tentando e volta sozinho quando ela responder. (${err?.message || err?.code || 'sem resposta'})`);
       toast('O carro parou de responder. Se a ignição foi desligada, é normal: o app volta sozinho quando ela for ligada.', { type: 'warn', ms: 8000 });
@@ -653,6 +675,7 @@ export class App extends Emitter {
 
   cleanupLink() {
     this.ecuLost = false;
+    this.endBackgroundGrace(); // no link left: there is no recovery to wait for
     this.poller = null;
     this.obd = null;
     this.elm = null;
@@ -717,6 +740,9 @@ export class App extends Emitter {
       this.ecuLost = false;
       this.setStatus('connected', this.initResult?.protocol?.name || '');
       this.beginDrive();
+      // After beginDrive: the new drive already holds the service, which never came down (so there
+      // is no start from the background for Android to refuse).
+      this.endBackgroundGrace();
       toast('O carro voltou a responder.', { type: 'ok' });
     }
     for (const [pid, v] of values) {
@@ -1136,7 +1162,11 @@ export class App extends Emitter {
    * (browser, tests) there is no bridge and this does nothing.
    */
   updateBackgroundRecording() {
-    const want = !!(this.drive || this.recording);
+    // `_bgGrace`: the car stopped answering and may come back in seconds, so the service is held
+    // instead of being dropped and started again from the background, which Android 12+ refuses
+    // (see startBackgroundGrace). Tied to `ecuLost`, it can only hold a service that is already
+    // up — never put one up, as there would be nothing to collect.
+    const want = !!(this.drive || this.recording || (this._bgGrace && this.ecuLost));
     if (want === this._bgWanted) return;
     this._bgWanted = want;
     const gen = ++this._bgGen;
@@ -1151,6 +1181,10 @@ export class App extends Emitter {
    * Asks for the notification permission at the moment it is needed (the first drive, never when
    * the app opens) and puts the service up. Nothing here can stop the drive: refused, the app goes
    * on exactly as before (screen on) and says so once.
+   *
+   * The start being accepted is not the service being up: the promotion to the foreground happens
+   * later and can still fail. So the user is only told the phone can be put away once the Java
+   * side reports the service really is holding the process (confirmBackgroundRecording).
    * @param {number} gen generation of updateBackgroundRecording that asked for it
    */
   async enableBackgroundRecording(gen) {
@@ -1160,7 +1194,14 @@ export class App extends Emitter {
     const r = startBackgroundRecording();
     if (!r.ok) {
       this.log('error', `Gravação com a tela apagada: ${r.message}`);
-      this.warnBackgroundOnce('Não foi possível seguir gravando com a tela apagada. Deixe a tela ligada até o fim da viagem (Ajustes → Manter a tela ligada), senão os quilômetros rodados não entram no cálculo do consumo.');
+      this.warnBackgroundOnce(SCREEN_ON_WARNING);
+      return;
+    }
+    const running = await confirmBackgroundRecording({ timeoutMs: this.bgConfirmMs });
+    if (gen !== this._bgGen) return; // the drive ended while the service was coming up
+    if (!running) {
+      this.log('error', 'Gravação com a tela apagada: o serviço não chegou ao primeiro plano.');
+      this.warnBackgroundOnce(SCREEN_ON_WARNING);
       return;
     }
     this.log('info', 'Gravando com a tela apagada: pode guardar o celular.');
@@ -1168,6 +1209,64 @@ export class App extends Emitter {
       this.log('error', 'Gravação com a tela apagada: sem permissão para mostrar a notificação.');
       this.warnBackgroundOnce('O app vai gravar com a tela apagada, mas sem o aviso na barra de notificações: a permissão foi negada. Para ver o aviso, libere as notificações nas configurações do app.');
     }
+  }
+
+  /**
+   * The service really went up or came down, as the Java side reports it ("background-state").
+   * Android can also stop it in the middle of the drive, and the page is the only one that can
+   * tell the user what to do about it: what the page asked for would go on saying all is well.
+   * @param {boolean} running
+   */
+  onBackgroundState(running) {
+    // Not wanted: this is the stop the page itself asked for. Up all the same: an event left over
+    // from the stop of the previous drive, which the state asked for right now settles.
+    if (running || !this._bgWanted || backgroundStatus().running) return;
+    this.log('error', 'Gravação com a tela apagada: o Android derrubou o serviço.');
+    this.warnBackgroundOnce('O app parou de gravar com a tela apagada. Deixe a tela ligada até o fim da viagem (Ajustes → Manter a tela ligada), senão os quilômetros rodados não entram no cálculo do consumo.');
+  }
+
+  /**
+   * Back in the foreground: a service that should be up and is not can be started now, which is
+   * the only moment Android 12+ allows it. Nothing to do when the state already agrees.
+   */
+  retryBackgroundRecording() {
+    if (!this._bgWanted) return;
+    const st = backgroundStatus();
+    if (!st.supported || st.running) return;
+    this.enableBackgroundRecording(++this._bgGen);
+  }
+
+  /**
+   * Holds the recording with the screen off while the car may answer again. onPollError cannot
+   * tell a transient read error from the ignition being switched off, and ends the drive either
+   * way; the poller keeps retrying, so the service (and with it the page's reading loop) is kept
+   * up for `bgGraceMs`. A recovery inside the window costs nothing: the service never came down,
+   * so there is no start from the background for Android to refuse, and the rest of the route is
+   * measured. Past the window the ignition really was switched off: the wake lock is let go.
+   */
+  startBackgroundGrace() {
+    if (!this._bgWanted) return; // nothing up to hold (and this must never put one up)
+    this._bgGrace = true;
+    if (this._bgGraceTimer != null) clearTimeout(this._bgGraceTimer);
+    const t = setTimeout(() => {
+      if (this._bgGrace && !this.drive && !this.recording) {
+        this.log('info', 'A central do carro não voltou a responder: nada mais a gravar com a tela apagada.');
+      }
+      this.endBackgroundGrace();
+    }, this.bgGraceMs);
+    t?.unref?.(); // an open window must not keep the process alive on its own
+    this._bgGraceTimer = t;
+  }
+
+  /** Ends the grace window (the car answered, the link dropped, or the time ran out). */
+  endBackgroundGrace() {
+    if (this._bgGraceTimer != null) {
+      clearTimeout(this._bgGraceTimer);
+      this._bgGraceTimer = null;
+    }
+    if (!this._bgGrace) return;
+    this._bgGrace = false;
+    this.updateBackgroundRecording();
   }
 
   /** One warning per app run: being told again does not give the user anything new to do. */
@@ -1302,9 +1401,16 @@ function boot() {
     // visibilitychange above never fires: this is the only cue that the app went to the background.
     onAppVisibility((visible) => {
       app.updateWakeLock();
-      if (visible) app.autoSync();
-      else app.saveTrip(); // the system may kill the app while it is in the background
+      if (visible) {
+        app.autoSync();
+        // Coming back to the front is the only moment Android 12+ allows the service to be
+        // started: a drive left without it (the ignition switched on again away from the app)
+        // gets it back now.
+        app.retryBackgroundRecording();
+      } else app.saveTrip(); // the system may kill the app while it is in the background
     });
+    // The real state of the service, which can fail to come up or be stopped by the system later.
+    onBackgroundState((running) => app.onBackgroundState(running));
     return;
   }
   try {

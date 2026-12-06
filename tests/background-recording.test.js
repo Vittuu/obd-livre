@@ -6,14 +6,16 @@
 //    (PID 0x31) advancing all the while: this is the chain that ends in coverage under 0.5 and a
 //    km/L the API cannot answer.
 // 2. The native background recording itself (js/transport/android.js + App), against a fake
-//    window.AndroidBackground that behaves like the Java bridge: start() puts the foreground
-//    service up, requestNotifications() answers with window.__obdNative("notifications", {granted}).
+//    window.AndroidBackground that behaves like the Java bridge: start() asks for the foreground
+//    service and the promotion that follows reports the real state as
+//    window.__obdNative("background-state", {running}), requestNotifications() answers with
+//    window.__obdNative("notifications", {granted}).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { App } from '../js/main.js';
 import {
-  backgroundStatus, startBackgroundRecording, stopBackgroundRecording,
-  ensureNotificationPermission, onAppVisibility,
+  backgroundStatus, startBackgroundRecording, stopBackgroundRecording, confirmBackgroundRecording,
+  ensureNotificationPermission, onAppVisibility, onBackgroundState,
 } from '../js/transport/android.js';
 import { saveSyncConfig } from '../js/data/sync.js';
 
@@ -31,8 +33,14 @@ let clock = T0;
 
 /** Native event, delivered asynchronously like evaluateJavascript does. */
 const emit = (type, payload) => setTimeout(() => globalThis.__obdNative?.(type, payload), 1);
-/** Lets the pending promises and native events of a call settle. */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
+/**
+ * Lets the pending promises and native events of a call settle. Several turns of the event loop,
+ * not one wait: a native event can start the next step (the service being promoted answers the
+ * start, which answers a permission request), and each turn moves the chain one step on.
+ */
+const settle = async (turns = 12) => {
+  for (let i = 0; i < turns; i++) await new Promise((resolve) => setTimeout(resolve, 2));
+};
 
 test.beforeEach(() => {
   store.clear();
@@ -43,8 +51,10 @@ test.beforeEach(() => {
 test.afterEach(() => { Date.now = realNow; });
 
 /**
- * Fake window.AndroidBackground. `allowStart` false = Android refused the foreground service,
- * `notifications` = the permission state, `grantOnRequest` = what the user taps.
+ * Fake window.AndroidBackground. `allowStart` false = Android refused the start (a start from the
+ * background on Android 12+), `promote` false = the start was accepted and startForeground() then
+ * failed, which is the case the page used to call a success; `notifications` = the permission
+ * state, `grantOnRequest` = what the user taps.
  */
 function installBridge(over = {}) {
   const calls = [];
@@ -52,6 +62,7 @@ function installBridge(over = {}) {
     calls,
     running: false,
     allowStart: true,
+    promote: true,
     notifications: true,
     grantOnRequest: true,
     status() {
@@ -61,10 +72,18 @@ function installBridge(over = {}) {
     },
     start() {
       calls.push('start');
-      bridge.running = bridge.allowStart;
-      return JSON.stringify(bridge.allowStart ? { ok: true } : { ok: false, code: 'SERVICE_DENIED' });
+      if (!bridge.allowStart) return JSON.stringify({ ok: false, code: 'SERVICE_DENIED' });
+      // Like the Java side: the start is answered at once and the promotion to the foreground
+      // happens afterwards, reporting the state it really reached.
+      if (bridge.promote) setTimeout(() => { bridge.running = true; emit('background-state', { running: true }); }, 1);
+      return JSON.stringify({ ok: true });
     },
-    stop() { calls.push('stop'); bridge.running = false; },
+    stop() {
+      calls.push('stop');
+      if (!bridge.running) return;
+      bridge.running = false;
+      emit('background-state', { running: false });
+    },
     requestNotifications() {
       calls.push('requestNotifications');
       bridge.notifications = bridge.grantOnRequest;
@@ -244,6 +263,186 @@ test('a recording still going holds the service after the drive ended', async ()
   assert.deepEqual(bridge.calls, ['start', 'stop']);
 });
 
+/**
+ * A page for the toasts (ui/dom.js), undone afterwards so no other test inherits it. Returns the
+ * texts shown so far.
+ */
+function usePage(t) {
+  const toasts = installFakeDom();
+  t.after(() => {
+    delete globalThis.document;
+    delete globalThis.requestAnimationFrame;
+    delete globalThis.Node;
+  });
+  return toasts;
+}
+
+/** A drive in progress with the service up, as it is on the road with the phone in the pocket. */
+async function drivingWithServiceUp(app, bridge) {
+  app.beginDrive();
+  await settle();
+  assert.deepEqual(bridge.calls, ['start']);
+  assert.equal(bridge.running, true);
+  driveFor(app, { seconds: 300 });
+  app.setStatus('connected'); // what onPollError looks at to decide the ignition went off
+}
+
+test('a transient read error does not drop the service: the rest of the route is still measured', async (t) => {
+  // The bug: onPollError ends the drive at the first read error, the service comes down with it,
+  // and the beginDrive of the recovery tries to put it back up from the background — which Android
+  // 12+ refuses. The rest of the route then comes back from the API as kmWithoutApp.
+  const bridge = installBridge();
+  usePage(t);
+  const app = new App();
+  await drivingWithServiceUp(app, bridge);
+  t.mock.timers.enable({ apis: ['setTimeout'] }); // no toast or grace timer outlives the test
+
+  app.onPollError({ code: 'NO_DATA', message: 'O carro não respondeu (NO DATA).' });
+  assert.equal(app.drive, null, 'a viagem foi encerrada (o caso comum é a ignição desligada)');
+  assert.equal(app.status, 'no-ecu');
+  assert.deepEqual(bridge.calls, ['start'], 'o serviço não foi derrubado durante a recuperação');
+  assert.equal(bridge.running, true);
+
+  sample(app, 1000, 60, 40006); // the car answers again, seconds later
+  assert.ok(app.drive, 'uma viagem nova começou');
+  assert.equal(app.ecuLost, false);
+  assert.deepEqual(bridge.calls, ['start'], 'nada foi repartido do background');
+  assert.equal(bridge.running, true, 'a coleta nunca parou');
+
+  driveFor(app, { seconds: 300, startKm: 40006 });
+  const trip = app.endDrive();
+  assert.deepEqual(bridge.calls, ['start', 'stop'], 'a viagem acabou: o serviço caiu');
+  assert.ok(trip.distanceKm > 1, `o resto da rota foi medido: ${trip.distanceKm} km`);
+});
+
+test('the car does not come back: the grace window ends and the wake lock is let go', async (t) => {
+  // The other half of the fix: holding the service for as long as the link is up would keep a
+  // partial wake lock all night after parking (adapters stay powered with the ignition off).
+  const bridge = installBridge();
+  usePage(t);
+  const app = new App();
+  await drivingWithServiceUp(app, bridge);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+
+  app.onPollError({ code: 'NO_DATA', message: 'sem resposta' });
+  assert.equal(bridge.running, true, 'a carência começou');
+  t.mock.timers.tick(app.bgGraceMs - 1);
+  assert.equal(bridge.running, true, 'ainda dentro da carência');
+  t.mock.timers.tick(1);
+  assert.deepEqual(bridge.calls, ['start', 'stop'], 'a ignição foi desligada de verdade');
+  assert.equal(bridge.running, false);
+  assert.equal(app._bgWanted, false);
+  assert.equal(app.logLines.some((l) => /não voltou a responder/.test(l.text)), true);
+});
+
+test('the grace window never puts the service up on its own', async (t) => {
+  // A read error with no drive in progress (nothing to collect) must not start anything: the
+  // service exists for a drive or a recording, and a start from the background is refused anyway.
+  const bridge = installBridge();
+  usePage(t);
+  const app = new App();
+  app.setStatus('connected');
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  app.onPollError({ code: 'NO_DATA', message: 'sem resposta' });
+  assert.deepEqual(bridge.calls, []);
+  assert.equal(app._bgGrace, false);
+  assert.equal(app._bgWanted, false);
+});
+
+test('the link dropping during the grace window takes the service down at once', async (t) => {
+  const bridge = installBridge();
+  usePage(t);
+  const app = new App();
+  await drivingWithServiceUp(app, bridge);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  app.onPollError({ code: 'NO_DATA', message: 'sem resposta' });
+  assert.equal(bridge.running, true);
+  app.cleanupLink(); // the adapter was unplugged: there is no recovery left to wait for
+  assert.deepEqual(bridge.calls, ['start', 'stop']);
+  assert.equal(app._bgGrace, false);
+});
+
+test('the service is accepted and never reaches the foreground: the user is warned, not reassured', async (t) => {
+  // Issue #6: start() only answers that Android accepted the start. startForeground() runs later
+  // and can fail (e.g. a connectedDevice service without the Bluetooth permission), and the page
+  // used to say "pode guardar o celular" all the same.
+  const bridge = installBridge({ promote: false });
+  const app = new App();
+  app.bgConfirmMs = 1;
+  const warn = t.mock.method(app, 'warnBackgroundOnce', () => {});
+  app.beginDrive();
+  await settle();
+  assert.deepEqual(bridge.calls, ['start']);
+  assert.equal(bridge.running, false, 'o serviço não chegou ao primeiro plano');
+  assert.equal(warn.mock.callCount(), 1);
+  assert.match(warn.mock.calls[0].arguments[0], /tela ligada/i);
+  assert.equal(app.logLines.some((l) => /não chegou ao primeiro plano/.test(l.text)), true);
+  assert.equal(app.logLines.some((l) => /pode guardar o celular/.test(l.text)), false,
+    'o app não diz que está gravando quando não está');
+});
+
+test('the service really goes up: the page only says so after the promotion is reported', async (t) => {
+  const bridge = installBridge();
+  const app = new App();
+  const warn = t.mock.method(app, 'warnBackgroundOnce', () => {});
+  app.beginDrive();
+  await settle();
+  assert.equal(bridge.running, true);
+  assert.equal(warn.mock.callCount(), 0);
+  assert.equal(app.logLines.some((l) => /pode guardar o celular/.test(l.text)), true);
+});
+
+test('the system stops the service mid-drive: the page hears it and warns', async (t) => {
+  const bridge = installBridge();
+  const app = new App();
+  const warn = t.mock.method(app, 'warnBackgroundOnce', () => {});
+  const off = wireBackgroundState(app); // what boot() wires inside the Android app
+  app.beginDrive();
+  await settle();
+  assert.equal(warn.mock.callCount(), 0, 'nada a avisar enquanto está de pé');
+
+  bridge.running = false; // Android stopped it: the page never asked for this
+  emit('background-state', { running: false });
+  await settle();
+  assert.equal(warn.mock.callCount(), 1);
+  assert.match(warn.mock.calls[0].arguments[0], /tela ligada/i);
+
+  app.endDrive(); // the stop the page itself asks for says nothing to the user
+  await settle();
+  off();
+  assert.equal(warn.mock.callCount(), 1);
+});
+
+test('back in the foreground, a service that should be up and is not is started again', async (t) => {
+  // Android 12+ refuses a start from the background, so the drive that lost the service only gets
+  // it back when the app comes to the front (boot() calls this on "app-state").
+  const bridge = installBridge({ allowStart: false });
+  const app = new App();
+  t.mock.method(app, 'warnBackgroundOnce', () => {});
+  app.beginDrive();
+  await settle();
+  assert.deepEqual(bridge.calls, ['start']);
+  assert.equal(bridge.running, false);
+
+  bridge.allowStart = true; // the app is in the foreground now
+  app.retryBackgroundRecording();
+  await settle();
+  assert.deepEqual(bridge.calls, ['start', 'start']);
+  assert.equal(bridge.running, true);
+
+  app.endDrive();
+  await settle();
+  assert.deepEqual(bridge.calls, ['start', 'start', 'stop']);
+});
+
+test('nothing wanted: coming back to the front starts nothing', async () => {
+  const bridge = installBridge();
+  const app = new App();
+  app.retryBackgroundRecording();
+  await settle();
+  assert.deepEqual(bridge.calls, []);
+});
+
 test('without the Android app there is nothing to turn on and nothing breaks', async () => {
   const app = new App();
   const trip = driveAndQueue(app, { seconds: 600 });
@@ -305,6 +504,36 @@ test('ensureNotificationPermission: granted at once, one system request shared, 
   assert.equal(await ensureNotificationPermission({ timeoutMs: 20 }), true);
 });
 
+test('confirmBackgroundRecording: the event, the state already up, and the deadline', async () => {
+  assert.equal(await confirmBackgroundRecording(), false); // no bridge: nothing to confirm
+  const bridge = installBridge();
+  bridge.running = true;
+  assert.equal(await confirmBackgroundRecording(), true); // already in the foreground
+
+  bridge.running = false;
+  const coming = confirmBackgroundRecording({ timeoutMs: 1000 });
+  emit('background-state', { running: true }); // the promotion made it
+  assert.equal(await coming, true);
+
+  // The promotion failed: no event ever comes and the deadline answers with the real state.
+  assert.equal(await confirmBackgroundRecording({ timeoutMs: 20 }), false);
+  bridge.running = true;
+  assert.equal(await confirmBackgroundRecording({ timeoutMs: 20 }), true);
+});
+
+test('onBackgroundState reports the service going up and coming down', async () => {
+  const seen = [];
+  const off = onBackgroundState((running) => seen.push(running));
+  emit('background-state', { running: true });
+  emit('background-state', { running: false });
+  emit('background-state', {}); // a payload without it is not "up"
+  await settle();
+  off();
+  emit('background-state', { running: true });
+  await settle();
+  assert.deepEqual(seen, [true, false, false]);
+});
+
 test('onAppVisibility reports the app going to the background and coming back', async () => {
   const seen = [];
   const off = onAppVisibility((visible) => seen.push(visible));
@@ -334,6 +563,11 @@ function mockFetch(vehicle, correctionUnit = 'L') {
     return { status: 200, text: async () => JSON.stringify(body) };
   };
   return calls;
+}
+
+/** The cue boot() wires inside the Android app: the real state of the service. */
+function wireBackgroundState(app) {
+  return onBackgroundState((running) => app.onBackgroundState(running));
 }
 
 /** The cue boot() wires inside the Android app: coming back to the front runs a sync. */

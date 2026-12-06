@@ -2,7 +2,7 @@
 // window.AndroidBluetooth (Bluetooth Classic SPP) and sends events back through
 // window.__obdNative(type, payload): "open" {session, ok, code, message, name},
 // "data" {s: session, d: "<text>"}, "close" {session, message}, "permission" {granted},
-// "notifications" {granted}, "app-state" {visible}.
+// "notifications" {granted}, "app-state" {visible}, "background-state" {running}.
 // AndroidBluetooth.connect(address) returns the session number of the new link; events of other
 // sessions (a connection given up or replaced) are ignored. Payloads without a session (a bare
 // string for "data") are still accepted. Implements the Transport contract (ARCHITECTURE 4.1),
@@ -222,6 +222,10 @@ export function backgroundStatus() {
  * Keeps reading with the screen off: a foreground service with a partial wake lock, and a page
  * that goes on counting as visible to the WebView engine (which would otherwise throttle the
  * reading loop to one cycle a minute). Never throws.
+ *
+ * `ok` means Android accepted the start, not that the service is up: the promotion to the
+ * foreground happens later and can still fail. Wait for confirmBackgroundRecording() before
+ * telling the user the phone can be put away.
  * @returns {{ ok: boolean, code: string|null, message: string|null }}
  */
 export function startBackgroundRecording() {
@@ -258,6 +262,44 @@ export function ensureNotificationPermission({ timeoutMs = 120000 } = {}) {
     isGranted: () => backgroundStatus().notifications,
     ask: () => b.requestNotifications(),
     timeoutMs,
+  });
+}
+
+/**
+ * The real state of the native background recording, as the Java side reports it
+ * ("background-state"): the service went up (or came down) for real. Android accepts the start
+ * before startForeground() runs, and that can still fail — and the system can stop the service
+ * later in the drive —, so what start() answered is a request, and this is the state.
+ * @param {(running: boolean) => void} handler
+ * @returns {() => void} unsubscribe
+ */
+export function onBackgroundState(handler) {
+  return on('background-state', (p) => handler(p?.running === true));
+}
+
+/**
+ * Waits for the service asked for by startBackgroundRecording() to really reach the foreground.
+ * Resolves true as soon as it does, false when it has not by `timeoutMs` (the state is asked for
+ * one last time then, so an app whose Java side never reports it still answers). Never rejects.
+ * @param {{ timeoutMs?: number }} [options]
+ * @returns {Promise<boolean>}
+ */
+export function confirmBackgroundRecording({ timeoutMs = 4000 } = {}) {
+  if (!backgroundBridge()) return Promise.resolve(false);
+  if (backgroundStatus().running) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    let off = null;
+    let timer = null;
+    let done = false;
+    const finish = (running) => {
+      if (done) return;
+      done = true;
+      if (timer != null) clearTimeout(timer);
+      off?.();
+      resolve(running);
+    };
+    off = onBackgroundState((running) => { if (running) finish(true); });
+    timer = setTimeout(() => finish(backgroundStatus().running), timeoutMs);
   });
 }
 
