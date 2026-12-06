@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification small icon: the same gauge as icons/icon.svg (512×512 space), as the flat white
+     silhouette Android tints itself. Scale 24/512 = 0.046875, gauge centre 256,279 → 12,13. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group
+        android:scaleX="0.046875"
+        android:scaleY="0.046875"
+        android:translateY="-0.08">
+        <!-- gauge track -->
+        <path
+            android:pathData="M147.39,387.65A153.6,153.6 0,1 1,364.61 387.65"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeAlpha="0.55"
+            android:strokeWidth="40.96"
+            android:strokeLineCap="round" />
+        <!-- value arc -->
+        <path
+            android:pathData="M147.39,387.65A153.6,153.6 0,1 1,371.22 177.46"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="40.96"
+            android:strokeLineCap="round" />
+        <!-- needle -->
+        <group
+            android:translateX="256"
+            android:translateY="279.04"
+            android:rotation="228.6">
+            <path
+                android:pathData="M17.32,1.78L6.11,110.71A6.14,6.14 0,0 1,-6.11 110.71L-17.32,1.78A17.41,17.41 0,1 1,17.32 1.78Z"
+                android:fillColor="#FFFFFFFF" />
+        </group>
+    </group>
+</vector>

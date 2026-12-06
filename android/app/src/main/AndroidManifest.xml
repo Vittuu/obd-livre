@@ -12,6 +12,17 @@
          bundled pages. Only the optional sync (NetBridge) reaches the server the user typed in. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Recording with the screen off (RecordingService): the foreground service keeps the process
+         (and the page's reading loop) alive and the partial wake lock keeps the CPU awake. Android
+         14+ requires the service type to be declared, and "connectedDevice" is allowed because the
+         app holds BLUETOOTH_CONNECT, the link to the adapter it is reading. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Android 13+: asked when the first drive starts, never when the app opens. Denied, the
+         recording still works; only the "Gravando a viagem" line in the shade is left out. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
 
     <application
@@ -43,5 +54,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Only started by the app itself (BackgroundBridge), while there is a drive or a
+             recording in progress. Never restarted on its own: without the page there would be
+             nothing to read with. -->
+        <service
+            android:name=".RecordingService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
     </application>
 </manifest>
