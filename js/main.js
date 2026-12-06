@@ -268,7 +268,8 @@ export class App extends Emitter {
     this._bgWanted = false;
     /** Generation of the background recording: a drive that ends makes an older start give up. */
     this._bgGen = 0;
-    this._bgWarned = false;
+    /** Subjects already warned about once (warnBackgroundOnce). */
+    this._bgWarned = new Set();
     /** True while the service is held waiting for the car to answer again (startBackgroundGrace). */
     this._bgGrace = false;
     this._bgGraceTimer = null;
@@ -1194,20 +1195,20 @@ export class App extends Emitter {
     const r = startBackgroundRecording();
     if (!r.ok) {
       this.log('error', `Gravação com a tela apagada: ${r.message}`);
-      this.warnBackgroundOnce(SCREEN_ON_WARNING);
+      this.warnBackgroundOnce(SCREEN_ON_WARNING, 'service');
       return;
     }
     const running = await confirmBackgroundRecording({ timeoutMs: this.bgConfirmMs });
     if (gen !== this._bgGen) return; // the drive ended while the service was coming up
     if (!running) {
       this.log('error', 'Gravação com a tela apagada: o serviço não chegou ao primeiro plano.');
-      this.warnBackgroundOnce(SCREEN_ON_WARNING);
+      this.warnBackgroundOnce(SCREEN_ON_WARNING, 'service');
       return;
     }
     this.log('info', 'Gravando com a tela apagada: pode guardar o celular.');
     if (!notifications) {
       this.log('error', 'Gravação com a tela apagada: sem permissão para mostrar a notificação.');
-      this.warnBackgroundOnce('O app vai gravar com a tela apagada, mas sem o aviso na barra de notificações: a permissão foi negada. Para ver o aviso, libere as notificações nas configurações do app.');
+      this.warnBackgroundOnce('O app vai gravar com a tela apagada, mas sem o aviso na barra de notificações: a permissão foi negada. Para ver o aviso, libere as notificações nas configurações do app.', 'notifications');
     }
   }
 
@@ -1222,7 +1223,7 @@ export class App extends Emitter {
     // from the stop of the previous drive, which the state asked for right now settles.
     if (running || !this._bgWanted || backgroundStatus().running) return;
     this.log('error', 'Gravação com a tela apagada: o Android derrubou o serviço.');
-    this.warnBackgroundOnce('O app parou de gravar com a tela apagada. Deixe a tela ligada até o fim da viagem (Ajustes → Manter a tela ligada), senão os quilômetros rodados não entram no cálculo do consumo.');
+    this.warnBackgroundOnce('O app parou de gravar com a tela apagada. Deixe a tela ligada até o fim da viagem (Ajustes → Manter a tela ligada), senão os quilômetros rodados não entram no cálculo do consumo.', 'service');
   }
 
   /**
@@ -1269,10 +1270,17 @@ export class App extends Emitter {
     this.updateBackgroundRecording();
   }
 
-  /** One warning per app run: being told again does not give the user anything new to do. */
-  warnBackgroundOnce(message) {
-    if (this._bgWarned) return;
-    this._bgWarned = true;
+  /**
+   * One warning per app run and per subject: being told the same thing again gives the user
+   * nothing new to do, but these are different things to do — "keep the screen on" means the
+   * kilometres are being lost, while "there is no line in the notification shade" means the
+   * recording is working — so one must never swallow the other.
+   * @param {string} message
+   * @param {string} [subject] what the warning is about
+   */
+  warnBackgroundOnce(message, subject = 'service') {
+    if (this._bgWarned.has(subject)) return;
+    this._bgWarned.add(subject);
     toast(message, { type: 'warn', ms: 10000 });
   }
 

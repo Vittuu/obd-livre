@@ -220,6 +220,7 @@ test('notification denied: the recording still goes on and the user is told', as
   assert.equal(bridge.running, true); // only the line in the shade is missing
   assert.equal(warn.mock.callCount(), 1);
   assert.match(warn.mock.calls[0].arguments[0], /notificaç/i);
+  assert.equal(warn.mock.calls[0].arguments[1], 'notifications', 'outro assunto, outro aviso');
 });
 
 test('Android refuses the service: the drive is still recorded and the user is told', async (t) => {
@@ -275,6 +276,24 @@ function usePage(t) {
     delete globalThis.Node;
   });
   return toasts;
+}
+
+/**
+ * Timers created during the test do not outlive it: a toast holds one for 10 s, which would keep
+ * the test process alive long after the assertions are done.
+ */
+function dropPendingTimers(t) {
+  const real = globalThis.setTimeout;
+  const ids = [];
+  globalThis.setTimeout = (...args) => {
+    const id = real(...args);
+    ids.push(id);
+    return id;
+  };
+  t.after(() => {
+    globalThis.setTimeout = real;
+    for (const id of ids) clearTimeout(id);
+  });
 }
 
 /** A drive in progress with the service up, as it is on the road with the phone in the pocket. */
@@ -390,6 +409,30 @@ test('the service really goes up: the page only says so after the promotion is r
   assert.equal(bridge.running, true);
   assert.equal(warn.mock.callCount(), 0);
   assert.equal(app.logLines.some((l) => /pode guardar o celular/.test(l.text)), true);
+});
+
+test('a denied notification does not silence the service dropping later in the drive', async (t) => {
+  // The drive records fine without the line in the shade, so the user is told that once. When
+  // Android then stops the service, the instruction that matters ("keep the screen on") has to get
+  // through all the same.
+  const bridge = installBridge({ notifications: false, grantOnRequest: false });
+  usePage(t);
+  dropPendingTimers(t); // the toasts are real here, and each one lasts 10 s
+  const app = new App();
+  const off = wireBackgroundState(app);
+  app.beginDrive();
+  await settle();
+  assert.equal(bridge.running, true, 'a gravação com a tela apagada funciona');
+  assert.equal(app._bgWarned.has('notifications'), true, 'o aviso da notificação foi dado');
+
+  bridge.running = false; // Android stopped it
+  emit('background-state', { running: false });
+  await settle();
+  off();
+  // `_bgWarned` is the gate itself: the subject in it is the warning that reached the user.
+  assert.deepEqual([...app._bgWarned], ['notifications', 'service'],
+    'o aviso de deixar a tela ligada também saiu');
+  assert.equal(app.logLines.some((l) => /derrubou o serviço/.test(l.text)), true);
 });
 
 test('the system stops the service mid-drive: the page hears it and warns', async (t) => {
