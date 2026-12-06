@@ -15,6 +15,7 @@ import {
   backgroundStatus, startBackgroundRecording, stopBackgroundRecording,
   ensureNotificationPermission, onAppVisibility,
 } from '../js/transport/android.js';
+import { saveSyncConfig } from '../js/data/sync.js';
 
 globalThis.window = globalThis;
 const store = new Map();
@@ -314,4 +315,94 @@ test('onAppVisibility reports the app going to the background and coming back', 
   emit('app-state', { visible: false });
   await settle();
   assert.deepEqual(seen, [false, true]);
+});
+
+// ---------------------------------------------------------------------------
+// 3. The two halves together: a sync while the drive runs with the screen off
+
+const realFetch = globalThis.fetch;
+test.after(() => { globalThis.fetch = realFetch; });
+
+/** fetch that answers GET /vehicle-settings with `vehicle`, and 201 to anything else. */
+function mockFetch(vehicle, correctionUnit = 'L') {
+  const calls = [];
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push(`${init.method || 'GET'} ${String(url).replace('http://srv:8787', '')}`);
+    const body = String(url).endsWith('/vehicle-settings')
+      ? { version: 'v1', vehicle, correctionUnit, reasons: {}, warnings: [] }
+      : { ok: true };
+    return { status: 200, text: async () => JSON.stringify(body) };
+  };
+  return calls;
+}
+
+/** The cue boot() wires inside the Android app: coming back to the front runs a sync. */
+function wireVisibility(app) {
+  return onAppVisibility((visible) => {
+    if (visible) app.autoSync();
+    else app.saveTrip();
+  });
+}
+
+test('the app comes back to the front mid-drive: the settings are applied and the service stays up', async () => {
+  // These two never ran together before: #3 made coming back to the foreground call autoSync, and
+  // the settings the server derives are applied in App#sync (not in the Integração card any more).
+  // So a drive recorded with the screen off is exactly when the new price now lands.
+  const bridge = installBridge();
+  const calls = mockFetch({ fuel: 'etanol', ethanolShare: null, pricePerUnit: 4.199, correction: 1.04 });
+  saveSyncConfig({ url: 'http://srv:8787', token: 'T', auto: true });
+  const app = new App();
+  app.beginDrive();
+  await settle();
+  assert.equal(bridge.running, true, 'the service is up for the drive');
+  driveFor(app, { seconds: 300 });
+  const kmBefore = app.trip.state.distanceKm;
+  assert.ok(kmBefore > 1, 'the drive measured something before the sync');
+
+  const off = wireVisibility(app);
+  emit('app-state', { visible: false }); // screen off: the page stays visible to the engine
+  emit('app-state', { visible: true });
+  await settle();
+  off();
+
+  assert.ok(calls.some((c) => c.endsWith('/vehicle-settings')), 'coming back to the front read the settings');
+  assert.equal(app.settings.vehicle.pricePerUnit, 4.199);
+  assert.equal(app.settings.vehicle.correction, 1.04);
+  assert.equal(app.tripConfig().pricePerUnit, 4.199, 'the trip computer runs on the new price');
+  // What must not happen: the drive interrupted or the service dropped by the settings landing.
+  assert.ok(app.drive, 'the drive is still running');
+  assert.equal(bridge.running, true, 'the service is still up');
+  assert.ok(app.trip.state.distanceKm >= kmBefore, 'no kilometre was lost');
+
+  driveFor(app, { seconds: 300, startKm: 40005 });
+  const trip = app.endDrive();
+  await settle();
+  assert.ok(trip.distanceKm > 1, 'the trip was still recorded');
+  assert.equal(trip.correction, 1.04, 'it went out with the factor the server sent');
+  assert.equal(bridge.running, false, 'the service came down with the drive');
+});
+
+test('the server changing the unit mid-drive restarts the fuel, never a negative total', async () => {
+  // GNV is measured in m³: setConfig restarts the fuel totals, so what was counted in litres is not
+  // added to cubic metres. The drive goes on and the record stays sane (buildTripRecord floors at 0).
+  const bridge = installBridge();
+  mockFetch({ fuel: 'gnv', ethanolShare: null, pricePerUnit: 4.5, correction: 1.02 }, 'm³');
+  saveSyncConfig({ url: 'http://srv:8787', token: 'T', auto: true });
+  const app = new App();
+  app.beginDrive();
+  await settle();
+  driveFor(app, { seconds: 300 });
+
+  await app.sync();
+
+  assert.equal(app.settings.vehicle.fuel, 'gnv');
+  assert.ok(app.drive, 'the drive is still running');
+  assert.equal(bridge.running, true, 'the service is still up');
+  driveFor(app, { seconds: 300, startKm: 40005 });
+  const trip = app.endDrive();
+  await settle();
+  assert.equal(trip.fuelUnit, 'm³');
+  assert.ok(trip.fuelUsed >= 0, 'no negative fuel after the restart');
+  assert.ok(trip.idleFuelUsed >= 0);
+  assert.ok(trip.distanceKm > 1, 'the distance was never restarted');
 });
