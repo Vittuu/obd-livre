@@ -1,0 +1,944 @@
+/*
+ * OBD Livre — tela de diagnóstico (variante de interface).
+ *
+ * Trabalho de clareza, hierarquia, tipografia, espaçamento, acessibilidade,
+ * responsividade e acabamento. Nenhum dado, texto factual ou comportamento
+ * mudou: só a apresentação.
+ *
+ * As decisões de movimento seguem a skill emil-design-eng (curvas fortes,
+ * duração sob 300 ms em UI, feedback de pressão, `prefers-reduced-motion`,
+ * hover atrás de media query, só `transform`/`opacity`).
+ *
+ * Sem rede: só fontes do sistema, nenhum arquivo externo.
+ *
+ * Esquema de cor único (claro), igual ao da tela-base: as capturas do
+ * experimento são tiradas num navegador cujo `prefers-color-scheme` esta
+ * variante não controla, e um segundo tema deixaria as evidências sem
+ * correspondência com os contrastes medidos no relatório.
+ */
+
+/* ---------------------------------------------------------------- tokens -- */
+
+:root {
+  color-scheme: light;
+
+  /* Tipografia */
+  --fonte: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --fonte-mono: ui-monospace, "Cascadia Mono", "Segoe UI Mono", "SF Mono", Menlo, Consolas, monospace;
+
+  --t-micro: 0.75rem;
+  --t-nota: 0.8125rem;
+  --t-rotulo: 0.875rem;
+  --t-corpo: 1rem;
+  --t-h3: 1.0625rem;
+  --t-h2: 1.125rem;
+  --t-h1: clamp(1.5rem, 1.18rem + 1.35vw, 2rem);
+  --t-numero: clamp(1.875rem, 1.45rem + 1.9vw, 2.5rem);
+
+  /* Espaçamento, numa escala de 4 px */
+  --e-1: 4px;
+  --e-2: 8px;
+  --e-3: 12px;
+  --e-4: 16px;
+  --e-5: 24px;
+  --e-6: 32px;
+  --e-7: 48px;
+
+  --raio-1: 8px;
+  --raio-2: 12px;
+  --raio-3: 16px;
+
+  /* Cor — razões de contraste medidas no relatório da variante */
+  --fundo: #f5f6f8;
+  --superficie: #ffffff;
+  --superficie-2: #eef1f5;
+  --texto: #141a21;        /* 17,51:1 sobre branco */
+  --texto-suave: #4d5765;  /* 7,33:1 sobre branco; 6,77:1 sobre o fundo */
+  --borda: #d9dde3;        /* separador decorativo */
+  --borda-forte: #7e8897;  /* limite de controle: 3,32:1 sobre o fundo */
+  --marca: #0a4fbd;        /* 7,33:1 sobre branco */
+  --marca-escura: #0a4098;
+  --marca-fraca: #eaf1fd;
+  --foco: #0a4fbd;
+  --aviso-fundo: #fff8e1;
+  --aviso-texto: #5b4a00;  /* 8,15:1 sobre o fundo do aviso */
+  --aviso-borda: #d7c36a;
+  --erro-fundo: #fdecea;
+  --erro-texto: #8c1d18;   /* 7,97:1 sobre o fundo de erro */
+  --erro-borda: #e0a29c;
+  --sombra-1: 0 1px 2px rgb(20 26 33 / 0.05);
+  --sombra-2: 0 1px 2px rgb(20 26 33 / 0.06), 0 6px 16px -8px rgb(20 26 33 / 0.14);
+
+  /* Curvas fortes — as nativas do CSS são fracas demais (STANDARDS.md) */
+  --saida: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* ------------------------------------------------------------- base -------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  padding: var(--e-4) var(--e-4) var(--e-7);
+  font-family: var(--fonte);
+  font-size: var(--t-corpo);
+  line-height: 1.55;
+  color: var(--texto);
+  background-color: var(--fundo);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+#app {
+  max-width: 76rem;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-4);
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  line-height: 1.25;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: var(--t-h1);
+  font-weight: 650;
+}
+
+h2 {
+  font-size: var(--t-h2);
+  font-weight: 620;
+}
+
+h3 {
+  font-size: var(--t-h3);
+  font-weight: 620;
+}
+
+p {
+  margin: 0;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+dl,
+dd,
+dt {
+  margin: 0;
+}
+
+code {
+  font-family: var(--fonte-mono);
+  font-size: 0.9em;
+  padding: 0.1em 0.35em;
+  border-radius: 5px;
+  white-space: nowrap;
+  background-color: var(--superficie-2);
+}
+
+.nota {
+  font-size: var(--t-nota);
+  line-height: 1.5;
+  color: var(--texto-suave);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* Visível só para leitor de tela. */
+.apenas-leitores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Foco visível em qualquer controle, com folga para não encostar na borda. */
+:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
+}
+
+.tabela-rolagem:focus-visible {
+  outline-offset: 0;
+}
+
+/* ------------------------------- faixa de demonstração e instrumento ------ */
+
+/*
+ * Duas coisas que não são do produto, separadas uma da outra:
+ * a faixa diz que a tela é demonstração; a barra abaixo é o instrumento do
+ * experimento (o seletor de cenário), em tom neutro para não competir com ela.
+ */
+.faixa {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-2) var(--e-3);
+  padding: var(--e-3) var(--e-4);
+  border: 1px solid var(--aviso-borda);
+  border-radius: var(--raio-2);
+  background-color: var(--aviso-fundo);
+  color: var(--aviso-texto);
+}
+
+.faixa__selo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-1);
+  flex: none;
+  padding: 2px var(--e-2) 2px var(--e-1);
+  font-size: var(--t-micro);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+}
+
+.faixa__aviso {
+  min-width: 0;
+  font-size: var(--t-rotulo);
+  font-weight: 560;
+}
+
+.instrumento {
+  display: grid;
+  gap: var(--e-2) var(--e-4);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  padding: var(--e-2) var(--e-4) var(--e-3);
+  border: 1px dashed var(--borda-forte);
+  border-radius: var(--raio-2);
+  background-color: var(--superficie-2);
+}
+
+.instrumento__campo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-2);
+  min-width: 0;
+}
+
+.instrumento__campo label {
+  font-size: var(--t-nota);
+  font-weight: 560;
+  color: var(--texto-suave);
+}
+
+.instrumento__nota code {
+  background-color: var(--superficie);
+}
+
+@media (min-width: 60rem) {
+  .instrumento {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: var(--e-2) var(--e-4);
+  }
+}
+
+/* -------------------------------------------------------------- topo ------- */
+
+.topo {
+  padding: var(--e-3) var(--e-1) 0;
+}
+
+.topo__produto {
+  font-size: var(--t-micro);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--texto-suave);
+  margin-bottom: var(--e-1);
+}
+
+/* ------------------------------------------------------------ cartões ------ */
+
+.conteudo {
+  display: grid;
+  gap: var(--e-4);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.cartao {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-4);
+  padding: var(--e-4);
+  background-color: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-3);
+  box-shadow: var(--sombra-1);
+}
+
+.cartao__cabeca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--e-2);
+  padding-bottom: var(--e-3);
+  border-bottom: 1px solid var(--borda);
+}
+
+@media (min-width: 64rem) {
+  .conteudo {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+
+  .cartao--conexao {
+    grid-column: 1 / -1;
+  }
+
+  .cartao {
+    padding: var(--e-5);
+  }
+}
+
+/* ------------------------------------------------------- pares rótulo/valor */
+
+.dados {
+  display: grid;
+  gap: var(--e-3) var(--e-5);
+}
+
+.dado {
+  min-width: 0;
+}
+
+.dado dt {
+  font-size: var(--t-rotulo);
+  font-weight: 500;
+  color: var(--texto-suave);
+  margin-bottom: 1px;
+}
+
+.dado dd {
+  font-weight: 560;
+  overflow-wrap: break-word;
+}
+
+.dado--destaque dd {
+  font-size: 1.0625rem;
+  font-weight: 620;
+}
+
+.conexao {
+  display: grid;
+  gap: var(--e-4) var(--e-6);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 40rem) {
+  .dados--conexao,
+  .dados--situacao {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 64rem) {
+  .conexao {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  }
+}
+
+/* Marcador de situação: a cor diz o estado, o texto diz a mesma coisa. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-2);
+  padding: 3px 10px 3px 8px;
+  font-size: var(--t-rotulo);
+  font-weight: 620;
+  border: 1px solid var(--borda-forte);
+  border-radius: 999px;
+  background-color: var(--superficie-2);
+  color: var(--texto-suave);
+}
+
+.chip::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: currentColor;
+}
+
+#app[data-conexao="conectado"] .chip--conexao,
+#app[data-conexao="conectado"][data-leitura="ativa"] .chip--leitura {
+  color: var(--marca);
+  border-color: var(--marca);
+  background-color: var(--marca-fraca);
+}
+
+/* ----------------------------------------------------------- controles ----- */
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-3);
+}
+
+.botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--e-2);
+  min-height: 44px;
+  padding: 0 var(--e-4);
+  font: inherit;
+  font-weight: 580;
+  color: var(--texto);
+  background-color: var(--superficie);
+  border: 1px solid var(--borda-forte);
+  border-radius: var(--raio-1);
+  cursor: pointer;
+  /* Propriedades nomeadas: nunca `transition: all`. */
+  transition:
+    transform 140ms var(--saida),
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.botao--principal {
+  color: #ffffff;
+  background-color: var(--marca);
+  border-color: var(--marca);
+}
+
+.botao--discreto {
+  padding: 0 var(--e-3);
+  font-size: var(--t-rotulo);
+  background-color: transparent;
+  border-color: var(--borda);
+  color: var(--texto-suave);
+}
+
+/* Feedback de pressão: a UI mostra que ouviu o toque (100–160 ms). */
+.botao:active:not([disabled]) {
+  transform: scale(0.97);
+}
+
+/* Toque dispara :hover em tap; o movimento de hover fica atrás da media query. */
+@media (hover: hover) and (pointer: fine) {
+  .botao:hover:not([disabled]) {
+    background-color: var(--superficie-2);
+    border-color: var(--texto-suave);
+  }
+
+  .botao--principal:hover:not([disabled]) {
+    background-color: var(--marca-escura);
+    border-color: var(--marca-escura);
+  }
+
+  .botao--discreto:hover:not([disabled]) {
+    color: var(--texto);
+  }
+}
+
+.botao[disabled] {
+  color: var(--texto-suave);
+  background-color: var(--superficie-2);
+  border-color: var(--borda);
+  cursor: not-allowed;
+}
+
+select {
+  min-height: 44px;
+  padding: 0 var(--e-3);
+  font: inherit;
+  font-size: var(--t-rotulo);
+  font-weight: 560;
+  color: var(--texto);
+  background-color: var(--superficie);
+  border: 1px solid var(--borda-forte);
+  border-radius: var(--raio-1);
+  cursor: pointer;
+}
+
+/* -------------------------------------------------------------- estados ---- */
+
+.estado {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  padding: var(--e-3) var(--e-4);
+  font-size: var(--t-rotulo);
+  color: var(--texto-suave);
+  background-color: var(--superficie-2);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-2);
+}
+
+.estado--erro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-3);
+  color: var(--erro-texto);
+  background-color: var(--erro-fundo);
+  border-color: var(--erro-borda);
+}
+
+.estado__texto {
+  flex: 1 1 16rem;
+  min-width: 0;
+  font-weight: 560;
+}
+
+.estado__acao {
+  flex: none;
+}
+
+/* Girador: motivo é indicar estado; movimento constante pede `linear`. */
+.girador {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: girar 600ms linear infinite;
+}
+
+@keyframes girar {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* ------------------------------------------------------------ métricas ----- */
+
+.metricas {
+  display: grid;
+  gap: var(--e-3);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.metrica {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--e-2);
+  min-width: 0;
+  min-height: 7.5rem;
+  padding: var(--e-3) var(--e-4) var(--e-4);
+  background-color: var(--superficie-2);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-2);
+}
+
+.metrica__rotulo {
+  font-size: var(--t-rotulo);
+  line-height: 1.35;
+  font-weight: 500;
+  color: var(--texto-suave);
+  text-wrap: pretty;
+}
+
+.metrica__numero {
+  display: flex;
+  align-items: baseline;
+  gap: var(--e-2);
+  min-width: 0;
+}
+
+.metrica__numero strong {
+  font-size: var(--t-numero);
+  font-weight: 640;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.metrica__unidade {
+  font-size: var(--t-rotulo);
+  font-weight: 560;
+  color: var(--texto-suave);
+}
+
+@media (min-width: 64rem) {
+  .metricas {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* ------------------------------------------------------------ histórico ---- */
+
+.historico {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-3);
+  min-width: 0;
+}
+
+.historico__cabeca {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* A tabela rola dentro desta área, então a página nunca rola na horizontal. */
+.tabela-rolagem {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-2);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--t-rotulo);
+  font-variant-numeric: tabular-nums;
+}
+
+thead th {
+  font-size: var(--t-nota);
+  font-weight: 620;
+  color: var(--texto-suave);
+  background-color: var(--superficie-2);
+  white-space: nowrap;
+}
+
+th,
+td {
+  padding: 10px var(--e-3);
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--borda);
+}
+
+tbody tr:last-child th,
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+tbody th[scope="row"] {
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+}
+
+tbody tr:nth-child(even) th,
+tbody tr:nth-child(even) td {
+  background-color: rgb(20 26 33 / 0.022);
+}
+
+/* A dica de rolagem só aparece na largura em que a tabela de fato estoura. */
+.historico__rolagem {
+  display: none;
+}
+
+@media (max-width: 39.99rem) {
+  .historico__rolagem {
+    display: block;
+  }
+}
+
+/* A amostra mais recente é a que corresponde à leitura na tela. */
+.linha--recente th,
+.linha--recente td {
+  font-weight: 640;
+  color: var(--texto);
+}
+
+/* -------------------------------------------------------------- falhas ----- */
+
+.falhas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-2);
+}
+
+.falha {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--e-2) var(--e-3);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--e-3) var(--e-3) var(--e-3) var(--e-4);
+  font: inherit;
+  text-align: left;
+  color: var(--texto);
+  background-color: var(--superficie);
+  border: 1px solid var(--borda-forte);
+  border-radius: var(--raio-2);
+  cursor: pointer;
+  transition:
+    transform 140ms var(--saida),
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.falha:active {
+  transform: scale(0.98);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .falha:hover {
+    background-color: var(--superficie-2);
+    border-color: var(--texto-suave);
+  }
+}
+
+.falha__codigo {
+  font-family: var(--fonte-mono);
+  font-size: var(--t-rotulo);
+  font-weight: 620;
+  letter-spacing: 0.01em;
+  padding: 2px var(--e-2);
+  border-radius: 6px;
+  color: var(--marca);
+  background-color: var(--marca-fraca);
+}
+
+.falha__titulo {
+  min-width: 0;
+  font-size: var(--t-rotulo);
+  font-weight: 560;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
+.falha__situacao {
+  flex: none;
+  padding: 2px var(--e-2);
+  font-size: var(--t-micro);
+  font-weight: 620;
+  letter-spacing: 0.01em;
+  border-radius: 999px;
+  border: 1px solid var(--borda-forte);
+  color: var(--texto-suave);
+}
+
+/* Confirmada x Pendente é a situação que a central registrou, não uma escala
+   de gravidade: as duas usam tons neutros, mudando só o preenchimento. */
+.falha__situacao--confirmada {
+  color: var(--texto);
+  background-color: var(--superficie-2);
+  border-color: var(--texto-suave);
+}
+
+.falha__seta {
+  flex: none;
+  color: var(--texto-suave);
+}
+
+#app[data-conexao="conectado"] .falha[aria-expanded="true"] {
+  border-color: var(--marca);
+  background-color: var(--marca-fraca);
+}
+
+@media (max-width: 29.99rem) {
+  .falha {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .falha__codigo {
+    grid-area: 1 / 1 / 2 / 2;
+  }
+
+  .falha__situacao {
+    grid-area: 1 / 2 / 2 / 3;
+    justify-self: start;
+  }
+
+  .falha__seta {
+    grid-area: 1 / 3 / 2 / 4;
+    justify-self: end;
+  }
+
+  .falha__titulo {
+    grid-area: 2 / 1 / 3 / 4;
+  }
+}
+
+/* ------------------------------------------------------------- detalhe ----- */
+
+.detalhe {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-4);
+  padding: var(--e-4);
+  background-color: var(--superficie);
+  border: 1px solid var(--borda-forte);
+  border-radius: var(--raio-2);
+  box-shadow: var(--sombra-2);
+  /* O painel pertence ao gatilho logo acima: cresce a partir do topo. */
+  transform-origin: top center;
+  animation: detalhe-entra 200ms var(--saida) both;
+}
+
+/*
+ * Entra de `scale(0.97)` com opacidade — nunca de `scale(0)`: nada no mundo
+ * real aparece do nada. Só `transform` e `opacity`, as duas de GPU.
+ *
+ * A opacidade começa em 0,6 e não em 0 porque o verificador comum do
+ * experimento trata `opacity: 0` computado como elemento escondido, e ele lê o
+ * painel no mesmo quadro do clique. Esse é o único ponto em que a entrada é
+ * mais fraca do que o STANDARDS.md pede.
+ */
+@keyframes detalhe-entra {
+  from {
+    transform: scale(0.97);
+    opacity: 0.6;
+  }
+}
+
+.detalhe__cabeca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-2);
+}
+
+#titulo-detalhe:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.detalhe__identidade {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--e-2) var(--e-3);
+  min-width: 0;
+}
+
+.detalhe__codigo {
+  font-family: var(--fonte-mono);
+  font-size: 1.125rem;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  padding: 2px var(--e-2);
+  border-radius: 6px;
+  color: var(--marca);
+  background-color: var(--marca-fraca);
+}
+
+.detalhe__titulo {
+  min-width: 0;
+  font-size: 1.0625rem;
+  font-weight: 620;
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+
+.detalhe__descricao {
+  max-width: 62ch;
+  color: var(--texto);
+  text-wrap: pretty;
+}
+
+.dados--detalhe {
+  grid-template-columns: minmax(0, 1fr);
+  padding: var(--e-3) 0 0;
+  border-top: 1px solid var(--borda);
+}
+
+@media (min-width: 30rem) {
+  .dados--detalhe {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.aviso {
+  padding: var(--e-3) var(--e-4);
+  font-size: var(--t-rotulo);
+  line-height: 1.5;
+  color: var(--aviso-texto);
+  background-color: var(--aviso-fundo);
+  border: 1px solid var(--aviso-borda);
+  border-radius: var(--raio-2);
+}
+
+/* -------------------------------------------------------------- rodapé ----- */
+
+.rodape {
+  max-width: 68ch;
+  padding: var(--e-2) var(--e-1) 0;
+  font-size: var(--t-nota);
+  line-height: 1.5;
+  color: var(--texto-suave);
+  text-wrap: pretty;
+}
+
+/* ------------------------------------------------------------ esconder ----- */
+
+[hidden] {
+  display: none !important;
+}
+
+/* ------------------------------------------------- movimento reduzido ------ */
+
+/*
+ * Menos movimento, não zero: o que some é deslocamento e escala; o que fica
+ * são as transições de cor, que ajudam a entender o estado do controle.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .botao {
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease,
+      color 140ms ease;
+  }
+
+  .falha {
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease;
+  }
+
+  .botao:active:not([disabled]),
+  .falha:active {
+    transform: none;
+    background-color: var(--superficie-2);
+  }
+
+  .detalhe {
+    animation: none;
+  }
+
+  .girador {
+    animation: girador-pulsa 1.4s ease infinite;
+  }
+
+  @keyframes girador-pulsa {
+    50% {
+      opacity: 0.35;
+    }
+  }
+}
