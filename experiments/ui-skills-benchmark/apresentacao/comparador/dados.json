@@ -1,5 +1,5 @@
 {
-  "gerado": "2026-12-06T06:34:37.169Z",
+  "gerado": "2026-12-06T07:03:22.110Z",
   "commitBase": "02e926ba1d9dbbc95e023671ee8a4f3460d7ecdd",
   "cenarios": [
     {
@@ -77,6 +77,7 @@
       "capturasPadronizadas": 12,
       "capturasAuxiliares": [],
       "capturasSubstituidas": 0,
+      "capturasExcluidas": [],
       "tema": "fixa o tema claro",
       "dimensoesViewport": {
         "desktop": [
@@ -119,6 +120,7 @@
       "capturasPadronizadas": 12,
       "capturasAuxiliares": [],
       "capturasSubstituidas": 0,
+      "capturasExcluidas": [],
       "tema": "responde ao modo escuro do sistema",
       "dimensoesViewport": {
         "desktop": [
@@ -161,6 +163,7 @@
       "capturasPadronizadas": 12,
       "capturasAuxiliares": [],
       "capturasSubstituidas": 0,
+      "capturasExcluidas": [],
       "tema": "fixa o tema claro",
       "dimensoesViewport": {
         "desktop": [
@@ -203,6 +206,7 @@
       "capturasPadronizadas": 12,
       "capturasAuxiliares": [],
       "capturasSubstituidas": 0,
+      "capturasExcluidas": [],
       "tema": "fixa o tema claro",
       "dimensoesViewport": {
         "desktop": [
@@ -248,6 +252,7 @@
         "modo-claro/mobile-390x844-dados-pagina-inteira.png"
       ],
       "capturasSubstituidas": 0,
+      "capturasExcluidas": [],
       "tema": "responde ao modo escuro do sistema",
       "dimensoesViewport": {
         "desktop": [
@@ -290,6 +295,7 @@
       "capturasPadronizadas": 12,
       "capturasAuxiliares": [],
       "capturasSubstituidas": 0,
+      "capturasExcluidas": [],
       "tema": "fixa o tema claro",
       "dimensoesViewport": {
         "desktop": [
@@ -334,6 +340,12 @@
         "extra-desktop-foco-teclado.png"
       ],
       "capturasSubstituidas": 12,
+      "capturasExcluidas": [
+        {
+          "nome": "mobile-390x844-pagina-inteira.png",
+          "motivo": "Artefato de montagem: a imagem repete o cabeçalho depois de \"Falhas registradas\", então não serve para julgar continuidade da página. É defeito da captura, não da tela. O original está em apresentacao/anexos-evidencia/ e a tela real pode ser vista na cópia navegável. O parecer cego já havia excluído esta imagem do julgamento."
+        }
+      ],
       "tema": "fixa o tema claro",
       "dimensoesViewport": {
         "desktop": [
@@ -376,6 +388,7 @@
       "capturasPadronizadas": 12,
       "capturasAuxiliares": [],
       "capturasSubstituidas": 0,
+      "capturasExcluidas": [],
       "tema": "fixa o tema claro",
       "dimensoesViewport": {
         "desktop": [

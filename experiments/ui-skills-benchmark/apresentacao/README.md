@@ -1,10 +1,11 @@
 # Apresentação da comparação
 
-Tudo o que foi montado para olhar os oito resultados lado a lado. **Nada aqui avalia, dá nota ou
-declara vencedor** — o parecer comparativo é a etapa seguinte, com um avaliador cego que o
-coordenador inicia em outro contexto.
+Tudo o que foi montado para olhar os oito resultados lado a lado, mais a entrega final.
 
-Estado: **8 de 8 variantes coletadas**. A comparação ainda não está concluída.
+O resultado está em [`../PARECER-CONSOLIDADO.md`](../PARECER-CONSOLIDADO.md); o parecer bruto do
+avaliador cego, preservado sem edição, em [`../avaliacao-cega/`](../avaliacao-cega/).
+
+Estado: **8 de 8 coletadas e avaliadas**. Falta a conferência final do coordenador.
 
 ---
 
@@ -19,7 +20,8 @@ Estado: **8 de 8 variantes coletadas**. A comparação ainda não está concluí
 | `pacote-cego/` | o pacote fechado para o avaliador cego (gerado) |
 | `modelos/pacote-leia-me.md` | o texto que vira o `LEIA-ME.md` do pacote |
 | `evidencias/` | capturas do comparador e do visual, como prova de que funcionam |
-| `scripts/` | os quatro scripts que montam tudo |
+| `anexos-evidencia/` | arquivos tirados do conjunto principal, preservados e identificados |
+| `scripts/` | os cinco scripts que montam tudo |
 | `../coleta/<letra>/` | a cópia exportada de cada ensaio |
 
 Cada `coleta/<letra>/` tem `implementacao/` (a tela navegável), `relatorio.md`, `manifesto.json`
@@ -61,8 +63,14 @@ O comparador traz:
 
 **Caminho:** `experiments/ui-skills-benchmark/apresentacao/pacote-cego/`
 
-A **lista fechada** do que o avaliador pode ler está em `pacote-cego/ARQUIVOS-DO-PACOTE.txt`,
-com tamanho e sha256 de cada arquivo. São 145 arquivos:
+O pacote **passou a ser versionado**: antes era só artefato derivado, e o avaliador cego teve de
+procurá-lo num workspace irmão e copiá-lo para uma área temporária antes de conferir os hashes.
+
+A **lista fechada** está em `pacote-cego/ARQUIVOS-DO-PACOTE.txt`, com tamanho e sha256 de cada
+arquivo. São **144 arquivos** — um a menos que os 145 que o avaliador conferiu, porque a captura
+de página inteira de G em celular saiu do conjunto por artefato de montagem (ver
+`anexos-evidencia/`). A lista exata que ele viu está congelada em
+`../avaliacao-cega/pacote-avaliado-ARQUIVOS.txt`.
 
 ```
 pacote-cego/
@@ -104,7 +112,8 @@ desktop/mobile, clique para ampliar e botão de revelar que só mostra os nomes 
 |---|---|
 | `previa-comparacao-telas.html` | a prévia antiga, com seis letras, marcada como incompleta |
 | `comparacao-telas-final-a-h.html` | o primeiro final, com as capturas antigas de G |
-| `comparacao-telas-final-a-h-v2.html` | **o atual**, com as capturas recapturadas de G, 338,7 KB |
+| `comparacao-telas-final-a-h-v2.html` | a versão com as capturas recapturadas de G |
+| `comparacao-telas-resultado-a-h.html` | **o atual**: revelar mostra nomes, posição e a síntese, 342,7 KB |
 
 Os três são autocontidos, sem nenhuma requisição de rede, com as imagens embutidas em `data:`,
 tokens do Orca com valor de reserva, sem `100vh` e sem cartão externo envolvendo tudo. Nenhum
@@ -125,11 +134,14 @@ python apresentacao/scripts/gerar_folhas_contato.py
 
 # 4. monta o visual do chat
 python apresentacao/scripts/gerar_visual_chat.py --destino "<pasta de chat-scratch>" --nome "<novo>.html"
+
+# 5. monta o ZIP autocontido da entrega, com hashes e validação
+python apresentacao/scripts/empacotar_entrega.py --destino "<pasta>" --nome "<novo>.zip"
 ```
 
-`pacote-cego/` é derivado e não é versionado: os passos 2 e 3 o reconstroem inteiro a partir de
-`coleta/`, que **é** versionado. A entrega funciona a partir dos arquivos, sem servidor — o
-servidor só serve para navegar nas implementações pelo comparador.
+`pacote-cego/` é gerado pelos passos 2 e 3 a partir de `coleta/`, e agora também é versionado. A
+entrega funciona a partir dos arquivos, sem servidor — o servidor só serve para navegar nas
+implementações pelo comparador.
 
 ## Regras que esta pasta respeita
 

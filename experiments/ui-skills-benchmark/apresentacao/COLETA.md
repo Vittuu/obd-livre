@@ -7,8 +7,9 @@ commit de cada ensaio.
 Gerado a partir de `apresentacao/coleta.json`, produzido por
 `node apresentacao/scripts/coletar.mjs`.
 
-**Esta é a coleta final, não a comparação.** Falta o parecer comparativo, que o coordenador fará
-em outro contexto, com o pacote cego.
+**Esta é a coleta, não a comparação.** O resultado está em
+[`../PARECER-CONSOLIDADO.md`](../PARECER-CONSOLIDADO.md) e o parecer bruto em
+[`../avaliacao-cega/`](../avaliacao-cega/).
 
 ---
 
@@ -109,7 +110,22 @@ registrado na criação e conferido contra o `CommandLine` antes de qualquer aç
 7. **Pastas de evidência com nome diferente.** A e G gravaram em `evidencias/resultado/`; as
    demais em `evidencias/<letra>/`. A coleta normaliza em `coleta/<letra>/evidencias/`; o
    original de cada ensaio não foi tocado.
-8. **Divergência de caminho no briefing.** C registra que a instrução do ensaio mandava gravar em
+8. **Captura de página inteira de G em celular — artefato real.** A imagem repete o cabeçalho
+   depois de "Falhas registradas" e termina no meio de um segundo "Leitura do motor". É defeito de
+   montagem da captura de página longa, **não é o que a tela faz**. O parecer cego já a havia
+   excluído do julgamento por conta própria. Nesta entrega ela saiu do conjunto principal — o
+   pacote foi de 145 para 144 arquivos — e está preservada, intacta e identificada, em
+   [`anexos-evidencia/`](anexos-evidencia/). **Não foi retocada nem recomposta** e nenhuma linha
+   de código de G foi alterada por causa dela. No comparador, escolher *página inteira · mobile*
+   em G mostra a nota e manda para a tela real.
+9. **O pacote cego não estava no commit.** Ele era artefato derivado e ficava fora do controle de
+   versão, então o avaliador precisou localizá-lo, copiá-lo de um workspace irmão para uma área
+   temporária e conferir os 145 hashes antes de avaliar. Na mesma busca ele **viu nomes de ramos
+   dos ensaios sem querer**, registrou a ressalva por conta própria, e esses nomes não contêm a
+   associação letra → origem. **Corrigido:** o pacote passou a ser versionado, e a lista exata que
+   ele conferiu está congelada em
+   [`../avaliacao-cega/pacote-avaliado-ARQUIVOS.txt`](../avaliacao-cega/pacote-avaliado-ARQUIVOS.txt).
+10. **Divergência de caminho no briefing.** C registra que a instrução do ensaio mandava gravar em
    `resultado/` e `manifesto/C.json`, enquanto `PROTOCOLO.md` e `BRIEFING.md` falam em
    `variantes/<rotulo>/`. Todos os ensaios seguiram a instrução do ensaio. É inconsistência da
    documentação da preparação, não falha de variante.

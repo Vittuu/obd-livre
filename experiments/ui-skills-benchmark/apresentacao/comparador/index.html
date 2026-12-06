@@ -230,8 +230,27 @@
         </div>
       `;
       const img = cartao.querySelector('img');
+      const nomeCaptura = `${tamanho}-${cenario}.png`;
+      const excluida = (v.capturasExcluidas || []).find((e) => e.nome === nomeCaptura);
+
+      if (excluida) {
+        // A imagem existe, mas o arquivo tem defeito. Mostra a nota e manda para a tela real,
+        // em vez de exibir uma captura que fingiria ser uma página inteira válida.
+        img.closest('.tela').innerHTML = `
+          <div class="vazio" style="text-align:left">
+            <p style="margin:0 0 8px"><strong>Captura retirada do conjunto principal.</strong></p>
+            <p style="margin:0 0 10px">${excluida.motivo}</p>
+            <p style="margin:0">
+              <a href="${v.implementacao}?cenario=dados" target="_blank" rel="noopener">abrir a tela de verdade</a>
+              ·
+              <a href="../anexos-evidencia/" target="_blank" rel="noopener">ver o arquivo original, identificado</a>
+            </p>
+          </div>`;
+        return cartao;
+      }
+
       img.className = tamanho.startsWith('mobile') ? 'mobile' : '';
-      img.src = `${v.evidencias}/${tamanho}-${cenario}.png`;
+      img.src = `${v.evidencias}/${nomeCaptura}`;
       img.onerror = () => {
         img.closest('.tela').innerHTML = '<p class="vazio">Captura não encontrada para este cenário.</p>';
       };

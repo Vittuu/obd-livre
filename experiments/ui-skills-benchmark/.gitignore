@@ -4,5 +4,5 @@ comparacao-cega/mapa-cego.json
 # Anotações de avaliação, que são pessoais de quem avalia.
 comparacao-cega/anotacoes-*.json
 
-# Pacote derivado: regenerado por apresentacao/scripts/gerar-apresentacao.mjs.
-apresentacao/pacote-cego/
+# O pacote cego passou a ser versionado: o avaliador precisou procura-lo em
+# workspace irmao porque ele so existia como artefato derivado. Agora fica no commit.

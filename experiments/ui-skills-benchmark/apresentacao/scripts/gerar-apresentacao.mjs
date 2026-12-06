@@ -33,6 +33,25 @@ const TAMANHOS = [
   { id: 'mobile-390x844', rotulo: 'Mobile 390x844' },
 ];
 
+/**
+ * Capturas tiradas do conjunto principal por defeito do próprio arquivo, não do resultado.
+ * O original fica preservado em `coleta/<letra>/evidencias/` e em
+ * `apresentacao/anexos-evidencia/`, identificado. Nada é retocado nem recomposto.
+ */
+const CAPTURAS_EXCLUIDAS = {
+  G: {
+    'mobile-390x844-pagina-inteira.png':
+      'Artefato de montagem: a imagem repete o cabeçalho depois de "Falhas registradas", ' +
+      'então não serve para julgar continuidade da página. É defeito da captura, não da tela. ' +
+      'O original está em apresentacao/anexos-evidencia/ e a tela real pode ser vista na cópia ' +
+      'navegável. O parecer cego já havia excluído esta imagem do julgamento.',
+  },
+};
+
+function exclusao(letra, nome) {
+  return CAPTURAS_EXCLUIDAS[letra]?.[nome] || null;
+}
+
 function copiarPasta(origem, destino, filtro = () => true) {
   fs.mkdirSync(destino, { recursive: true });
   for (const item of fs.readdirSync(origem, { withFileTypes: true })) {
@@ -66,6 +85,9 @@ function linhaNeutra(relato) {
     capturasPadronizadas: relato.capturasCanonicas ?? 0,
     capturasAuxiliares: auxiliares,
     capturasSubstituidas: substituidas.length,
+    capturasExcluidas: Object.entries(CAPTURAS_EXCLUIDAS[relato.letra] || {}).map(
+      ([nome, motivo]) => ({ nome, motivo }),
+    ),
     tema: relato.respondeAoTemaDoSistema
       ? 'responde ao modo escuro do sistema'
       : 'fixa o tema claro',
@@ -174,6 +196,7 @@ function main() {
     for (const tamanho of TAMANHOS) {
       for (const cenario of CENARIOS) {
         const nome = `${tamanho.id}-${cenario.id}.png`;
+        if (exclusao(variante.letra, nome)) continue;
         const arquivo = path.join(origem, nome);
         if (fs.existsSync(arquivo)) {
           fs.copyFileSync(arquivo, path.join(destino, nome));
@@ -209,6 +232,7 @@ function main() {
             tema: v.tema,
             dimensoesViewport: v.dimensoesViewport,
             capturasSubstituidas: v.capturasSubstituidas,
+            capturasExcluidas: v.capturasExcluidas,
             avisosDeCaptura: v.avisosDeCaptura,
             conteudoObrigatorioCompleto: v.conteudoObrigatorioCompleto,
             inventouConteudo: v.inventouConteudo,

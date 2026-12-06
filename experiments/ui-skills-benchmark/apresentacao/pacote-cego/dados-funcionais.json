@@ -1,0 +1,331 @@
+{
+  "gerado": "2026-12-06T07:03:22.110Z",
+  "aviso": "Dados funcionais neutros. Nenhuma linha aqui diz qual ferramenta produziu qual letra.",
+  "notas": {
+    "ambiente": "As capturas são nativas: cada variante foi fotografada como ela mesma se desenha, no mesmo ambiente (browser embutido do Orca, desktop 1440x1000 e mobile 390x844, nos mesmos cenários). O ambiente estava em modo escuro, então as variantes que respeitam o tema do sistema aparecem escuras e as que fixam claro aparecem claras. Isso é decisão de cada resultado, não diferença de ambiente: nenhum token foi injetado e nenhum estilo foi mudado para igualar o tema. Capturas auxiliares em modo claro, quando existem, estão marcadas como modificadas e não substituem as padronizadas.",
+    "medicoes": "Medições de contraste e acessibilidade foram feitas por cada ensaio, com cobertura diferente entre eles. Elas valem como reportadas/medidas por quem executou, e não formam um ranking numérico: as amostras não são as mesmas.",
+    "tempo": "Tempo total de execução não compara velocidade: a máquina rodou vários ensaios em paralelo.",
+    "orcamento": "As passadas de edição e de revisão variaram por fluxo, de 4 a 8, e não foram niveladas. Isto não é um benchmark científico com orçamento idêntico: é um teste comparativo único, com uma execução por ferramenta.",
+    "modelo": "O modelo observado foi o mesmo nas oito variantes (claude-opus-5[1m]), e o agente foi Claude em todas. O esforço, porém, só foi confirmado em três ensaios, que leram CLAUDE_EFFORT=high; os outros cinco registram \"não informado pelo ambiente\". Não dá para afirmar que o esforço foi uniforme, apenas que não há evidência de que tenha sido diferente.",
+    "dimensoes": "As capturas saem em pixels CSS e as oito letras estão no mesmo tamanho: 1440x1000 nos cenários de desktop e 390x844 nos de mobile, conferido arquivo a arquivo pelo cabeçalho PNG. A página inteira tem a largura do viewport e a altura natural da página, que muda de variante para variante. Uma letra tinha tamanhos mistos na primeira entrega; o próprio ensaio recapturou e guardou as antigas à parte, sem mudar uma linha da implementação, que continua byte a byte a mesma. As capturas descartadas não entram na comparação nem no pacote."
+  },
+  "variantes": [
+    {
+      "letra": "A",
+      "estado": "coletado",
+      "checagens": {
+        "total": 214,
+        "passaram": 214,
+        "falharam": 0,
+        "porTamanho": [
+          {
+            "tamanho": "desktop",
+            "passaram": 105,
+            "total": 105
+          },
+          {
+            "tamanho": "mobile",
+            "passaram": 105,
+            "total": 105
+          }
+        ],
+        "geradoEm": "2026-12-06T05:22:37.547Z"
+      },
+      "capturasPadronizadas": 12,
+      "tema": "fixa o tema claro",
+      "dimensoesViewport": {
+        "desktop": [
+          "1440x1000"
+        ],
+        "mobile": [
+          "390x844"
+        ]
+      },
+      "capturasSubstituidas": 0,
+      "capturasExcluidas": [],
+      "avisosDeCaptura": [],
+      "conteudoObrigatorioCompleto": true,
+      "inventouConteudo": false,
+      "consoleLimpo": true,
+      "requisicoesExternas": 0
+    },
+    {
+      "letra": "B",
+      "estado": "coletado",
+      "checagens": {
+        "total": 214,
+        "passaram": 214,
+        "falharam": 0,
+        "porTamanho": [
+          {
+            "tamanho": "desktop",
+            "passaram": 105,
+            "total": 105
+          },
+          {
+            "tamanho": "mobile",
+            "passaram": 105,
+            "total": 105
+          }
+        ],
+        "geradoEm": "2026-12-06T05:16:20.161Z"
+      },
+      "capturasPadronizadas": 12,
+      "tema": "responde ao modo escuro do sistema",
+      "dimensoesViewport": {
+        "desktop": [
+          "1440x1000"
+        ],
+        "mobile": [
+          "390x844"
+        ]
+      },
+      "capturasSubstituidas": 0,
+      "capturasExcluidas": [],
+      "avisosDeCaptura": [],
+      "conteudoObrigatorioCompleto": true,
+      "inventouConteudo": false,
+      "consoleLimpo": true,
+      "requisicoesExternas": 0
+    },
+    {
+      "letra": "C",
+      "estado": "coletado",
+      "checagens": {
+        "total": 214,
+        "passaram": 214,
+        "falharam": 0,
+        "porTamanho": [
+          {
+            "tamanho": "desktop",
+            "passaram": 105,
+            "total": 105
+          },
+          {
+            "tamanho": "mobile",
+            "passaram": 105,
+            "total": 105
+          }
+        ],
+        "geradoEm": "2026-12-06T06:01:02.980Z"
+      },
+      "capturasPadronizadas": 12,
+      "tema": "fixa o tema claro",
+      "dimensoesViewport": {
+        "desktop": [
+          "1440x1000"
+        ],
+        "mobile": [
+          "390x844"
+        ]
+      },
+      "capturasSubstituidas": 0,
+      "capturasExcluidas": [],
+      "avisosDeCaptura": [],
+      "conteudoObrigatorioCompleto": true,
+      "inventouConteudo": false,
+      "consoleLimpo": true,
+      "requisicoesExternas": 0
+    },
+    {
+      "letra": "D",
+      "estado": "coletado",
+      "checagens": {
+        "total": 214,
+        "passaram": 214,
+        "falharam": 0,
+        "porTamanho": [
+          {
+            "tamanho": "desktop",
+            "passaram": 105,
+            "total": 105
+          },
+          {
+            "tamanho": "mobile",
+            "passaram": 105,
+            "total": 105
+          }
+        ],
+        "geradoEm": "2026-12-06T06:02:08.006Z"
+      },
+      "capturasPadronizadas": 12,
+      "tema": "fixa o tema claro",
+      "dimensoesViewport": {
+        "desktop": [
+          "1440x1000"
+        ],
+        "mobile": [
+          "390x844"
+        ]
+      },
+      "capturasSubstituidas": 0,
+      "capturasExcluidas": [],
+      "avisosDeCaptura": [],
+      "conteudoObrigatorioCompleto": true,
+      "inventouConteudo": false,
+      "consoleLimpo": true,
+      "requisicoesExternas": 0
+    },
+    {
+      "letra": "E",
+      "estado": "coletado",
+      "checagens": {
+        "total": 214,
+        "passaram": 214,
+        "falharam": 0,
+        "porTamanho": [
+          {
+            "tamanho": "desktop",
+            "passaram": 105,
+            "total": 105
+          },
+          {
+            "tamanho": "mobile",
+            "passaram": 105,
+            "total": 105
+          }
+        ],
+        "geradoEm": "2026-12-06T05:32:43.581Z"
+      },
+      "capturasPadronizadas": 12,
+      "tema": "responde ao modo escuro do sistema",
+      "dimensoesViewport": {
+        "desktop": [
+          "1440x1000"
+        ],
+        "mobile": [
+          "390x844"
+        ]
+      },
+      "capturasSubstituidas": 0,
+      "capturasExcluidas": [],
+      "avisosDeCaptura": [],
+      "conteudoObrigatorioCompleto": true,
+      "inventouConteudo": false,
+      "consoleLimpo": true,
+      "requisicoesExternas": 0
+    },
+    {
+      "letra": "F",
+      "estado": "coletado",
+      "checagens": {
+        "total": 214,
+        "passaram": 214,
+        "falharam": 0,
+        "porTamanho": [
+          {
+            "tamanho": "desktop",
+            "passaram": 105,
+            "total": 105
+          },
+          {
+            "tamanho": "mobile",
+            "passaram": 105,
+            "total": 105
+          }
+        ],
+        "geradoEm": "2026-12-06T05:34:15.637Z"
+      },
+      "capturasPadronizadas": 12,
+      "tema": "fixa o tema claro",
+      "dimensoesViewport": {
+        "desktop": [
+          "1440x1000"
+        ],
+        "mobile": [
+          "390x844"
+        ]
+      },
+      "capturasSubstituidas": 0,
+      "capturasExcluidas": [],
+      "avisosDeCaptura": [],
+      "conteudoObrigatorioCompleto": true,
+      "inventouConteudo": false,
+      "consoleLimpo": true,
+      "requisicoesExternas": 0
+    },
+    {
+      "letra": "G",
+      "estado": "coletado",
+      "checagens": {
+        "total": 214,
+        "passaram": 214,
+        "falharam": 0,
+        "porTamanho": [
+          {
+            "tamanho": "desktop",
+            "passaram": 105,
+            "total": 105
+          },
+          {
+            "tamanho": "mobile",
+            "passaram": 105,
+            "total": 105
+          }
+        ],
+        "geradoEm": "2026-12-06T04:53:13.713Z"
+      },
+      "capturasPadronizadas": 12,
+      "tema": "fixa o tema claro",
+      "dimensoesViewport": {
+        "desktop": [
+          "1440x1000"
+        ],
+        "mobile": [
+          "390x844"
+        ]
+      },
+      "capturasSubstituidas": 12,
+      "capturasExcluidas": [
+        {
+          "nome": "mobile-390x844-pagina-inteira.png",
+          "motivo": "Artefato de montagem: a imagem repete o cabeçalho depois de \"Falhas registradas\", então não serve para julgar continuidade da página. É defeito da captura, não da tela. O original está em apresentacao/anexos-evidencia/ e a tela real pode ser vista na cópia navegável. O parecer cego já havia excluído esta imagem do julgamento."
+        }
+      ],
+      "avisosDeCaptura": [],
+      "conteudoObrigatorioCompleto": true,
+      "inventouConteudo": false,
+      "consoleLimpo": true,
+      "requisicoesExternas": 0
+    },
+    {
+      "letra": "H",
+      "estado": "coletado",
+      "checagens": {
+        "total": 214,
+        "passaram": 214,
+        "falharam": 0,
+        "porTamanho": [
+          {
+            "tamanho": "desktop",
+            "passaram": 105,
+            "total": 105
+          },
+          {
+            "tamanho": "mobile",
+            "passaram": 105,
+            "total": 105
+          }
+        ],
+        "geradoEm": "2026-12-06T05:00:26.370Z"
+      },
+      "capturasPadronizadas": 12,
+      "tema": "fixa o tema claro",
+      "dimensoesViewport": {
+        "desktop": [
+          "1440x1000"
+        ],
+        "mobile": [
+          "390x844"
+        ]
+      },
+      "capturasSubstituidas": 0,
+      "capturasExcluidas": [],
+      "avisosDeCaptura": [],
+      "conteudoObrigatorioCompleto": true,
+      "inventouConteudo": false,
+      "consoleLimpo": true,
+      "requisicoesExternas": 0
+    }
+  ]
+}
