@@ -950,6 +950,11 @@ export class App extends Emitter {
     } catch (err) {
       r = { sent: 0, dropped: 0, pending: pendingTrips().length, error: err?.message || String(err) };
     }
+    // syncNow wrote the settings the server derives into the stored settings; this.settings and the
+    // trip computer only see them here. This belongs on this path and not in the Integração card:
+    // showView creates each view on demand, so with the app on Início that card does not exist yet,
+    // and the version is already recorded as applied — no later sync would offer the values again.
+    if (r.vehicle?.applied && Object.keys(r.vehicle.patch ?? {}).length) this.updateVehicle(r.vehicle.patch);
     this.emit('sync', r);
     if (r.sent) this.log('info', `Integração: ${r.sent} viagem(ns) enviada(s).`);
     // dropped: trips the server refused, moved to the rejected list so they never block the queue.

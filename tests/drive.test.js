@@ -462,6 +462,42 @@ test('autoSync: no request without configuration or automatic sending; at most o
   assert.equal(pendingTrips().length, 0);
 });
 
+test('a background sync applies the settings from the server with no view of Ajustes created', async () => {
+  // The bug this pins: applying them used to live in the Integração card, and showView only creates
+  // a view when it is opened. On Início the card does not exist, so the values landed in
+  // localStorage and the version was recorded as applied — this.settings and the trip computer kept
+  // the old price and fuel, and no later sync offered them again.
+  mockFetch((url) => (String(url).endsWith('/vehicle-settings')
+    ? {
+      status: 200,
+      body: {
+        version: 'v1',
+        vehicle: { fuel: 'etanol', ethanolShare: null, pricePerUnit: 4.199, correction: 1.04 },
+        correctionUnit: 'L',
+        reasons: {},
+        warnings: [],
+      },
+    }
+    : { status: 201, body: { ok: true } }));
+  saveSyncConfig({ url: 'http://srv:8787', token: 'T', auto: true });
+  const app = new App(); // no view created: boot() is what opens one, and it only runs in a page
+  assert.equal(app.views.size, 0);
+  assert.notEqual(app.settings.vehicle.pricePerUnit, 4.199);
+
+  await app.sync();
+
+  assert.equal(app.settings.vehicle.fuel, 'etanol');
+  assert.equal(app.settings.vehicle.pricePerUnit, 4.199);
+  assert.equal(app.settings.vehicle.correction, 1.04);
+  assert.equal(app.tripConfig().pricePerUnit, 4.199, 'the trip computer runs on the new price');
+
+  // Already applied: the next run reads the same version and changes nothing.
+  const before = { ...app.settings.vehicle };
+  clock += 60_000;
+  await app.sync();
+  assert.deepEqual(app.settings.vehicle, before);
+});
+
 test('startAutoSync: every 2 min and when the network comes back, set up once', (t) => {
   t.mock.timers.enable({ apis: ['setInterval'] });
   const target = new EventTarget();

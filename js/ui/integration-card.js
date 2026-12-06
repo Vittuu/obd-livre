@@ -177,12 +177,9 @@ export function createIntegrationCard(app) {
     replaceChildren(serverWarnings, ...server.warnings.map((w) => el('li', { class: 'field-hint', text: w })));
   }
 
-  // A background sync may have applied settings from the server straight to the stored settings:
-  // app.settings (and the trip computer) have to see them too.
-  app.on('sync', (r) => {
-    if (r?.vehicle?.applied && Object.keys(r.vehicle.patch ?? {}).length) app.updateVehicle(r.vehicle.patch);
-    refresh();
-  });
+  // Applying the settings that came from the server is App#sync's job, so it happens whatever screen
+  // is open; here the card only redraws (App#updateVehicle also emits 'vehicle-settings').
+  app.on('sync', refresh);
   app.on('drive-ended', refresh);
   app.on('vehicle-settings', refresh);
   refresh();
