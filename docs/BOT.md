@@ -8,7 +8,7 @@
 
 O carro agora tem um adaptador OBD2 ligado ao app **OBD Livre** no celular. Cada vez que o carro
 liga e desliga com o app conectado, o app registra uma **viagem** e envia para a **OBD Livre API**,
-um servidor sempre ligado (no PC do SAOL), que você acessa pelo Tailscale. Cada viagem traz:
+um servidor sempre ligado, que você acessa pelo Tailscale. Cada viagem traz:
 
 - km rodados (medidos pela velocidade do carro, segundo a segundo);
 - tempo ao volante;
@@ -21,13 +21,18 @@ sempre que existirem.
 
 ## Acesso
 
-- Endereço base: o que o usuário te passar, terminado em `/api/v1`. Com o servidor no PC do SAOL, ele
-  tem a forma `https://<servidor>.<rede>.ts.net:8642/api/v1` e funciona de qualquer computador
-  conectado ao Tailscale. Se o servidor rodar no mesmo PC do OpenBot, use
-  `http://127.0.0.1:8642/api/v1` (`127.0.0.1`, não `localhost`: no Windows o `localhost` tenta primeiro
-  o IPv6 e cada chamada pode demorar 2 s ou falhar).
-- Em toda chamada, menos `/health`: cabeçalho `Authorization: Bearer <TOKEN>`. O usuário te passa o
-  token. Ele fica guardado no servidor (`/srv/secrets/obd-livre.env` no servidor Linux,
+- **Endereço base:** o que o usuário te passar, terminado em `/api/v1`. Há dois cenários, e o
+  endereço muda entre eles — use só o que o usuário informou, nunca os dois:
+  - **servidor Linux com Docker** (o recomendado, descrito em `docs/SERVIDOR.md`): o endereço tem a
+    forma `https://<servidor>.<rede>.ts.net:8642/api/v1` e funciona de qualquer máquina conectada ao
+    Tailscale;
+  - **servidor no PC do SAOL** (Windows, com a janela do `iniciar-api.bat` aberta): também é
+    alcançado pelo Tailscale, no mesmo formato. Se o servidor estiver no **mesmo PC** que você, use
+    `http://127.0.0.1:8642/api/v1` (`127.0.0.1`, não `localhost`: no Windows o `localhost` tenta
+    primeiro o IPv6 e cada chamada pode demorar 2 s ou falhar).
+- **Token:** cabeçalho `Authorization: Bearer <TOKEN>` em todas as chamadas, **menos** `GET /health`,
+  `GET /openapi.json` e a raiz (`GET /` e `GET /api/v1`), que respondem sem token. O usuário te passa
+  o token; ele fica guardado no servidor (`/srv/secrets/obd-livre.env` no servidor Linux,
   `server/data/config.json` no Windows).
 - Se a conexão falhar (servidor desligado ou Tailscale desconectado), diga isso ao usuário. Nunca
   invente km nem litros para cobrir a falta de resposta.
@@ -38,44 +43,60 @@ sempre que existirem.
 
 ## Quando usar
 
-### 1. Ao fechar uma rota (quando chegam o valor e os km)
+### 1. Ao fechar uma rota, e para falar de consumo: `GET /briefing`
 
-Você já sabe o início e o fim da rota pelo rascunho do dia. Consulte o resumo dessa janela:
+**Esta é a chamada preferida.** Numa resposta só vem tudo o que você precisa para fechar a rota e
+para responder sobre consumo e gasto. As outras rotas (`/summary`, `/trips`, `/fillups`,
+`/calibration`) ficam para detalhe.
 
 ```
-GET /summary?from=<início da rota>&to=<fim da rota + alguns minutos>
+GET /briefing?from=<início da rota>&to=<fim da rota + alguns minutos>
 ```
 
 - Cada viagem pertence ao período em que **termina**, e o `to` não entra no período. Use como `to` um
-  horário um pouco depois do último desligar da ignição da rota.
-- **km da rota:** use `trips.carKm` quando não for `null`. É o próprio carro contando, da primeira à
-  última viagem, inclusive o que foi rodado com o app desligado entre elas. Se for `null` (o carro não
-  informou o contador), use `trips.distanceKm`. Arredonde para 1 casa e lance no SAOL.
-- `trips.kmWithoutApp`: km rodados com o app desligado entre as viagens (já incluídos em `carKm`). Se
-  passar de 2 km, avise o usuário de que o app ficou desconectado em parte da rota.
-- `trips.kmWithoutAppBefore` / `trips.kmWithoutAppAfter`: km rodados com o app desligado logo antes da
-  primeira viagem ou logo depois da última. Podem ter sido dentro ou fora da rota: se passarem de 2 km,
-  pergunte ao usuário se fazem parte da rota e, se sim, some ao km.
-- `trips.durationH`: horas com o carro ligado, em horas decimais (2,63 = 2 h 38 min).
-- `trips.estimatedFuel`: litros estimados no período. `trips.count`: quantas viagens (liga/desliga) houve.
-- `warnings`: avisos em português. Repasse os que forem relevantes.
+  horário um pouco depois do último desligar da ignição da rota. Sem `from` e `to`: últimos 30 dias.
+- Os números principais já vêm **arredondados** na casa certa (km 1 casa, quantidades 2, km/L 1,
+  R$ 2) e cada bloco traz um campo `text` com a **frase pronta** em português, que você pode repassar.
 
-**Se `trips.count` for 0** (ou vier menor que o esperado), as viagens podem **ainda estar no celular**: o
-app guarda e só envia quando alcança o servidor (no fim de cada viagem, ao abrir o app e a cada 2 minutos
-com ele aberto). Confira `GET /trips?limit=1`: se a viagem mais recente terminou antes do fim da rota, o
-celular ainda não enviou. Peça ao usuário para conferir se o Tailscale está conectado no celular e abrir
-o OBD Livre (ou tocar em **Ajustes → Integração → Enviar agora**), e consulte de novo. Só conclua que o
-app não estava conectado se continuar vazio depois disso; aí use o km informado pelo usuário, como antes.
-**Nunca invente km.**
+O que ler na resposta:
 
-Para ver viagem por viagem (por exemplo, para conferir uma parada):
-`GET /trips?from=<início>&to=<fim>&limit=1000`. A lista vem da mais recente para a mais antiga; se vier
-`hasMore: true`, há mais viagens no período.
+- **`route.km`** — os km para lançar no SAOL. Já é o melhor número disponível: o contador do próprio
+  carro quando há (`route.kmSource: "car_counter"`), senão a distância medida pelo app
+  (`"app"`). Quando é `null`, **nenhuma viagem terminou na janela**: não lance km, leia
+  `dataCompleteness` e veja o item abaixo.
+  - `route.kmWithoutApp`: km rodados entre as viagens com o app desligado (já incluídos em
+    `route.km`). Acima de 2 km, avise que o app ficou desconectado em parte da rota.
+  - `route.kmWithoutAppBefore` / `route.kmWithoutAppAfter`: km rodados com o app desligado logo antes
+    da primeira viagem ou logo depois da última. Podem ser ou não da rota: **pergunte ao usuário** e,
+    se forem, some.
+  - `route.trips`: quantas viagens (liga/desliga) houve. `route.hours`: horas com o carro ligado, em
+    horas decimais (2,63 = 2 h 38 min).
+- **`dataCompleteness`** — se o celular já mandou tudo. Quando `mayBeMissingTrips` é `true`, as
+  viagens podem **ainda estar no celular**: o app guarda e só envia quando alcança o servidor (no fim
+  de cada viagem, ao abrir o app e a cada 2 minutos com ele aberto). O campo `text` diz exatamente o
+  que pedir ao usuário (conferir o Tailscale no celular e abrir o OBD Livre, ou tocar em **Ajustes →
+  Integração → Enviar agora**); depois, consulte de novo. Só conclua que o app não estava conectado se
+  continuar vazio; aí use o km que o usuário informar, como antes. **Nunca invente km.**
+- **`consumption`** — `realKmPerUnit` é o **km/L real** (km do carro ÷ litros da bomba, entre tanques
+  cheios): é o número mais confiável, melhor que o km/L do painel, que zera ao abastecer.
+  `costPerKm` é o R$ por km pelo que foi pago na bomba. `estimatedKmPerUnit` é a estimativa do app.
+  `fuelBought`, `spent` e `avgPricePerUnit` são os gastos da janela. Os campos `…Exact` trazem o mesmo
+  valor com mais casas, para contas.
+- **`lastFillup`** — o abastecimento mais recente registrado (de todo o histórico), com o registro
+  inteiro em `lastFillup.fillup`. Confira aqui antes de registrar um novo, para não duplicar.
+- **`lastClosedTank`** — o último intervalo de tanque cheio a tanque cheio fechado, com km, litros,
+  km/L e custo. Quando o `status` não é `ok`, o `text` diz por que ele ficou fora do cálculo.
+- **`calibration`** — o fator sugerido para o app (veja a seção 4). `appliedAutomatically` é sempre
+  `true`: **o app aplica sozinho**.
+- **`warnings`** — avisos em português, já reunidos (do resumo, da calibração e dos dados
+  incompletos). Repasse os que forem relevantes.
+- **`summary`** — o corpo completo de `GET /summary` para a mesma janela, com todas as casas decimais
+  e os até 10 últimos intervalos de tanque. Use quando precisar de detalhe.
 
 ### 2. Ao registrar um abastecimento
 
 Além de lançar no SAOL, registre também na OBD Livre API, que precisa dos litros reais para
-calcular o consumo real e calibrar o app:
+calcular o consumo real, calibrar o app e manter os ajustes do veículo em dia:
 
 ```
 POST /fillups
@@ -85,54 +106,104 @@ POST /fillups
 
 - `id`: **mande sempre** um id seu e estável (ex.: `extra-` + data e hora do abastecimento, ou o id do
   lançamento no SAOL). Reenviar com o mesmo id atualiza em vez de duplicar, mesmo que a chamada seja
-  repetida. Antes de registrar, confira `GET /fillups?from=<2 h antes>&to=<2 h depois>` para não lançar o
-  mesmo abastecimento duas vezes.
-- `date`: a **data e a hora em que abasteceu**, não a hora da mensagem. A hora decide quais viagens entram
-  em cada tanque. Se o usuário não disse a hora, pergunte. Só a data é recusada.
-- `fullTank`: **obrigatório**. `true` só se encheu até a bomba desarmar; parcial é `false`. Se o usuário
-  não disse, pergunte: um parcial registrado como cheio estraga o cálculo de dois tanques.
-- `liters`: obrigatório. Informe `total` **ou** `pricePerLiter`; a API calcula o outro.
-- **Litros não anotados** (como o abastecimento de 28/11): registre mesmo assim, com `"liters": null` e o
-  resto que souber (data e hora, `fullTank`, `total`). Se souber o total e o preço por litro, litros =
-  total ÷ preço. **Nunca invente litros e nunca deixe de registrar**: sem esse registro, o servidor junta
-  os tanques vizinhos e calcula um consumo errado; com ele, deixa esses intervalos fora do cálculo e avisa.
+  repetida. Antes de registrar, confira `lastFillup` do `/briefing` (ou
+  `GET /fillups?from=<2 h antes>&to=<2 h depois>`) para não lançar o mesmo abastecimento duas vezes.
+- `date`: a **data e a hora em que abasteceu**, não a hora da mensagem. A hora decide quais viagens
+  entram em cada tanque. Se o usuário não disse a hora, pergunte. Só a data é recusada.
+- `fullTank`: **obrigatório**. `true` só se encheu até a bomba desarmar; parcial é `false`. Se o
+  usuário não disse, pergunte: um parcial registrado como cheio estraga o cálculo de dois tanques.
+- `liters`: obrigatório. **É sempre o campo da quantidade**: litros nos combustíveis líquidos e
+  **m³ quando `fuel` é `gnv`** (não existe campo de m³ separado). Informe `total` **ou**
+  `pricePerLiter`; a API calcula o outro — e no GNV `pricePerLiter` é o preço por m³.
+- **Litros não anotados:** registre mesmo assim, com `"liters": null` e o resto que souber (data e
+  hora, `fullTank`, `total`). Se souber o total e o preço por litro, litros = total ÷ preço. **Nunca
+  invente litros e nunca deixe de registrar**: sem esse registro, o servidor junta os tanques vizinhos
+  e calcula um consumo errado; com ele, deixa esses intervalos fora do cálculo e avisa.
 - `fuel`: **o que saiu da bomba**: `etanol`, `gasolina_c` (comum ou aditivada), `gasolina_premium` ou
-  `gnv`. Não use `flex` num abastecimento (flex é a mistura no tanque, que o app calcula).
-- `odometerKm`: se o usuário informar o hodômetro do painel, mande. O servidor usa como referência de km.
-- **Para corrigir** um abastecimento, reenvie com o mesmo `id` **só os campos que mudaram** (ex.:
-  `{"id": "extra-20261205-1820", "liters": 39.2}`): o resto é mantido. Corrigir só os litros mantém o total
-  pago e recalcula o preço por litro.
+  `gnv`. Não use `flex` num abastecimento: `flex` é a mistura no tanque, que o servidor calcula a
+  partir da sequência de abastecimentos.
+- `odometerKm`: se o usuário informar o hodômetro do painel, mande. O servidor usa como referência de
+  km.
 
-### 3. Para responder sobre consumo e custo
+### 3. Para corrigir e para conferir um registro
+
+**A regra é uma só para viagens e abastecimentos:** reenvie com o mesmo `id` **só os campos que
+mudaram**; o resto fica como está, e um campo enviado como `null` é apagado. Os campos obrigatórios
+valem só na criação do registro.
 
 ```
-GET /summary?from=<início do período>&to=<fim>
+POST /fillups
+{ "id": "extra-20261205-1820", "liters": 39.2 }
 ```
 
-- `real.kmPerUnit`: **km/L real**: km do carro ÷ litros da bomba, entre tanques cheios. É o número mais
-  confiável. Prefira ele ao km/L do painel, que zera ao abastecer.
-- `real.costPerKm`: R$ por km com base no que foi pago na bomba.
-- `intervals`: os 10 tanques mais recentes do período, cada um de um tanque cheio ao seguinte, com `km`,
-  `fuel` (litros), `kmPerUnit`, `costPerKm` e `status`. Use para "qual foi o consumo do último tanque?" ou
-  para comparar etanol × gasolina (veja o `fuel` dos abastecimentos de cada intervalo em `GET /fillups`).
-  `status` diferente de `ok` diz por que o tanque ficou fora do cálculo: `unknown_liters` (abastecimento
-  sem litros), `short` (menos de 20 km de viagens com o app) ou `low_coverage` (o app viu menos de metade
-  dos km).
-- `trips.estimatedKmPerUnit`: km/L estimado pelo app. Fica bom depois da calibração.
-- `fillups.total`, `fillups.liters`, `fillups.avgPricePerLiter`: gastos no período.
-- `warnings`: avisos em português sobre limites do cálculo. Repasse ao usuário quando forem relevantes.
+- Corrigir só os litros mantém o total pago e recalcula o preço por litro.
+- Em abastecimentos, `fullTank` não aceita `null` (fica como está). Em viagens, `startedAt`, `endedAt`
+  e `distanceKm` não podem ser apagados, e `fuelUnit` e `correction` ignoram `null`.
+- Normalmente você não mexe em viagens: elas são do app. Se precisar, vale a mesma regra.
 
-O `to` não entra no período: para incluir um abastecimento das 17:20, use `to` às 17:21 ou o dia seguinte.
-Se `real` vier `null`, nenhum par de tanques cheios do período serve: pode haver menos de dois tanques
-cheios, menos de 20 km de viagens entre eles, cobertura abaixo de 50% ou abastecimento sem litros. Os
-`warnings` dizem qual.
+Para **conferir** o que ficou gravado, sem listar e filtrar:
 
-### 4. Calibração
+```
+GET /fillups/{id}      → 200 com o abastecimento, ou 404 se esse id não existe
+GET /trips/{id}        → 200 com a viagem, ou 404
+```
 
-O app **não aplica a calibração sozinho**. Depois de cada novo tanque cheio, consulte `GET /calibration`.
-Se `suggestedCorrection` estiver entre 0,5 e 2, diferir de `currentCorrection` em mais de 0,02, `coverage`
-for 0,9 ou mais (ou `null`) e `warnings` vier vazio, sugira ao usuário: **Ajustes → Integração → Aplicar
-calibração do servidor → Aplicar**. Se houver avisos, explique-os e não sugira.
+### 4. Ajustes do veículo: o servidor decide e o app aplica sozinho
+
+O app precisa saber o combustível no tanque, a proporção de etanol, o preço por litro e o fator de
+correção para estimar consumo e custo. **Esses quatro ajustes são deduzidos dos abastecimentos que
+você registra** e o app os aplica sozinho, sem perguntar nada ao usuário (`GET /vehicle-settings`):
+
+- **preço por litro** (por m³ no GNV) = o do abastecimento mais recente que tem valor;
+- **combustível e proporção de etanol** = o que há no tanque agora, pela sequência de abastecimentos
+  desde o último tanque cheio (dois combustíveis no mesmo tanque viram `flex` com a proporção por
+  volume);
+- **fator de correção** = o que a calibração calcula, quando está na faixa que o app aceita.
+
+Por isso:
+
+- **Não peça ao usuário para mexer nesses ajustes no app.** Registrar o abastecimento certo já
+  resolve. Se algum número do app estiver errado, o que falta é um abastecimento registrado (ou
+  corrigido), não um toque na tela.
+- **A calibração é aplicada sozinha.** Não existe mais "Ajustes → Integração → Aplicar calibração":
+  depois de cada tanque cheio o app pega o fator novo na sincronização seguinte. Você pode só contar
+  ao usuário o que mudou, usando `calibration.text` do `/briefing`.
+- **Quando isso chega ao celular:** no fim de cada viagem, ao abrir o app e a cada 2 minutos com ele
+  aberto — mesmo sem viagem para enviar. Então, se o usuário abastecer e você registrar na hora, o
+  preço e a mistura novos já valem antes da viagem seguinte, desde que o celular alcance o servidor.
+- Se quiser conferir, `GET /vehicle-settings` mostra cada valor, o motivo dele em português
+  (`reasons`) e o que faltou (`warnings`) — por exemplo um abastecimento sem `fuel` ou sem os litros,
+  que é algo que **você** pode corrigir.
+
+### 5. Detalhe, quando o `/briefing` não basta
+
+- `GET /summary?from=&to=` — o mesmo bloco `summary` do briefing, sozinho.
+- `GET /trips?from=&to=&limit=1000` — viagem por viagem (por exemplo, para conferir uma parada). A
+  lista vem da mais recente para a mais antiga.
+- `GET /fillups?from=&to=&limit=1000` — os abastecimentos do período, da `date` mais recente para a
+  mais antiga.
+- `GET /calibration` — o fator sugerido com base em todo o histórico (o mesmo que vem em
+  `calibration.suggestion` do briefing).
+- **Paginação:** `limit` vai de 1 a 1000 e o padrão é 100. Se a resposta vier com
+  `"hasMore": true`, há mais registros no período além dos que você recebeu. Não existe cursor nem
+  página 2: peça de novo com um `limit` maior (até 1000) ou **divida o período em janelas menores**
+  (por exemplo mês a mês) e junte os resultados. Como as listas vêm da mais recente para a mais
+  antiga, o `to` da próxima janela é o horário do registro mais antigo que você já tem.
+
+## O que fazer com cada erro
+
+As respostas de erro têm sempre a forma `{ "error": { "code": "...", "message": "..." } }`, com a
+mensagem em português. Em erros de validação vem também `error.field`, com o nome do campo.
+
+| Status | O que é | O que fazer |
+|---|---|---|
+| `400` | Dados inválidos (`error.field` diz o campo) | É um erro do seu pedido: **não repita igual**. Corrija o campo que o `field` aponta (número com ponto decimal, data com hora, `fullTank` informado) e mande de novo. Se o problema é uma informação que falta, pergunte ao usuário. |
+| `401` | Token ausente ou errado | Peça o token ao usuário (está no servidor). Não tente outros tokens. |
+| `404` | Esse `id` não existe (ou a rota está errada) | Num `GET /fillups/{id}`, significa que o registro não foi gravado: registre com `POST`. Confira também se o endereço base termina em `/api/v1`. |
+| `409` | **A API nunca responde 409.** Se vier um, é de um proxy ou do túnel no caminho | Trate como falha temporária: espere alguns segundos e tente de novo, no máximo umas poucas vezes. Se insistir, avise o usuário. |
+| `413` | Corpo maior que 1 MB | Só acontece com um pedido grande demais: mande um abastecimento por vez, sem anexar texto longo em `note` (limite de 1000 caracteres). Não repita o mesmo pedido. |
+| `500` | Erro interno do servidor (ou `storage_error`, falha ao gravar no disco) | Nada foi gravado. Espere alguns segundos e tente **o mesmo pedido, com o mesmo `id`** (reenviar o mesmo id nunca duplica). Se repetir, avise o usuário para olhar o terminal (ou o `docker logs obd-livre-api`) e não insista. |
+| sem resposta, tempo esgotado, `502`, `503` | Servidor fora do ar ou fora do Tailscale | Avise o usuário (veja "Regras"). Tente de novo mais tarde; o `POST` com o mesmo `id` é seguro. |
 
 ## Como interpretar os números
 
@@ -141,22 +212,29 @@ calibração do servidor → Aplicar**. Se houver avisos, explique-os e não sug
   o erro típico é de 5 a 15%. Depois de calibrar com tanques cheios, fica próximo do real.
 - **Contador da central (`carDistanceStartKm`/`carDistanceEndKm` em cada viagem):** é o km que a central
   conta desde a última vez que os códigos de falha foram apagados (PID 31), em km inteiros. Ele continua
-  contando com o app desconectado, e o servidor usa isso para `carKm` e `kmWithoutApp`. Ele **zera** quando
-  alguém apaga os códigos de falha; aí o servidor deixa de usá-lo naquele trecho.
+  contando com o app desconectado, e o servidor usa isso para `route.km` e `kmWithoutApp`.
+- **Apagar os códigos de falha zera esse contador.** Se o usuário contar que apagou os códigos (no app,
+  na aba **Falhas → Apagar códigos**, ou numa oficina), saiba que a conferência de km daquele trecho se
+  perde: o servidor vê o contador andar para trás e deixa de usá-lo ali, então `route.km` pode cair para
+  os km medidos pelo app (`kmSource: "app"`) e `kmWithoutApp` vir `null` naquele período. Nesse caso,
+  confie no que o app mediu e, se o trecho importar, confirme o km com o usuário.
 - **Hodômetro (`odometerStartKm`/`odometerEndKm`):** só aparece se a central do carro informar.
   No HB20 deve vir `null`.
 - **Viagens com `distanceKm` 0:** carro ligado parado (aquecendo, esperando). O gasto parado aparece em
-  `trips.idleFuel` no resumo e em `idleFuelUsed` em cada viagem.
+  `summary.trips.idleFuel` no resumo e em `idleFuelUsed` em cada viagem.
 - **Cobertura** (`coverage`): km registrados pelo app ÷ km do carro. Abaixo de 1 houve km sem o app. O
   consumo real já usa os km do carro, então não é distorcido por isso; o resumo avisa quando a diferença
   passa de 2 km.
+- **Unidades:** em carros a GNV tudo vem em **m³** — `liters` no abastecimento, `fuelBought` no
+  resumo e `km/m³` no consumo (`consumption.kmPerUnitLabel` diz qual escrever).
 
 ## Regras
 
 - Não apague viagens nem abastecimentos sem o usuário pedir (`DELETE /trips/{id}`, `DELETE /fillups/{id}`).
-- Arredonde para mostrar: km com 1 casa, litros com 2, km/L com 1, R$ com 2.
+- Arredonde para mostrar: km com 1 casa, litros com 2, km/L com 1, R$ com 2. Os campos do `/briefing`
+  já vêm assim.
 - Se a API não responder (`connection refused`, tempo esgotado ou erro `502`), o servidor do OBD Livre
-  está fora do ar, ou este computador saiu do Tailscale. Avise o usuário: no PC do SAOL, o comando
-  `docker ps --filter name=obd-livre-api` mostra se o container está rodando (com o servidor no Windows,
-  ele precisa abrir o `iniciar-api.bat`). O app guarda as viagens no celular e envia quando o servidor
-  voltar.
+  está fora do ar, ou este computador saiu do Tailscale. Avise o usuário: no servidor Linux, o comando
+  `docker ps --filter name=obd-livre-api` mostra se o container está rodando; com o servidor no
+  Windows, ele precisa abrir o `iniciar-api.bat` e deixar a janela aberta. O app guarda as viagens no
+  celular e envia quando o servidor voltar.

@@ -7,12 +7,13 @@ o que nenhum dos lados sabe sozinho:
 - **consumo real** entre tanques cheios (km do carro ÷ litros da bomba);
 - **custo por km** e gasto por período;
 - o **km de uma rota** pelo contador do próprio carro, inclusive o que foi rodado com o app desligado;
-- o **fator de calibração**, para o app acertar a própria estimativa.
+- os **ajustes do veículo** (combustível no tanque, proporção de etanol, preço por litro e fator de
+  calibração), deduzidos dos abastecimentos e aplicados sozinhos pelo app.
 
 ```
  App OBD Livre ──(viagens)──▶  OBD Livre API  ◀──(abastecimentos, consultas)── bot "Extra"
        ▲                            │
-       └──── fator de calibração ───┘
+       └─── ajustes do veículo ─────┘
 ```
 
 ## Rodar o servidor
@@ -26,8 +27,8 @@ avisa se o Windows marcou a sua rede como pública e reinicia o servidor sozinho
 inesperada. **Deixe a janela aberta**: fechando, o app e o bot param de alcançar o servidor. Para abrir
 junto com o Windows, crie um atalho do `iniciar-api.bat` na pasta que abre com **Win+R → `shell:startup`**.
 
-Pelo terminal, de dentro da pasta do OBD Livre: `node server/server.js` (ou `npm.cmd run api` no
-PowerShell; o `npm run api` costuma ser bloqueado pela política de scripts do Windows).
+Pelo terminal, de dentro da pasta do OBD Livre: `npm run api` (ou direto `node server/server.js`).
+No PowerShell do Windows os dois funcionam.
 
 Na primeira execução o servidor cria um **token** de acesso, guarda em `server/data/config.json` e mostra
 na janela. Ele tem o formato `k7xq-m2pv-9fzr-4tbn-wq8h`, fácil de digitar no celular. A janela também
@@ -70,18 +71,25 @@ atualizar o OBD Livre, leve a pasta `server/data` junto.
 - **Erros:** `{ "error": { "code": "...", "message": "mensagem em português" } }` com status
   `400` (dados inválidos), `401`, `404`, `405`, `413` (corpo grande demais) ou `500`. Quando um campo
   é inválido (`code: "validation_error"`), o erro também traz `field` com o nome do campo.
-- **Idempotência:** viagens e abastecimentos têm `id`. Reenviar o mesmo `id` atualiza o registro, sem
-  duplicar. O app usa isso para reenviar com segurança depois de uma falha de rede, e o bot deve mandar
-  sempre um `id` próprio nos abastecimentos.
+- **Idempotência e correções (uma regra só para viagens e abastecimentos):** os dois têm `id`.
+  Reenviar o mesmo `id` **atualiza** o registro, sem duplicar, e **só mudam os campos que vêm no
+  pedido**: os outros ficam como estão, e um campo enviado como `null` é apagado. Os campos
+  obrigatórios valem só ao criar o registro. O app usa isso para reenviar com segurança depois de uma
+  falha de rede, e o bot corrige um registro mandando o mesmo `id` com um campo só.
+  As exceções, por campo, estão em cada endpoint: em viagens, `startedAt`, `endedAt` e `distanceKm`
+  não podem ser apagados, e `fuelUnit` e `correction` ignoram `null`; em abastecimentos, `fullTank`
+  ignora `null`.
+- **Para o bot, comece por `GET /briefing`:** numa só chamada vêm os km da rota, o consumo, o último
+  abastecimento, a calibração e os avisos. As outras rotas de consulta são para detalhe.
 
 ## Endpoints
 
 ### `GET /` e `GET /api/v1` (sem token)
-Respondem `{ "ok": true, "service": "obd-livre-api", "version": "1.1.0", "message": "OBD Livre API no ar…" }`.
+Respondem `{ "ok": true, "service": "obd-livre-api", "version": "1.2.0", "message": "OBD Livre API no ar…" }`.
 Serve para conferir, no navegador do celular, que ele alcança o PC.
 
 ### `GET /health` (sem token)
-`200 { "ok": true, "service": "obd-livre-api", "version": "1.1.0" }`
+`200 { "ok": true, "service": "obd-livre-api", "version": "1.2.0" }`
 
 ### `GET /openapi.json` (sem token)
 Especificação OpenAPI 3.1 de toda a API, com a descrição de cada campo. Frameworks de bot que importam
@@ -98,7 +106,8 @@ a ignição ou desconectar.
   "endedAt": "2026-12-05T08:41:57.000Z",   // obrigatório, >= startedAt
   "distanceKm": 18.42,              // obrigatório, >= 0 (km medidos pelo app)
   "fuelUsed": 1.63,                 // estimado pelo app (litros; m³ para GNV), >= 0
-  "fuelUnit": "L",                  // "L" | "m³" (padrão: "m³" quando fuel é "gnv", senão "L")
+  "fuelUnit": "L",                  // "L" ou "m³" (também aceita "l" e "m3"; padrão: "m³" quando
+                                    //   fuel é "gnv", senão "L")
   "idleFuelUsed": 0.12,             // gasto com o carro parado
   "durationS": 2386,
   "maxSpeedKmh": 96,
@@ -120,10 +129,23 @@ Resposta: `201` (nova) ou `200` (atualizada) com a viagem gravada, que inclui `r
 gravada sempre traz todos os campos: os que não vieram ficam `null`, exceto `fuelUnit` e `correction`,
 que recebem o padrão. Viagens gravadas antes dos contadores do carro voltam com eles em `null`.
 
+- **Correção:** vale a regra única (veja "Regras gerais"): reenviar o mesmo `id` muda **só os campos
+  enviados**, e `null` apaga um campo opcional. `startedAt`, `endedAt` e `distanceKm` são obrigatórios
+  ao registrar e **não podem ser apagados** depois (`null` neles é `400`); `fuelUnit` e `correction`
+  têm padrão e **ignoram `null`** (ficam como estão). `fuelUnit` acompanha o combustível quando não
+  vem no pedido, e `ethanolShare` só é gravado em tanque `flex`. A regra `endedAt >= startedAt` é
+  conferida no registro já mesclado, não só no que o pedido enviou.
+
 ### `GET /trips?from=&to=&limit=`
 Lista as viagens com `endedAt` dentro de `[from, to)`, mais recentes primeiro. `limit` vai de 1 a 1000;
 o padrão é 100. Resposta: `{ "trips": [ … ], "count": n, "hasMore": false }`. Com `hasMore: true` há
-mais viagens no período: peça de novo com um `limit` maior ou um período menor.
+mais viagens no período: peça de novo com um `limit` maior ou um período menor (não há cursor de
+página; como a lista vem da mais recente para a mais antiga, use o horário do registro mais antigo
+que já recebeu como `to` da janela seguinte).
+
+### `GET /trips/{id}`
+`200` com a viagem gravada (o mesmo objeto da lista e do `POST`), ou `404`. Serve para conferir uma
+correção sem listar e filtrar.
 
 ### `DELETE /trips/{id}`
 `200 { "deleted": true }` ou `404`.
@@ -135,7 +157,8 @@ Registra (ou atualiza, pelo `id`) um abastecimento.
 {
   "id": "extra-20261205-1820",            // recomendado: um id seu, para reenviar sem duplicar
   "date": "2026-12-05T18:20:00-03:00",   // data E HORA em que abasteceu (padrão: agora)
-  "liters": 38.5,                        // obrigatório: litros (m³ para GNV), ou null se não foram anotados
+  "liters": 38.5,                        // obrigatório: a quantidade — litros, ou m³ quando fuel é
+                                         //   "gnv"; null se não foram anotados
   "total": 245.06,                       // R$ pagos; informe total OU pricePerLiter
   "fuel": "etanol",                      // opcional: o que saiu da bomba
   "fullTank": true,                      // obrigatório: encheu até desarmar a bomba? false = parcial
@@ -153,13 +176,21 @@ Registra (ou atualiza, pelo `id`) um abastecimento.
   ele, o servidor junta os dois tanques vizinhos e calcula um consumo errado.
 - **Valor:** com `total` ou `pricePerLiter`, o outro é calculado (total com 2 casas, preço com 3, como na
   bomba). Com os dois, ambos são gravados como vieram.
-- **Correção:** reenviar o mesmo `id` muda **só os campos enviados** (`null` apaga um campo opcional).
-  Corrigir só os litros mantém o total pago e recalcula o preço por litro.
+- **Correção:** vale a mesma regra única de `POST /trips` — reenviar o mesmo `id` muda **só os campos
+  enviados**, e `null` apaga um campo opcional. Corrigir só os litros mantém o total pago e recalcula o
+  preço por litro. `fullTank` tem padrão e **ignora `null`** (fica como está); `liters` aceita `null`,
+  que quer dizer "não foram anotados".
+- **GNV:** o campo da quantidade é sempre `liters`. Com `"fuel": "gnv"` ele carrega **m³**, e
+  `pricePerLiter` é o preço por m³.
 
 Resposta: `201`/`200` com o abastecimento gravado.
 
 ### `GET /fillups?from=&to=&limit=`
-`{ "fillups": [ … ], "count": n, "hasMore": false }`, mais recentes primeiro (pela `date`).
+`{ "fillups": [ … ], "count": n, "hasMore": false }`, mais recentes primeiro (pela `date`). Mesmo
+`limit` e mesma paginação de `GET /trips`.
+
+### `GET /fillups/{id}`
+`200` com o abastecimento gravado, ou `404`. É como o bot confere um registro que acabou de mandar.
 
 ### `DELETE /fillups/{id}`
 `200 { "deleted": true }` ou `404`.
@@ -208,6 +239,63 @@ agora). `from` entra no período e **`to` não entra**: para incluir um abasteci
   intervalo está sem os litros), `short` (menos de 20 km de viagens do app) ou `low_coverage` (o app
   registrou menos de 50% dos km do carro).
 
+### `GET /briefing?from=&to=`
+**A chamada preferida do bot.** Mesma janela e mesmas regras de `/summary` (padrão: últimos 30 dias),
+mas numa resposta só vem tudo o que ele precisa para fechar uma rota e para falar de consumo — em vez
+de `/summary` + `/trips` + `/fillups` + `/calibration`, quatro idas e voltas numa conversa de WhatsApp.
+
+Os números principais vêm **arredondados** na casa que o `docs/BOT.md` manda usar (km 1 casa,
+quantidades 2, km/L 1, R$ 2), com o valor cru ao lado quando faz diferença (`…Exact`), e cada bloco
+traz um `text` com a **frase pronta em português**.
+
+```json
+{
+  "generatedAt": "…",
+  "period": { "from": "…", "to": "…", "text": "Janela de 05/12/2026 08:00 a 05/12/2026 18:05 (o fim não entra; horário do servidor)." },
+  "unit": "L", "unitName": "litros",
+  "route": {                       // os km para lançar na rota
+    "km": 425.3,                   // null quando nenhuma viagem terminou na janela: não lance km
+    "kmExact": 425.28,
+    "kmSource": "car_counter",     // "car_counter" (contador do carro, o melhor) | "app" | null
+    "kmSourceText": "Contador de km do próprio carro, da primeira à última viagem da janela…",
+    "trips": 23, "hours": 11.6,
+    "kmWithoutApp": 12.4, "kmWithoutAppBefore": null, "kmWithoutAppAfter": 3.2,
+    "text": "23 viagens entre …: 425,3 km contados pelo próprio carro e 11,6 h com o carro ligado. …"
+  },
+  "consumption": {
+    "realKmPerUnit": 10.8, "realKmPerUnitExact": 10.81, "kmPerUnitLabel": "km/L",
+    "costPerKm": 0.59, "costPerKmExact": 0.589, "tanksUsed": 1,
+    "estimatedKmPerUnit": 11.4,
+    "fuelBought": 71.2, "spent": 452.1, "avgPricePerUnit": 6.35, "avgPricePerUnitExact": 6.349,
+    "text": "Consumo real: 10,8 km/L (km do carro ÷ litros da bomba, em 1 intervalo…). …"
+  },
+  "lastFillup": { "fillup": { …igual a GET /fillups/{id}… }, "text": "Último abastecimento registrado: 38,50 L de etanol em …" },
+  "lastClosedTank": { "interval": { …igual a um item de summary.intervals… }, "text": "Último tanque fechado, de … a …: 402,0 km com 37,20 L = 10,8 km/L, R$ 0,59 por km." },
+  "calibration": {
+    "suggestion": { …igual a GET /calibration… },
+    "appliedAutomatically": true,  // o app aplica sozinho: não peça nada ao usuário
+    "text": "Fator de calibração sugerido 1,060 (o app usava 1,000), de 2 intervalos entre tanques cheios. …"
+  },
+  "dataCompleteness": {            // o celular já mandou tudo dessa janela?
+    "tripsInPeriod": 23,
+    "lastTripEndedAt": "…", "lastTripReceivedAt": "…", "minutesSinceLastTripReceived": 4,
+    "mayBeMissingTrips": false,
+    "text": "23 viagens nessa janela; … O servidor já tem viagem que terminou depois do fim da janela: nada dessa janela ficou no celular."
+  },
+  "warnings": [ "os avisos do resumo, da calibração e dos dados incompletos, sem repetir" ],
+  "summary": { …o corpo inteiro de GET /summary para a mesma janela… }
+}
+```
+
+- `route.km` é `null` quando a janela não teve viagem nenhuma — de propósito, para o bot não lançar
+  0 km. O que fazer está em `dataCompleteness.text`.
+- `mayBeMissingTrips` é `false` quando alguma viagem terminou **depois** do fim da janela, ou quando o
+  celular entregou alguma viagem depois disso: a fila é enviada da mais antiga para a mais nova, então
+  uma entrega naquele momento significa que tudo o que já havia terminado estava lá. Nos outros casos é
+  `true`, e o texto diz o que pedir ao usuário.
+- `lastFillup` e `lastClosedTank` olham **todo o histórico**, não só a janela (é o que o bot precisa
+  para não duplicar um abastecimento e para falar do "último tanque").
+
 ### `GET /calibration`
 O fator sugerido com base nos últimos intervalos confiáveis de todo o histórico.
 `{ "suggestedCorrection": 1.06, "currentCorrection": 1.0, "basedOnIntervals": 2, "coverage": 0.95,
@@ -215,9 +303,60 @@ O fator sugerido com base nos últimos intervalos confiáveis de todo o históri
    "unit": "L", "warnings": [ "avisos sobre os intervalos usados, se houver" ] }`
 ou `{ "suggestedCorrection": null, "reason": "explicação em português" }`.
 
-O app **não aplica o fator sozinho**: o usuário toca em **Ajustes → Integração → Aplicar calibração do
-servidor**, vê o fator e os avisos, e confirma. O app só aceita fatores entre 0,5 e 2, e na mesma unidade
-do combustível configurado.
+O app **aplica esse fator sozinho**, junto com os outros ajustes de `GET /vehicle-settings` (abaixo).
+Ele só aceita fatores entre 0,5 e 2 e na mesma unidade do combustível em uso; fora disso, o servidor
+nem publica o fator e explica por quê.
+
+### `GET /vehicle-settings`
+Os ajustes do veículo que o servidor **deduz dos abastecimentos**, para o usuário não preencher a mesma
+informação no app e na conversa com o bot. O app lê esta rota em cada sincronização e aplica sozinho,
+sem perguntar.
+
+```json
+{
+  "version": "3f2a9c1b7d44",       // muda SÓ quando algum valor de "vehicle" muda
+  "vehicle": {                     // null = os abastecimentos não dizem; o ajuste do app fica como está
+    "fuel": "flex",
+    "ethanolShare": 0.62,
+    "pricePerUnit": 4.199,
+    "correction": 1.109
+  },
+  "correctionUnit": "L",           // unidade em que o fator foi calculado ("L" | "m³" | null)
+  "reasons": {                     // por que cada valor é o que é, em português (inclusive os null)
+    "fuel": "Mistura no tanque (flex): 35,00 L de etanol + 15,00 L de gasolina comum/aditivada desde o último tanque cheio (2 abastecimentos).",
+    "ethanolShare": "70% de etanol hidratado no tanque, por volume (…); com a gasolina C já sendo E30, isso dá 79% de etanol no total.",
+    "pricePerUnit": "R$ 4,199 por litro, do abastecimento de 01/12/2026 18:00.",
+    "correction": "Fator 1,109: litros da bomba ÷ o que o app estimou, em 1 intervalo entre tanques cheios (o app vinha usando 1,000)."
+  },
+  "basedOn": { "lastFillupId": "extra-20261205-1820", "lastFillupDate": "…", "tankFromDate": "…", "fillupsInTank": 2 },
+  "warnings": [ "o que faltou para deduzir algum ajuste, em português" ]
+}
+```
+
+Como cada valor sai:
+
+- **`pricePerUnit`** = `pricePerLiter` do abastecimento mais recente que tem valor (R$/m³ no GNV). Se o
+  mais recente não tem preço, vale o último que tem, com aviso.
+- **`fuel` e `ethanolShare`** = o que há no tanque **agora**, pela sequência de abastecimentos desde o
+  último `fullTank: true` (inclusive). Um combustível só no tanque → esse código. Dois ou mais líquidos
+  → `flex`, com `ethanolShare` = fração de **etanol hidratado** por volume, do mesmo jeito que o app
+  entende (a gasolina C já é E30 desde 01/08/2025 e a premium é E25, então a conta é feita sobre o
+  etanol total e convertida para a escala do app). Uma mistura só de gasolinas fica no tipo mais
+  próximo, com aviso. Um abastecimento de GNV mais recente que os líquidos manda `gnv`. Sem nenhum
+  tanque cheio registrado, vale só o abastecimento mais recente, com aviso.
+- **`correction`** = `suggestedCorrection` de `/calibration`, quando está entre 0,5 e 2 (a faixa que o
+  app aceita). Fora dela, ou sem dados, vem `null` com o motivo em `reasons.correction`.
+- **`version`** é um resumo (hash) só dos quatro valores de `vehicle`. Entre abastecimentos ela não
+  muda, e o app não faz nada: silêncio total. O app guarda a última versão aplicada em
+  `localStorage["obd-livre:server-settings"]`.
+- **Quando o app lê:** no ciclo de sincronização que ele já tem — no fim de cada viagem, ao abrir o app
+  e a cada 2 minutos com ele aberto —, mesmo sem viagem nenhuma para enviar. Assim um abastecimento
+  registrado pelo bot chega ao app antes da viagem seguinte. Sem endereço e token, ou com o envio
+  automático desligado em Ajustes → Integração, o app não faz requisição nenhuma.
+- **O servidor sempre ganha:** não há resolução de conflito. O usuário pode mudar esses valores na tela
+  **Consumo** do app, e eles valem até o servidor publicar uma versão nova — aí a dele vale. A tela
+  **Ajustes → Integração** mostra quais ajustes vieram do servidor, quando, por quê, e avisa que ele
+  sobrepõe uma edição local na próxima sincronização.
 
 ## Como o consumo real é calculado
 
@@ -253,7 +392,8 @@ houver, em `Authorization: Bearer`. O botão "Testar conexão" manda `{ "type": 
 - Qualquer outra resposta ou falha de rede: o app tenta de novo mais tarde, sem perder a viagem.
 - Redirecionamentos (`3xx`) não são seguidos, porque transformariam o `POST` em `GET`: use o endereço final.
 
-No modo webhook não há resumo, consumo real nem calibração: isso fica por conta do seu bot.
+No modo webhook não há resumo, consumo real, calibração nem ajustes do veículo vindos do servidor:
+isso fica por conta do seu bot, e os ajustes do app continuam sendo os que o usuário digitar.
 
 ## Exemplos para o bot
 
@@ -266,11 +406,20 @@ curl -X POST "$BASE/fillups" \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"id":"extra-20261205-1820","date":"2026-12-05T18:20:00-03:00","liters":38.5,"total":245.06,"fuel":"etanol","fullTank":true}'
 
+# conferir o que ficou gravado
+curl "$BASE/fillups/extra-20261205-1820" -H "Authorization: Bearer $TOKEN"
+
+# fechar a rota do dia e falar de consumo: uma chamada só
+curl "$BASE/briefing?from=2026-12-05T08:00:00-03:00&to=2026-12-05T18:05:00-03:00"   -H "Authorization: Bearer $TOKEN"
+
 # resumo do mês, para responder "quanto gastei e qual meu consumo real?"
 curl "$BASE/summary?from=2026-12-01&to=2027-01-01" -H "Authorization: Bearer $TOKEN"
 
 # últimas viagens
 curl "$BASE/trips?limit=10" -H "Authorization: Bearer $TOKEN"
+
+# o que o app vai aplicar sozinho (combustível, etanol, preço e fator)
+curl "$BASE/vehicle-settings" -H "Authorization: Bearer $TOKEN"
 ```
 
 ## Segurança

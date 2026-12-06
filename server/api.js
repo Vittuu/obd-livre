@@ -19,7 +19,15 @@ import {
   TRIP_METHODS,
   createOpenApiDocument,
 } from './openapi.js';
-import { DAY_MS, DEFAULT_PERIOD_DAYS, computeCalibration, computeSummary, round } from './summary.js';
+import {
+  DAY_MS,
+  DEFAULT_PERIOD_DAYS,
+  computeBriefing,
+  computeCalibration,
+  computeSummary,
+  computeVehicleSettings,
+  round,
+} from './summary.js';
 
 /** Oversized bodies up to this size are read to the end before the 413, so the client reliably gets the answer. */
 const DRAIN_LIMIT = 8 * MAX_BODY_BYTES;
@@ -74,14 +82,18 @@ export const ROUTES = Object.freeze([
   ),
   route('GET', '/trips', 'listTrips', true, (ctx) => listRecords(ctx, 'trips')),
   route('POST', '/trips', 'saveTrip', true, saveTrip),
+  route('GET', '/trips/{id}', 'getTrip', true, (ctx) => getRecord(ctx, 'trips')),
   route('DELETE', '/trips/{id}', 'deleteTrip', true, (ctx) => deleteRecord(ctx, 'trips')),
   route('GET', '/fillups', 'listFillups', true, (ctx) => listRecords(ctx, 'fillups')),
   route('POST', '/fillups', 'saveFillup', true, saveFillup),
+  route('GET', '/fillups/{id}', 'getFillup', true, (ctx) => getRecord(ctx, 'fillups')),
   route('DELETE', '/fillups/{id}', 'deleteFillup', true, (ctx) => deleteRecord(ctx, 'fillups')),
   route('GET', '/summary', 'getSummary', true, getSummary),
+  route('GET', '/briefing', 'getBriefing', true, getBriefing),
   route('GET', '/calibration', 'getCalibration', true, ({ store }) =>
     ok(computeCalibration({ trips: store.all('trips'), fillups: store.all('fillups') })),
   ),
+  route('GET', '/vehicle-settings', 'getVehicleSettings', true, getVehicleSettings),
 ]);
 
 /**
@@ -408,17 +420,96 @@ function listRecords({ store, query }, kind) {
   return ok({ [kind]: items, count: items.length, hasMore });
 }
 
+function getRecord({ store, params }, kind) {
+  const record = store.get(kind, params.id);
+  if (!record) throw notFound(kind);
+  return ok(record);
+}
+
 async function deleteRecord({ store, params }, kind) {
   const removed = await store.remove(kind, params.id);
-  if (!removed) throw new HttpError(404, 'not_found', kind === 'trips' ? 'Viagem não encontrada.' : 'Abastecimento não encontrado.');
+  if (!removed) throw notFound(kind);
   return ok({ deleted: true });
 }
 
+function notFound(kind) {
+  return new HttpError(404, 'not_found', kind === 'trips' ? 'Viagem não encontrada.' : 'Abastecimento não encontrado.');
+}
+
 async function saveTrip({ store, body, now }) {
-  const trip = parseTrip(body);
+  const { id, fields } = parseTrip(body);
   const receivedAt = new Date(now()).toISOString();
-  const { created, record } = await store.upsert('trips', trip.id, () => ({ ...trip, receivedAt }));
+  const { created, record } = await store.upsert('trips', id, (existing) => ({
+    id,
+    ...mergeTrip(fields, existing),
+    receivedAt,
+  }));
   return ok(record, created ? 201 : 200);
+}
+
+/** Trip fields in the order of docs/API.md, with the value a brand-new trip gets without them. */
+const TRIP_DEFAULTS = Object.freeze({
+  startedAt: null,
+  endedAt: null,
+  distanceKm: null,
+  fuelUsed: null,
+  fuelUnit: null,
+  idleFuelUsed: null,
+  durationS: null,
+  maxSpeedKmh: null,
+  avgKmPerUnit: null,
+  cost: null,
+  fuel: null,
+  ethanolShare: null,
+  method: null,
+  correction: 1,
+  carDistanceStartKm: null,
+  carDistanceEndKm: null,
+  odometerStartKm: null,
+  odometerEndKm: null,
+  vehicle: null,
+  appVersion: null,
+});
+const TRIP_FIELDS = Object.freeze(Object.keys(TRIP_DEFAULTS));
+/** What a trip cannot live without: required when it is created, never cleared with null. */
+const TRIP_REQUIRED = Object.freeze(['startedAt', 'endedAt', 'distanceKm']);
+/** Fields whose default is not null: `null` keeps the stored value (the default in a new trip). */
+const TRIP_KEEP_ON_NULL = Object.freeze(['fuelUnit', 'correction']);
+
+/**
+ * The trip to store: a new one from the fields sent (with the defaults), or the stored one with only
+ * the fields sent replaced — the same rule as {@link mergeFillup}, so a correction of one field never
+ * erases the others. `null` clears a field; the fields a trip cannot live without
+ * (TRIP_REQUIRED) are required only when it is created and cannot be cleared; fuelUnit and
+ * correction ignore `null`. The derived fields follow their source: fuelUnit comes from the fuel when
+ * it is not sent, and ethanolShare only exists in a flex tank. Runs inside the store's write queue
+ * (`existing` is the record as stored right now).
+ */
+function mergeTrip(fields, existing) {
+  for (const key of TRIP_REQUIRED) {
+    if (fields[key] === null) {
+      throw invalid(key, `O campo ${key} não pode ser apagado: envie um valor ou não envie o campo.`);
+    }
+    if (!existing && fields[key] === undefined) throw invalid(key, `O campo ${key} é obrigatório.`);
+  }
+  const sent = { ...fields };
+  for (const key of TRIP_KEEP_ON_NULL) if (sent[key] === null) delete sent[key];
+  const record = { ...TRIP_DEFAULTS, ...pickFields(existing, TRIP_FIELDS), ...sent };
+  if (isPlainObject(sent.vehicle)) {
+    const stored = isPlainObject(existing?.vehicle) ? existing.vehicle : null;
+    const vehicle = { label: stored?.label ?? null, vin: stored?.vin ?? null, ...sent.vehicle };
+    record.vehicle = vehicle.label === null && vehicle.vin === null ? null : vehicle;
+  }
+  // The merged record has to make sense, not only the fields this request sent.
+  if (Date.parse(record.endedAt) < Date.parse(record.startedAt)) {
+    throw invalid('endedAt', 'O campo endedAt deve ser igual ou posterior a startedAt.');
+  }
+  if ((sent.fuelUnit === undefined && (sent.fuel !== undefined || !existing)) || record.fuelUnit === null) {
+    record.fuelUnit = record.fuel === 'gnv' ? 'm³' : 'L';
+  }
+  if (record.fuel !== 'flex') record.ethanolShare = null;
+  if (record.correction === null) record.correction = TRIP_DEFAULTS.correction;
+  return record;
 }
 
 async function saveFillup({ store, body, now }) {
@@ -459,7 +550,7 @@ function mergeFillup(fields, existing, receivedAt) {
     odometerKm: null,
     station: null,
     note: null,
-    ...pickFillupFields(existing),
+    ...pickFields(existing, FILLUP_FIELDS),
     ...fields,
   };
   // "date: padrão agora" is the moment it was first registered: an update without date keeps it.
@@ -476,11 +567,12 @@ function mergeFillup(fields, existing, receivedAt) {
   return record;
 }
 
-const FILLUP_FIELDS = ['date', 'liters', 'total', 'pricePerLiter', 'fuel', 'fullTank', 'odometerKm', 'station', 'note'];
+const FILLUP_FIELDS = Object.freeze(['date', 'liters', 'total', 'pricePerLiter', 'fuel', 'fullTank', 'odometerKm', 'station', 'note']);
 
-function pickFillupFields(record) {
+/** The values a stored record carries for `keys` (absent keys are left out, so the defaults win). */
+function pickFields(record, keys) {
   const picked = {};
-  if (record) for (const key of FILLUP_FIELDS) if (Object.hasOwn(record, key)) picked[key] = record[key];
+  if (record) for (const key of keys) if (Object.hasOwn(record, key)) picked[key] = record[key];
   return picked;
 }
 
@@ -495,13 +587,38 @@ function totalFor(pricePerLiter, liters) {
 }
 
 function getSummary({ store, query, now }) {
+  const { from, to } = readPeriod(query, now);
+  return ok(computeSummary({ trips: store.all('trips'), fillups: store.all('fillups'), from, to }));
+}
+
+function getBriefing({ store, query, now }) {
+  const { from, to } = readPeriod(query, now);
+  return ok(computeBriefing({ trips: store.all('trips'), fillups: store.all('fillups'), from, to, now: now() }));
+}
+
+function getVehicleSettings({ store }) {
+  const derived = computeVehicleSettings({ trips: store.all('trips'), fillups: store.all('fillups') });
+  return ok({ version: settingsVersion(derived.vehicle), ...derived });
+}
+
+/**
+ * Identifier of a set of derived vehicle settings: it changes only when one of the values changes,
+ * so the app can read GET /vehicle-settings on every sync and do nothing until there is news.
+ */
+function settingsVersion(vehicle) {
+  const values = JSON.stringify([vehicle.fuel, vehicle.ethanolShare, vehicle.pricePerUnit, vehicle.correction]);
+  return sha256(values).toString('hex').slice(0, 12);
+}
+
+/** Period of GET /summary and GET /briefing: [from, to), 30 days by default. */
+function readPeriod(query, now) {
   const range = readRange(query);
   const to = range.to ?? now();
   const from = range.from ?? to - DEFAULT_PERIOD_DAYS * DAY_MS;
   if (from >= to) {
     throw invalid('from', 'O parâmetro from deve ser anterior a to (sem to, vale o momento atual).');
   }
-  return ok(computeSummary({ trips: store.all('trips'), fillups: store.all('fillups'), from, to }));
+  return { from, to };
 }
 
 function readRange(query) {
@@ -617,56 +734,48 @@ function fieldReader(body, prefix = '') {
   };
 }
 
-/** Validates and normalizes a trip (fields in the order of docs/API.md); unknown fields are ignored. */
+/**
+ * Validates a trip request: the id, and only the fields the request sent (an explicit null clears a
+ * field). Defaults, derived values and the merge with a stored trip are in {@link mergeTrip}; fields
+ * in the order of docs/API.md and unknown fields ignored.
+ * @returns {{ id: string, fields: Record<string, unknown> }}
+ */
 function parseTrip(body) {
   const read = fieldReader(body);
+  const sent = (key) => Object.hasOwn(body, key) && body[key] !== undefined;
   const id = read.id('id', { required: true });
-  const startedAt = read.date('startedAt', { required: true });
-  const endedAt = read.date('endedAt', { required: true });
-  if (Date.parse(endedAt) < Date.parse(startedAt)) throw invalid('endedAt', 'O campo endedAt deve ser igual ou posterior a startedAt.');
-  const distanceKm = read.number('distanceKm', { required: true });
-  const fuelUsed = read.number('fuelUsed');
-  const fuelUnit = read.unit('fuelUnit');
-  const idleFuelUsed = read.number('idleFuelUsed');
-  const durationS = read.number('durationS');
-  const maxSpeedKmh = read.number('maxSpeedKmh');
-  const avgKmPerUnit = read.number('avgKmPerUnit');
-  const cost = read.number('cost');
-  const fuel = read.choice('fuel', FUEL_CODES);
-  const ethanolShare = read.number('ethanolShare', { max: 1 });
-  const method = read.choice('method', TRIP_METHODS);
-  const correction = read.number('correction', { exclusiveMin: true });
-  const carDistanceStartKm = read.number('carDistanceStartKm');
-  const carDistanceEndKm = read.number('carDistanceEndKm');
-  const odometerStartKm = read.number('odometerStartKm');
-  const odometerEndKm = read.number('odometerEndKm');
-  const vehicle = read.object('vehicle');
-  const label = vehicle ? vehicle.text('label', TEXT_LIMITS.label) : null;
-  const vin = vehicle ? vehicle.text('vin', TEXT_LIMITS.vin) : null;
-  const appVersion = read.text('appVersion', TEXT_LIMITS.appVersion);
-  return {
-    id,
-    startedAt,
-    endedAt,
-    distanceKm,
-    fuelUsed,
-    fuelUnit: fuelUnit ?? (fuel === 'gnv' ? 'm³' : 'L'),
-    idleFuelUsed,
-    durationS,
-    maxSpeedKmh,
-    avgKmPerUnit,
-    cost,
-    fuel,
-    ethanolShare: fuel === 'flex' ? ethanolShare : null,
-    method,
-    correction: correction ?? 1,
-    carDistanceStartKm,
-    carDistanceEndKm,
-    odometerStartKm,
-    odometerEndKm,
-    vehicle: label === null && vin === null ? null : { label, vin },
-    appVersion,
-  };
+  const fields = {};
+  if (sent('startedAt')) fields.startedAt = read.date('startedAt');
+  if (sent('endedAt')) fields.endedAt = read.date('endedAt');
+  if (sent('distanceKm')) fields.distanceKm = read.number('distanceKm');
+  if (sent('fuelUsed')) fields.fuelUsed = read.number('fuelUsed');
+  if (sent('fuelUnit')) fields.fuelUnit = read.unit('fuelUnit');
+  if (sent('idleFuelUsed')) fields.idleFuelUsed = read.number('idleFuelUsed');
+  if (sent('durationS')) fields.durationS = read.number('durationS');
+  if (sent('maxSpeedKmh')) fields.maxSpeedKmh = read.number('maxSpeedKmh');
+  if (sent('avgKmPerUnit')) fields.avgKmPerUnit = read.number('avgKmPerUnit');
+  if (sent('cost')) fields.cost = read.number('cost');
+  if (sent('fuel')) fields.fuel = read.choice('fuel', FUEL_CODES);
+  if (sent('ethanolShare')) fields.ethanolShare = read.number('ethanolShare', { max: 1 });
+  if (sent('method')) fields.method = read.choice('method', TRIP_METHODS);
+  if (sent('correction')) fields.correction = read.number('correction', { exclusiveMin: true });
+  if (sent('carDistanceStartKm')) fields.carDistanceStartKm = read.number('carDistanceStartKm');
+  if (sent('carDistanceEndKm')) fields.carDistanceEndKm = read.number('carDistanceEndKm');
+  if (sent('odometerStartKm')) fields.odometerStartKm = read.number('odometerStartKm');
+  if (sent('odometerEndKm')) fields.odometerEndKm = read.number('odometerEndKm');
+  if (sent('vehicle')) {
+    const vehicle = read.object('vehicle');
+    if (vehicle === null) fields.vehicle = null;
+    else {
+      // The vehicle merges field by field too: { "label": "X" } keeps the stored vin.
+      const picked = {};
+      if (Object.hasOwn(body.vehicle, 'label')) picked.label = vehicle.text('label', TEXT_LIMITS.label);
+      if (Object.hasOwn(body.vehicle, 'vin')) picked.vin = vehicle.text('vin', TEXT_LIMITS.vin);
+      fields.vehicle = picked;
+    }
+  }
+  if (sent('appVersion')) fields.appVersion = read.text('appVersion', TEXT_LIMITS.appVersion);
+  return { id, fields };
 }
 
 /**

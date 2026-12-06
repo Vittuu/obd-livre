@@ -961,6 +961,11 @@ export class App extends Emitter {
     } catch (err) {
       r = { sent: 0, dropped: 0, pending: pendingTrips().length, error: err?.message || String(err) };
     }
+    // syncNow wrote the settings the server derives into the stored settings; this.settings and the
+    // trip computer only see them here. This belongs on this path and not in the Integração card:
+    // showView creates each view on demand, so with the app on Início that card does not exist yet,
+    // and the version is already recorded as applied — no later sync would offer the values again.
+    if (r.vehicle?.applied && Object.keys(r.vehicle.patch ?? {}).length) this.updateVehicle(r.vehicle.patch);
     this.emit('sync', r);
     if (r.sent) this.log('info', `Integração: ${r.sent} viagem(ns) enviada(s).`);
     // dropped: trips the server refused, moved to the rejected list so they never block the queue.
@@ -976,13 +981,14 @@ export class App extends Emitter {
   }
 
   /**
-   * Background sync when there is something waiting (app opened, back to foreground, the timer of
-   * startAutoSync, network back). Cheap when there is nothing to do: no request unless automatic
-   * sending is set up and trips are waiting, and at most one try a minute.
+   * Background sync (app opened, back to foreground, the timer of startAutoSync, network back): the
+   * queue goes out and the settings the server derives from the fill-ups come in, so a new price or
+   * fuel reaches the app with no trip to send. No request without automatic sending set up, and at
+   * most one try a minute.
    */
   autoSync() {
     const cfg = loadSyncConfig();
-    if (!cfg.auto || !isConfigured(cfg) || !pendingTrips().length) return;
+    if (!cfg.auto || !isConfigured(cfg)) return;
     const now = Date.now();
     // (Math.abs: a clock set back must not hold the queue until it catches up.)
     if (Math.abs(now - this._lastAutoSync) < 60000) return;

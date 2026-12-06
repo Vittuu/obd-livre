@@ -8,7 +8,7 @@
  */
 
 /** Version reported by GET /health and in the OpenAPI document. */
-export const API_VERSION = '1.1.0';
+export const API_VERSION = '1.2.0';
 /** Every route lives under this path. */
 export const API_BASE_PATH = '/api/v1';
 /** Service name reported by GET /health. */
@@ -41,6 +41,10 @@ const amount = (description, extra = {}) => ({ type: 'number', minimum: 0, maxim
 const optionalAmount = (description, extra = {}) => ({ ...amount(description, extra), type: ['number', 'null'] });
 const optionalText = (description, maxLength) => ({ type: ['string', 'null'], maxLength, description });
 const nullableRef = (name, description) => ({ anyOf: [schema(name), { type: 'null' }], description });
+/** The one rule of POST /trips and POST /fillups: the same text in both operations. */
+const MERGE_RULE =
+  'Num pedido com um id que já existe, só mudam os campos que vêm no pedido: os outros ficam como estão, e um campo ' +
+  'enviado como null é apagado (fica null). Os campos obrigatórios valem só ao criar o registro.';
 const COVERAGE_TEXT =
   'km registrados pelo app ÷ km de referência nesses intervalos. A referência é o hodômetro informado nos tanques ' +
   'cheios ou, sem ele, o contador do próprio carro gravado nas viagens (só entre a primeira e a última viagem do ' +
@@ -177,14 +181,17 @@ export function createOpenApiDocument({ version = API_VERSION, serverUrl = API_B
         'Servidor pequeno que junta as **viagens** medidas pelo app OBD Livre com os **abastecimentos** que você registra',
         '(por exemplo, pelo seu bot) e calcula o consumo real entre tanques cheios, o custo por km e o fator de calibração do app.',
         '',
-        '- **Autenticação:** cabeçalho `Authorization: Bearer <token>` em todas as rotas, exceto `GET /health` e `GET /openapi.json`.',
+        '- **Comece por `GET /briefing`:** numa só chamada vêm os km da rota, o consumo, o último abastecimento, a',
+        '  calibração e os avisos. `/summary`, `/trips`, `/fillups` e `/calibration` ficam para o detalhe.',
+        '- **Autenticação:** cabeçalho `Authorization: Bearer <token>` em todas as rotas, exceto `GET /health`,',
+        '  `GET /openapi.json` e a raiz (`GET /` e `GET /api/v1`).',
         '  O token fica no servidor: na variável `OBD_API_TOKEN` (no servidor Linux com Docker, em `/srv/secrets/obd-livre.env`)',
         '  ou em `server/data/config.json`, criado e mostrado no terminal na primeira execução.',
         '- **Formato:** JSON UTF-8, números com ponto decimal, corpo de no máximo 1 MB.',
         '- **Datas:** ISO 8601. As respostas vêm em UTC (sufixo `Z`). Data sem fuso (ou só a data) vale no fuso do servidor.',
         '- **Erros:** `{ "error": { "code": "...", "message": "..." } }` com status 400, 401, 404, 405, 413 ou 500;',
         '  em erros de validação, `error.field` indica o campo.',
-        '- **Idempotência:** reenviar o mesmo `id` atualiza o registro, sem duplicar.',
+        `- **Idempotência:** reenviar o mesmo \`id\` atualiza o registro, sem duplicar. ${MERGE_RULE}`,
         '- **Quantidades de combustível** em litros, ou m³ no GNV (campo `unit` do resumo e da calibração).',
       ].join('\n'),
     },
@@ -234,7 +241,11 @@ export function createOpenApiDocument({ version = API_VERSION, serverUrl = API_B
           tags: ['viagens'],
           operationId: 'saveTrip',
           summary: 'Registra ou atualiza uma viagem (usado pelo app)',
-          description: 'Uma viagem vai da conexão com o carro até desligar a ignição ou desconectar. Reenviar o mesmo id atualiza a viagem.',
+          description:
+            'Uma viagem vai da conexão com o carro até desligar a ignição ou desconectar. Reenviar o mesmo id ' +
+            `atualiza a viagem, sem duplicar. ${MERGE_RULE} Em cada viagem, startedAt, endedAt e distanceKm são ` +
+            'obrigatórios ao registrar e não podem ser apagados depois; fuelUnit acompanha o combustível quando não ' +
+            'vem no pedido, ethanolShare só existe em tanque flex, e fuelUnit e correction ignoram null (ficam como estão).',
           requestBody: { required: true, content: jsonContent(schema('TripInput')) },
           responses: {
             200: jsonResponse('Viagem atualizada (o id já existia).', schema('Trip')),
@@ -246,6 +257,18 @@ export function createOpenApiDocument({ version = API_VERSION, serverUrl = API_B
         },
       },
       '/trips/{id}': {
+        get: {
+          tags: ['viagens'],
+          operationId: 'getTrip',
+          summary: 'Lê uma viagem pelo id',
+          description: 'Para conferir uma viagem (por exemplo, depois de uma correção) sem listar e filtrar.',
+          parameters: [parameter('Id')],
+          responses: {
+            200: jsonResponse('A viagem gravada.', schema('Trip')),
+            401: response('Unauthorized'),
+            404: response('NotFound'),
+          },
+        },
         delete: {
           tags: ['viagens'],
           operationId: 'deleteTrip',
@@ -278,9 +301,10 @@ export function createOpenApiDocument({ version = API_VERSION, serverUrl = API_B
           description:
             'Use quando o usuário contar que abasteceu. Exemplo: "abasteci 38,5 L de etanol por R$ 245,06, tanque cheio" → ' +
             '{"liters": 38.5, "total": 245.06, "fuel": "etanol", "fullTank": true}. Números com ponto decimal. ' +
-            'Informe total ou pricePerLiter: o outro é calculado. Mande sempre um id seu (ex.: "extra-20261205-1820"): ' +
-            'reenviar o mesmo id atualiza o abastecimento em vez de duplicar. Numa atualização, só os campos enviados ' +
-            'mudam (null apaga um campo); corrigir só os litros mantém o total pago e recalcula o preço por litro.',
+            'A quantidade vai em liters sempre: litros, ou m³ quando fuel é "gnv". Informe total ou pricePerLiter: o ' +
+            'outro é calculado. Mande sempre um id seu (ex.: "extra-20261205-1820"): reenviar o mesmo id atualiza o ' +
+            `abastecimento em vez de duplicar. ${MERGE_RULE} Corrigir só os litros mantém o total pago e recalcula o ` +
+            'preço por litro; liters e fullTank são obrigatórios ao registrar, e fullTank ignora null (fica como está).',
           requestBody: { required: true, content: jsonContent(schema('FillupInput')) },
           responses: {
             200: jsonResponse('Abastecimento atualizado (o id já existia).', schema('Fillup')),
@@ -292,6 +316,20 @@ export function createOpenApiDocument({ version = API_VERSION, serverUrl = API_B
         },
       },
       '/fillups/{id}': {
+        get: {
+          tags: ['abastecimentos'],
+          operationId: 'getFillup',
+          summary: 'Lê um abastecimento pelo id',
+          description:
+            'Para conferir um abastecimento que você acabou de registrar ou corrigir, sem listar e filtrar. ' +
+            'Use o mesmo id que você mandou no POST.',
+          parameters: [parameter('Id')],
+          responses: {
+            200: jsonResponse('O abastecimento gravado.', schema('Fillup')),
+            401: response('Unauthorized'),
+            404: response('NotFound'),
+          },
+        },
         delete: {
           tags: ['abastecimentos'],
           operationId: 'deleteFillup',
@@ -321,6 +359,26 @@ export function createOpenApiDocument({ version = API_VERSION, serverUrl = API_B
           },
         },
       },
+      '/briefing': {
+        get: {
+          tags: ['consumo'],
+          operationId: 'getBriefing',
+          summary: 'Tudo o que o bot precisa, numa só chamada (rota fechada e consumo)',
+          description:
+            'É a chamada preferida do bot: numa resposta vêm os km da janela para lançar na rota, o consumo real e o ' +
+            'custo, o último abastecimento, o último tanque fechado, a calibração, se o celular já enviou tudo e os ' +
+            'avisos em português. Os números principais já vêm arredondados (km 1 casa, quantidades 2, km/L 1, R$ 2) e ' +
+            'cada bloco traz um campo text com a frase pronta. O bloco summary é exatamente o corpo de GET /summary e ' +
+            'calibration.suggestion exatamente o de GET /calibration: use as outras rotas só para detalhe. Sem from e ' +
+            'to: últimos 30 dias.',
+          parameters: [parameter('From'), parameter('To')],
+          responses: {
+            200: jsonResponse('Contexto completo da janela.', schema('Briefing')),
+            400: response('BadRequest'),
+            401: response('Unauthorized'),
+          },
+        },
+      },
       '/calibration': {
         get: {
           tags: ['consumo'],
@@ -328,11 +386,30 @@ export function createOpenApiDocument({ version = API_VERSION, serverUrl = API_B
           summary: 'Fator de calibração sugerido para o app',
           description:
             'Litros reais ÷ litros estimados (sem a correção que estava em uso), média ponderada pelos km dos até 3 ' +
-            'intervalos confiáveis mais recentes entre tanques cheios. Sem dados suficientes: suggestedCorrection null e reason.',
+            'intervalos confiáveis mais recentes entre tanques cheios. Sem dados suficientes: suggestedCorrection null e ' +
+            'reason. O app aplica esse fator sozinho (veja GET /vehicle-settings): não peça ao usuário para aplicar nada.',
           responses: {
             200: jsonResponse('Fator sugerido, ou o motivo de ainda não haver um.', {
               oneOf: [schema('Calibration'), schema('CalibrationUnavailable')],
             }),
+            401: response('Unauthorized'),
+          },
+        },
+      },
+      '/vehicle-settings': {
+        get: {
+          tags: ['consumo'],
+          operationId: 'getVehicleSettings',
+          summary: 'Ajustes do veículo que o servidor deduz dos abastecimentos',
+          description:
+            'O app lê esta rota em cada sincronização e aplica os valores sozinho, sem perguntar nada ao usuário: ' +
+            'preço por litro, combustível e proporção de etanol no tanque, e fator de calibração. Tudo sai dos ' +
+            'abastecimentos registrados em POST /fillups — então não pede campo novo nenhum, e o bot não deve pedir ao ' +
+            'usuário para mexer nesses ajustes no app. A version muda só quando algum desses valores muda; enquanto ela ' +
+            'for a mesma, o app não faz nada. Um valor null significa que os abastecimentos não dizem aquilo, e o ' +
+            'ajuste do app fica como está.',
+          responses: {
+            200: jsonResponse('Ajustes deduzidos e a versão deles.', schema('VehicleSettings')),
             401: response('Unauthorized'),
           },
         },
@@ -637,6 +714,240 @@ export function createOpenApiDocument({ version = API_VERSION, serverUrl = API_B
           properties: {
             suggestedCorrection: { type: 'null' },
             reason: { type: 'string', description: 'Por que ainda não há fator sugerido, em português.' },
+          },
+        },
+        Briefing: {
+          type: 'object',
+          required: [
+            'generatedAt',
+            'period',
+            'unit',
+            'unitName',
+            'route',
+            'consumption',
+            'lastFillup',
+            'lastClosedTank',
+            'calibration',
+            'dataCompleteness',
+            'warnings',
+            'summary',
+          ],
+          properties: {
+            generatedAt: dateTime('Quando o servidor montou esta resposta (UTC).'),
+            period: {
+              type: 'object',
+              required: ['from', 'to', 'text'],
+              properties: {
+                from: dateTime('Início da janela (inclusive).'),
+                to: dateTime('Fim da janela (exclusive).'),
+                text: { type: 'string', description: 'A janela em português, no fuso do servidor.' },
+              },
+            },
+            unit: { type: 'string', enum: [...FUEL_UNITS], description: 'Unidade das quantidades: "L", ou "m³" no GNV.' },
+            unitName: { type: 'string', description: 'Nome da unidade em português ("litros" ou "m³ (GNV)").' },
+            route: schema('BriefingRoute'),
+            consumption: schema('BriefingConsumption'),
+            lastFillup: nullableRef('BriefingFillup', 'O abastecimento mais recente registrado (de todo o histórico); null quando não há nenhum.'),
+            lastClosedTank: nullableRef(
+              'BriefingTank',
+              'O intervalo tanque cheio → tanque cheio mais recente de todo o histórico; null enquanto não houver dois tanques cheios.',
+            ),
+            calibration: schema('BriefingCalibration'),
+            dataCompleteness: schema('BriefingCompleteness'),
+            warnings: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                'Todos os avisos em português: os do resumo, os da calibração e o de dados incompletos, sem repetir. ' +
+                'Repasse ao usuário os que forem relevantes.',
+            },
+            summary: schema('Summary'),
+          },
+        },
+        BriefingRoute: {
+          type: 'object',
+          required: ['km', 'kmExact', 'kmSource', 'kmSourceText', 'trips', 'hours', 'kmWithoutApp', 'kmWithoutAppBefore', 'kmWithoutAppAfter', 'text'],
+          properties: {
+            km: optionalAmount(
+              'Os km da janela para lançar na rota, com 1 casa decimal: os do contador do próprio carro quando há, ' +
+                'senão os medidos pelo app. null quando nenhuma viagem terminou na janela — nesse caso não lance km, veja dataCompleteness.',
+            ),
+            kmExact: optionalAmount('Os mesmos km com 2 casas, para contas.'),
+            kmSource: {
+              type: ['string', 'null'],
+              enum: ['car_counter', 'app', null],
+              description: 'De onde vêm os km: car_counter (contador do próprio carro, o melhor) ou app (distância medida pelo app).',
+            },
+            kmSourceText: { type: 'string', description: 'A mesma informação em português.' },
+            trips: { type: 'integer', minimum: 0, description: 'Viagens (liga/desliga) que terminaram na janela.' },
+            hours: amount('Horas com o carro ligado, em horas decimais (2,63 = 2 h 38 min).'),
+            kmWithoutApp: optionalAmount('km rodados entre as viagens com o app desligado (já incluídos em km); null sem contador do carro.'),
+            kmWithoutAppBefore: optionalAmount('km rodados com o app desligado logo antes da primeira viagem: podem ou não ser da rota, pergunte ao usuário.'),
+            kmWithoutAppAfter: optionalAmount('km rodados com o app desligado logo depois da última viagem: podem ou não ser da rota.'),
+            text: { type: 'string', description: 'Frase pronta com os km, o tempo e o que perguntar ao usuário.' },
+          },
+        },
+        BriefingConsumption: {
+          type: 'object',
+          required: [
+            'realKmPerUnit',
+            'realKmPerUnitExact',
+            'kmPerUnitLabel',
+            'costPerKm',
+            'costPerKmExact',
+            'tanksUsed',
+            'estimatedKmPerUnit',
+            'fuelBought',
+            'spent',
+            'avgPricePerUnit',
+            'avgPricePerUnitExact',
+            'text',
+          ],
+          properties: {
+            realKmPerUnit: optionalAmount('Consumo real com 1 casa: km do carro ÷ quantidade da bomba, entre tanques cheios. null quando nenhum intervalo serve.'),
+            realKmPerUnitExact: optionalAmount('O mesmo consumo com 2 casas.'),
+            kmPerUnitLabel: { type: 'string', description: 'Como escrever a unidade do consumo: "km/L" ou "km/m³".' },
+            costPerKm: optionalAmount('R$ por km com 2 casas, pelo que foi pago na bomba.'),
+            costPerKmExact: optionalAmount('O mesmo custo com 3 casas.'),
+            tanksUsed: { type: 'integer', minimum: 0, description: 'Intervalos entre tanques cheios usados no consumo real.' },
+            estimatedKmPerUnit: optionalAmount('Consumo estimado pelo app na janela, com 1 casa (fica bom depois da calibração).'),
+            fuelBought: amount('Quantidade abastecida na janela, na unidade do resumo.'),
+            spent: optionalAmount('R$ pagos na janela; null quando há abastecimentos, mas nenhum tem valor.'),
+            avgPricePerUnit: optionalAmount('Preço médio pago, com 2 casas.'),
+            avgPricePerUnitExact: optionalAmount('O mesmo preço médio com 3 casas, como na bomba.'),
+            text: { type: 'string', description: 'Frase pronta sobre consumo, custo e gastos da janela.' },
+          },
+        },
+        BriefingFillup: {
+          type: 'object',
+          required: ['fillup', 'text'],
+          properties: {
+            fillup: schema('Fillup'),
+            text: { type: 'string', description: 'O abastecimento em uma frase (quantidade, combustível, data, valor, se foi tanque cheio).' },
+          },
+        },
+        BriefingTank: {
+          type: 'object',
+          required: ['interval', 'text'],
+          properties: {
+            interval: schema('SummaryInterval'),
+            text: { type: 'string', description: 'O último tanque em uma frase, ou por que ele ficou fora do cálculo.' },
+          },
+        },
+        BriefingCalibration: {
+          type: 'object',
+          required: ['suggestion', 'appliedAutomatically', 'text'],
+          properties: {
+            suggestion: {
+              oneOf: [schema('Calibration'), schema('CalibrationUnavailable')],
+              description: 'Exatamente o corpo de GET /calibration (todo o histórico, não só a janela).',
+            },
+            appliedAutomatically: {
+              type: 'boolean',
+              const: true,
+              description: 'O app aplica a calibração sozinho na próxima sincronização: nunca peça ao usuário para aplicar nada.',
+            },
+            text: { type: 'string', description: 'A calibração em uma frase.' },
+          },
+        },
+        BriefingCompleteness: {
+          type: 'object',
+          required: ['tripsInPeriod', 'lastTripEndedAt', 'lastTripReceivedAt', 'minutesSinceLastTripReceived', 'mayBeMissingTrips', 'text'],
+          properties: {
+            tripsInPeriod: { type: 'integer', minimum: 0, description: 'Viagens que terminaram na janela.' },
+            lastTripEndedAt: {
+              type: ['string', 'null'],
+              format: 'date-time',
+              description: 'Fim da viagem mais recente que o servidor tem (de todo o histórico); null quando não há nenhuma.',
+            },
+            lastTripReceivedAt: {
+              type: ['string', 'null'],
+              format: 'date-time',
+              description: 'Quando o celular enviou a última viagem: diz se ele está falando com o servidor.',
+            },
+            minutesSinceLastTripReceived: { type: ['integer', 'null'], minimum: 0, description: 'Minutos desde esse último envio.' },
+            mayBeMissingTrips: {
+              type: 'boolean',
+              description:
+                'true quando a viagem mais recente do servidor terminou antes do fim da janela: pode haver viagem ainda ' +
+                'no celular. Peça ao usuário para abrir o OBD Livre e consulte de novo antes de concluir que o app estava ' +
+                'desligado. Nunca invente km.',
+            },
+            text: { type: 'string', description: 'O que fazer a respeito, em português.' },
+          },
+        },
+        VehicleSettings: {
+          type: 'object',
+          required: ['version', 'vehicle', 'correctionUnit', 'reasons', 'basedOn', 'warnings'],
+          properties: {
+            version: {
+              type: 'string',
+              description:
+                'Identificador destes valores. Muda só quando algum valor de vehicle muda; o app guarda a última ' +
+                'versão aplicada e não faz nada enquanto ela for a mesma.',
+              examples: ['3f2a9c1b7d44'],
+            },
+            vehicle: {
+              type: 'object',
+              required: ['fuel', 'ethanolShare', 'pricePerUnit', 'correction'],
+              description: 'Os ajustes do app, deduzidos dos abastecimentos. null = os abastecimentos não dizem; o app não mexe nesse ajuste.',
+              properties: {
+                fuel: {
+                  type: ['string', 'null'],
+                  enum: [...FUEL_CODES, null],
+                  description:
+                    'O que há no tanque agora, pelos abastecimentos desde o último tanque cheio. "flex" aparece quando ' +
+                    'o tanque tem gasolina e etanol misturados.',
+                },
+                ethanolShare: {
+                  type: ['number', 'null'],
+                  minimum: 0,
+                  maximum: 1,
+                  description: 'Só com fuel "flex": fração de etanol hidratado no tanque, por volume (a gasolina C já é E30).',
+                },
+                pricePerUnit: optionalAmount('Preço por litro (por m³ no GNV) do abastecimento mais recente que tem valor, em R$.', {
+                  exclusiveMinimum: 0,
+                }),
+                correction: optionalAmount(
+                  'Fator de calibração a usar, de GET /calibration; null quando ainda não há um ou quando ele está fora ' +
+                    'da faixa que o app aceita (0,5 a 2).',
+                  { exclusiveMinimum: 0 },
+                ),
+              },
+            },
+            correctionUnit: {
+              type: ['string', 'null'],
+              enum: [...FUEL_UNITS, null],
+              description:
+                'Unidade em que o fator foi calculado ("L" ou "m³"); null quando ainda não há cálculo. O app recusa um ' +
+                'fator de outra unidade que a do combustível em uso.',
+            },
+            reasons: {
+              type: 'object',
+              required: ['fuel', 'ethanolShare', 'pricePerUnit', 'correction'],
+              description: 'Por que cada valor é o que é (inclusive os null), em português. É o texto que o app mostra ao usuário.',
+              properties: {
+                fuel: { type: 'string' },
+                ethanolShare: { type: 'string' },
+                pricePerUnit: { type: 'string' },
+                correction: { type: 'string' },
+              },
+            },
+            basedOn: {
+              type: 'object',
+              required: ['lastFillupId', 'lastFillupDate', 'tankFromDate', 'fillupsInTank'],
+              properties: {
+                lastFillupId: { type: ['string', 'null'], description: 'id do abastecimento mais recente.' },
+                lastFillupDate: { type: ['string', 'null'], format: 'date-time', description: 'Data e hora dele.' },
+                tankFromDate: {
+                  type: ['string', 'null'],
+                  format: 'date-time',
+                  description: 'Tanque cheio que começou o tanque atual: os abastecimentos desde aí dizem o que há no tanque.',
+                },
+                fillupsInTank: { type: 'integer', minimum: 0, description: 'Quantos abastecimentos entraram nessa conta.' },
+              },
+            },
+            warnings: { type: 'array', items: { type: 'string' }, description: 'O que faltou para deduzir algum ajuste, em português.' },
           },
         },
       },

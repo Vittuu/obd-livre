@@ -408,12 +408,14 @@ test('simulated drives are never saved', () => {
 
 // ------------------------------------------------------------------ App: background sending
 
-test('autoSync: no request without trips waiting, configuration or automatic sending; at most once a minute', async (t) => {
+test('autoSync: no request without configuration or automatic sending; at most once a minute', async (t) => {
   mockFetch(() => ({ status: 201, body: { ok: true } }));
   const app = new App();
   let running = null;
   const realSync = App.prototype.sync;
   const sync = t.mock.method(app, 'sync', function () { running = realSync.call(this); return running; });
+  /** Only the requests that carry a trip, without the GET /vehicle-settings of the end of each run. */
+  const posted = () => calls.filter((c) => c.body !== undefined);
 
   app.autoSync(); // not configured, nothing waiting
   queueTrip(queuedTrip('a'));
@@ -422,34 +424,78 @@ test('autoSync: no request without trips waiting, configuration or automatic sen
   app.autoSync(); // API mode without a token
   saveSyncConfig({ token: 'T', auto: false });
   app.autoSync(); // automatic sending off
-  saveSyncConfig({ auto: true });
-  store.delete('obd-livre:sync-queue');
-  app.autoSync(); // nothing waiting
   assert.equal(sync.mock.callCount(), 0);
   assert.equal(calls.length, 0);
 
-  queueTrip(queuedTrip('a'));
+  // Configured and switched on, the cycle runs even with nothing waiting: it is how the settings the
+  // server derives from the fill-ups reach the app (GET /vehicle-settings, js/data/sync.js).
+  saveSyncConfig({ auto: true });
+  store.delete('obd-livre:sync-queue');
   app.autoSync();
   await running;
-  assert.equal(calls.length, 1);
+  assert.equal(sync.mock.callCount(), 1);
+  assert.deepEqual(calls.map((c) => c.method), ['GET']);
+  assert.deepEqual(posted(), []);
+
+  queueTrip(queuedTrip('a'));
+  clock += 60_000;
+  app.autoSync();
+  await running;
+  assert.equal(posted().length, 1);
   assert.equal(pendingTrips().length, 0);
 
   queueTrip(queuedTrip('b'));
   clock += 59_000;
   app.autoSync(); // under a minute since the last try
-  assert.equal(sync.mock.callCount(), 1);
+  assert.equal(sync.mock.callCount(), 2);
   clock += 1000;
   app.autoSync();
   await running;
-  assert.equal(sync.mock.callCount(), 2);
-  assert.equal(calls.at(-1).body.id, 'b');
+  assert.equal(sync.mock.callCount(), 3);
+  assert.equal(posted().at(-1).body.id, 'b');
 
   queueTrip(queuedTrip('c'));
   clock -= 3_600_000; // clock set back: the queue is not held for an hour
   app.autoSync();
   await running;
-  assert.equal(sync.mock.callCount(), 3);
+  assert.equal(sync.mock.callCount(), 4);
   assert.equal(pendingTrips().length, 0);
+});
+
+test('a background sync applies the settings from the server with no view of Ajustes created', async () => {
+  // The bug this pins: applying them used to live in the Integração card, and showView only creates
+  // a view when it is opened. On Início the card does not exist, so the values landed in
+  // localStorage and the version was recorded as applied — this.settings and the trip computer kept
+  // the old price and fuel, and no later sync offered them again.
+  mockFetch((url) => (String(url).endsWith('/vehicle-settings')
+    ? {
+      status: 200,
+      body: {
+        version: 'v1',
+        vehicle: { fuel: 'etanol', ethanolShare: null, pricePerUnit: 4.199, correction: 1.04 },
+        correctionUnit: 'L',
+        reasons: {},
+        warnings: [],
+      },
+    }
+    : { status: 201, body: { ok: true } }));
+  saveSyncConfig({ url: 'http://srv:8787', token: 'T', auto: true });
+  const app = new App(); // no view created: boot() is what opens one, and it only runs in a page
+  assert.equal(app.views.size, 0);
+  assert.notEqual(app.settings.vehicle.pricePerUnit, 4.199);
+
+  await app.sync();
+
+  assert.equal(app.settings.vehicle.fuel, 'etanol');
+  assert.equal(app.settings.vehicle.pricePerUnit, 4.199);
+  assert.equal(app.settings.vehicle.correction, 1.04);
+  assert.equal(app.tripConfig().pricePerUnit, 4.199, 'the trip computer runs on the new price');
+
+  // Already applied: the next run reads the same version and changes nothing.
+  const before = { ...app.settings.vehicle };
+  clock += 60_000;
+  await app.sync();
+  assert.deepEqual(app.settings.vehicle, before);
 });
 
 test('startAutoSync: every 2 min and when the network comes back, set up once', (t) => {

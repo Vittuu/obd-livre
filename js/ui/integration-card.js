@@ -1,10 +1,11 @@
 // Ajustes → "Integração com o seu bot (API)": server address/token, automatic sending of trips,
-// manual sync, trips the server refused (send again / discard), connection test and calibration
-// from real fill-ups (docs/API.md).
-import { el, icon, card, toast, toggle, segmented, confirmDialog, fmtDateTime } from './dom.js';
+// manual sync, trips the server refused (send again / discard), connection test and the vehicle
+// settings the server derives from the registered fill-ups and the app applies on its own
+// (docs/API.md, GET /vehicle-settings).
+import { el, icon, card, toast, toggle, segmented, confirmDialog, fmtDateTime, replaceChildren } from './dom.js';
 import {
   loadSyncConfig, saveSyncConfig, isConfigured, pendingTrips, rejectedTrips, retryRejected, clearRejected,
-  testConnection, fetchCalibration, checkCalibration, describeSyncStatus, describeSyncResult,
+  testConnection, pullServerSettings, describeServerSettings, describeSyncStatus, describeSyncResult,
 } from '../data/sync.js';
 
 const MODE_HINTS = {
@@ -44,7 +45,13 @@ export function createIntegrationCard(app) {
     el('div', {}, rejectedText, el('div', { class: 'btn-row' }, retryBtn, discardBtn)));
   const testBtn = el('button', { class: 'btn', type: 'button' }, icon('check'), 'Testar conexão');
   const sendBtn = el('button', { class: 'btn', type: 'button' }, icon('upload'), 'Enviar agora');
-  const calBtn = el('button', { class: 'btn ghost', type: 'button' }, icon('fuel'), 'Aplicar calibração do servidor');
+  const serverBtn = el('button', { class: 'btn ghost', type: 'button' }, icon('fuel'), 'Buscar ajustes do servidor');
+  // Settings the server decides from the fill-ups: shown so a number that changed by itself is never
+  // a surprise, and so the user knows the server overwrites a local edit on the next change there.
+  const serverText = el('p', { class: 'hint' });
+  const serverList = el('ul', { class: 'checklist' });
+  const serverWarnings = el('ul', { class: 'checklist' });
+  const serverBox = el('div', {}, serverText, serverList, serverWarnings);
 
   function save() {
     const cfg = saveSyncConfig({ url: url.value, token: token.value });
@@ -118,30 +125,27 @@ export function createIntegrationCard(app) {
     toast(removed === 1 ? '1 viagem recusada descartada.' : `${removed} viagens recusadas descartadas.`);
   }));
 
-  calBtn.addEventListener('click', () => busy(calBtn, async () => {
+  // The app applies these settings on its own at every sync; this button only asks right now.
+  serverBtn.addEventListener('click', () => busy(serverBtn, async () => {
     const cfg = save();
     if (!isConfigured(cfg)) { toast(notConfiguredText(cfg), { type: 'warn' }); return; }
-    let c;
+    let r;
     try {
-      c = await fetchCalibration(cfg);
+      r = await pullServerSettings(cfg);
     } catch (err) {
       toast(err?.message || String(err), { type: 'error', ms: 8000 });
       return;
     }
-    // No suggestion yet, a factor for another fuel unit (L ↔ m³) or outside the accepted range: refused.
-    const check = checkCalibration(c, app.settings.vehicle);
-    if (!check.ok) { toast(check.message, { type: 'warn', ms: 10000 }); return; }
-    const ok = await confirmDialog({
-      title: 'Aplicar calibração do servidor?',
-      message: el('div', {},
-        el('p', { text: check.message }),
-        check.warnings.length ? el('p', { text: 'Avisos do servidor:' }) : null,
-        check.warnings.length ? el('ul', { class: 'checklist' }, check.warnings.map((w) => el('li', { text: w }))) : null),
-      confirmText: 'Aplicar',
-    });
-    if (!ok) return;
-    app.updateVehicle({ correction: check.correction });
-    toast('Calibração aplicada: as próximas estimativas de consumo já usam o novo fator.', { type: 'ok' });
+    // Applying writes to the settings; app.settings also has to see it, with the trip computer.
+    if (r.applied && Object.keys(r.patch).length) app.updateVehicle(r.patch);
+    toast(
+      r.applied && r.changes.length
+        ? `Ajustes do servidor aplicados — ${r.changes.join('; ')}.`
+        : r.applied
+          ? 'Nada a mudar: os abastecimentos registrados não definem nenhum ajuste por enquanto.'
+          : 'Os ajustes do app já estão como o servidor calculou (nada mudou desde o último abastecimento).',
+      { type: r.applied && r.changes.length ? 'ok' : 'info', ms: 9000 },
+    );
   }));
 
   function refresh() {
@@ -150,7 +154,8 @@ export function createIntegrationCard(app) {
     urlHint.textContent = MODE_HINTS[cfg.mode];
     url.placeholder = cfg.mode === 'webhook' ? 'https://meu-bot.exemplo/obd' : API_PLACEHOLDER;
     tokenLabel.textContent = cfg.mode === 'webhook' ? 'Token (opcional, enviado como Bearer)' : 'Token';
-    calBtn.hidden = cfg.mode === 'webhook';
+    serverBtn.hidden = cfg.mode === 'webhook';
+    serverBox.hidden = cfg.mode === 'webhook';
     if (document.activeElement !== url) url.value = cfg.url;
     if (document.activeElement !== token) token.value = cfg.token;
     auto.set(cfg.auto);
@@ -163,15 +168,25 @@ export function createIntegrationCard(app) {
     rejectedText.textContent = s.rejected || '';
     rejectedBox.hidden = !s.rejected;
     sendBtn.disabled = !pending;
+
+    const server = describeServerSettings({ vehicle: app.settings.vehicle, formatDate: fmtDateTime });
+    serverText.textContent = server.line;
+    replaceChildren(serverList, ...server.items.map((item) => el('li', {},
+      el('strong', { text: `${item.label}: ${item.value}` }),
+      item.reason ? el('span', { class: 'field-hint', text: ` ${item.reason}` }) : null)));
+    replaceChildren(serverWarnings, ...server.warnings.map((w) => el('li', { class: 'field-hint', text: w })));
   }
 
+  // Applying the settings that came from the server is App#sync's job, so it happens whatever screen
+  // is open; here the card only redraws (App#updateVehicle also emits 'vehicle-settings').
   app.on('sync', refresh);
   app.on('drive-ended', refresh);
+  app.on('vehicle-settings', refresh);
   refresh();
 
   const element = card({
     title: 'Integração com o seu bot (API)',
-    subtitle: 'Cada viagem vai para a OBD Livre API, que o seu bot consulta e onde ele registra os abastecimentos. O servidor calcula o consumo real e a calibração. Instalação e exemplos em docs/API.md no repositório.',
+    subtitle: 'Cada viagem vai para a OBD Livre API, que o seu bot consulta e onde ele registra os abastecimentos. O servidor calcula o consumo real e manda de volta os ajustes do veículo (combustível, etanol no tanque, preço e fator de correção), que o app aplica sozinho. Instalação e exemplos em docs/API.md no repositório.',
   },
   modeSeg.element,
   el('label', { class: 'field' }, el('span', { class: 'field-label', text: 'Endereço' }), url, urlHint),
@@ -180,7 +195,9 @@ export function createIntegrationCard(app) {
   status,
   queueBox,
   rejectedBox,
-  el('div', { class: 'btn-row wrap' }, testBtn, sendBtn, calBtn));
+  el('div', { class: 'btn-row wrap' }, testBtn, sendBtn, serverBtn),
+  el('h3', { class: 'field-label', text: 'Ajustes que vêm do servidor' }),
+  serverBox);
 
   return { element, refresh };
 }
