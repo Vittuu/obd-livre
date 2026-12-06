@@ -1,0 +1,686 @@
+/*
+ * Tela de diagnóstico do OBD Livre — acabamento de interface.
+ *
+ * Direção: o dono do carro lê um registro técnico, não pilota um cockpit.
+ * Uma única peça forte — o painel escuro com a leitura de agora — contra uma
+ * página clara e sem caixas. Toda informação se repete na mesma forma:
+ * um fio fino, o nome pequeno em cima, o valor embaixo.
+ *
+ * Tipos: Bahnschrift (DIN 1451, a letra do desenho técnico) para estrutura e
+ * número; Constantia (serifa de tela) só para o que a tela explica em palavras.
+ * Nada de rede: só famílias do sistema, com cadeia de reserva.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Tinta e papel. Dentro do painel estes mesmos nomes são reatribuídos,
+     então todo componente herda a inversão sem seletor novo. */
+  --tinta: #16222c;
+  --tinta-media: #45596b;
+  --linha: #a9b9c6;
+  --linha-forte: #6f8494;
+  --papel: #e9edf1;
+  --papel-alto: #f7f9fb;
+  --foco: #10457f;
+
+  /* Âmbar: só onde o conteúdo fala de aviso, luz de injeção ou situação
+     de falha. Nunca como enfeite e nunca como escala de gravidade. */
+  --ambar: #8a4b05;
+  --ambar-claro: #f2b23c;
+
+  --din: "Bahnschrift SemiCondensed", "Bahnschrift", "DIN Alternate",
+    "Roboto Condensed", "Archivo Narrow", "Liberation Sans Narrow", "Segoe UI",
+    system-ui, sans-serif;
+  --serifa: "Constantia", "Iowan Old Style", "Charter", "Source Serif 4",
+    "Georgia", serif;
+  --mono: "Consolas", "SF Mono", "DejaVu Sans Mono", ui-monospace, monospace;
+
+  /* Escala clássica (Elements of Typographic Style): 14 16 18 21 24 36 48. */
+  --t-micro: 0.875rem;
+  --t-corpo: 1rem;
+  --t-fala: 1.125rem;
+  --t-h2: 1.3125rem;
+  --t-h1: 1.5rem;
+
+  --e1: 4px;
+  --e2: 8px;
+  --e3: 12px;
+  --e4: 16px;
+  --e5: 24px;
+  --e6: 32px;
+  --e7: 48px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: var(--e4) var(--e4) var(--e6);
+  background-color: var(--papel);
+  color: var(--tinta);
+  font-family: var(--din);
+  font-size: var(--t-corpo);
+  line-height: 1.45;
+  -webkit-text-size-adjust: 100%;
+}
+
+#app {
+  max-width: 1080px;
+  margin: 0 auto;
+}
+
+/* ---------- Tipografia comum ---------- */
+
+h1,
+h2,
+h3 {
+  font-family: var(--din);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.005em;
+  margin: 0;
+}
+
+h1 {
+  font-size: var(--t-h1);
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: var(--t-h2);
+}
+
+h3 {
+  font-size: var(--t-corpo);
+}
+
+p {
+  margin: 0;
+}
+
+/* Tudo que a tela explica em palavras usa a serifa, com medida curta. */
+.fala,
+.visor__fala {
+  font-family: var(--serifa);
+  font-size: var(--t-fala);
+  line-height: 1.6;
+  max-width: 58ch;
+  color: var(--tinta-media);
+}
+
+code {
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  padding: 1px 5px;
+  color: var(--tinta);
+  background-color: var(--papel-alto);
+}
+
+/* ---------- Cabeçalho ---------- */
+
+.topo {
+  margin: 0 0 var(--e5);
+}
+
+.aviso-demo {
+  margin: var(--e3) 0 0;
+  padding: var(--e2) 0 var(--e2) var(--e4);
+  border-left: 4px solid var(--ambar);
+  font-family: var(--serifa);
+  font-size: var(--t-fala);
+  line-height: 1.5;
+  color: var(--ambar);
+  max-width: 50ch;
+}
+
+/* ---------- Registro: o padrão de todo dado da tela ---------- */
+
+.registro {
+  margin: 0;
+}
+
+.registro > div {
+  display: grid;
+  gap: 2px;
+  padding: var(--e2) 0 var(--e3);
+  border-top: 1px solid var(--linha);
+}
+
+.registro dt {
+  margin: 0;
+  font-size: var(--t-micro);
+  line-height: 1.3;
+  color: var(--tinta-media);
+}
+
+.registro dd {
+  display: flex;
+  align-items: center;
+  gap: var(--e2);
+  margin: 0;
+  font-size: var(--t-corpo);
+  line-height: 1.35;
+  color: var(--tinta);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Estado aceso e estado apagado, como um visor: a palavra informa e o
+   brilho confirma. Sem verde-ou-vermelho e sem marca que pareça controle. */
+.registro dd.estado {
+  font-weight: 700;
+  color: var(--tinta-media);
+}
+
+#app[data-conexao="conectado"] [data-testid="status-conexao"],
+#app[data-leitura="ativa"] [data-testid="status-leitura"] {
+  color: var(--tinta);
+}
+
+/* ---------- Painel: a única peça forte da tela ---------- */
+
+.painel {
+  /* Reatribuição dos mesmos nomes: o painel inverte sozinho. */
+  --tinta: #f7f9fb;
+  --tinta-media: #b4c3cf;
+  --linha: #3c5061;
+  --linha-forte: #5d7284;
+  --papel-alto: #22313d;
+  --foco: #a8d4ff;
+
+  margin: 0 0 var(--e7);
+  padding: var(--e5) var(--e4) var(--e5);
+  background-color: #16222c;
+  color: #f7f9fb;
+  border-radius: 10px;
+}
+
+.painel__titulo {
+  margin: 0 0 var(--e4);
+  color: var(--tinta-media);
+  font-size: var(--t-corpo);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+
+.painel__corpo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--e5);
+}
+
+.controles {
+  display: grid;
+  gap: var(--e2);
+  margin: var(--e5) 0 0;
+}
+
+.painel__visor {
+  display: grid;
+  gap: var(--e4);
+  align-content: start;
+}
+
+.visor__erro {
+  padding-left: var(--e4);
+  border-left: 3px solid var(--ambar-claro);
+}
+
+.visor__fala {
+  color: var(--tinta);
+}
+
+.visor__acao {
+  margin: var(--e3) 0 0;
+}
+
+/* A leitura de agora: nome pequeno em cima do fio, número grande embaixo.
+   Dois por linha em qualquer largura, para os números ficarem alinhados. */
+.leituras {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--e5) var(--e5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.leitura {
+  border-top: 2px solid var(--linha-forte);
+  padding-top: var(--e2);
+}
+
+.leitura__nome {
+  font-size: var(--t-micro);
+  line-height: 1.3;
+  color: var(--tinta-media);
+  margin: 0 0 var(--e1);
+}
+
+.leitura__valor {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+}
+
+.leitura__valor strong {
+  font-weight: 400;
+  font-size: clamp(2.5rem, 8vw, 3rem);
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--tinta);
+}
+
+.leitura__unidade {
+  font-size: var(--t-corpo);
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: var(--tinta-media);
+}
+
+/* ---------- Histórico ---------- */
+
+.historico {
+  margin: 0 0 var(--e7);
+}
+
+.historico__nota {
+  margin: var(--e2) 0 var(--e4);
+  max-width: 54rem;
+  font-size: var(--t-micro);
+  color: var(--tinta-media);
+}
+
+.tabela-rola {
+  overflow-x: auto;
+  max-width: 54rem;
+}
+
+table {
+  width: 100%;
+  min-width: 520px;
+  /* separate, e não collapse, para a coluna de hora continuar com fio
+     próprio quando ela fica grudada na rolagem do celular. */
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  padding: var(--e2) var(--e3);
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--linha);
+}
+
+thead th {
+  font-size: var(--t-micro);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--tinta-media);
+  border-bottom: 2px solid var(--linha-forte);
+}
+
+/* A hora é a âncora de cada amostra: ela fica no lugar enquanto as
+   grandezas rolam para o lado numa tela estreita. */
+thead th:first-child,
+tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  text-align: left;
+  background-color: var(--papel);
+  box-shadow: inset -1px 0 var(--linha);
+}
+
+tbody th {
+  font-weight: 400;
+  color: var(--tinta);
+}
+
+tbody tr:last-child th,
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* ---------- Falhas ---------- */
+
+.falhas {
+  margin: 0 0 var(--e7);
+}
+
+.falhas .fala {
+  margin-top: var(--e3);
+}
+
+.falhas__corpo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: var(--e5);
+  margin-top: var(--e4);
+}
+
+.falhas__lista {
+  flex: 1 1 22rem;
+  max-width: 34rem;
+  display: grid;
+  gap: var(--e3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.falha {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--e4);
+  row-gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  padding: var(--e3) var(--e4);
+  text-align: left;
+  font: inherit;
+  color: var(--tinta);
+  background-color: var(--papel-alto);
+  border: 1px solid var(--linha-forte);
+  border-left: 4px solid var(--linha-forte);
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.falha__codigo {
+  grid-row: 1 / span 2;
+  align-self: center;
+  font-size: var(--t-h2);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.falha__titulo {
+  font-family: var(--serifa);
+  font-size: var(--t-corpo);
+  line-height: 1.4;
+}
+
+.falha__situacao {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--t-micro);
+  color: var(--ambar);
+}
+
+/* Cheio é confirmada, vazado é pendente: diferença de situação,
+   não de gravidade. As duas usam o mesmo âmbar de propósito. */
+.falha__situacao::before {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+
+.falha__situacao[data-situacao="confirmada"]::before {
+  background-color: currentColor;
+}
+
+.falha:hover {
+  background-color: #dfe7ed;
+}
+
+.falha[aria-expanded="true"] {
+  background-color: #dfe7ed;
+  border-left-color: var(--tinta);
+}
+
+/* ---------- Detalhe da falha ---------- */
+
+.detalhe {
+  flex: 1 1 24rem;
+  padding: var(--e5) var(--e5) var(--e4);
+  background-color: var(--papel-alto);
+  border-left: 4px solid var(--tinta);
+}
+
+.detalhe__titulo-secao {
+  margin: 0 0 var(--e4);
+  color: var(--tinta-media);
+  font-weight: 400;
+  font-size: var(--t-micro);
+  letter-spacing: 0.01em;
+}
+
+.detalhe__titulo-secao:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 3px;
+}
+
+.detalhe__cabeca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--e1) var(--e3);
+  margin: 0 0 var(--e3);
+}
+
+.detalhe__codigo {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.detalhe__nome {
+  font-family: var(--serifa);
+  font-size: var(--t-fala);
+  line-height: 1.35;
+}
+
+.detalhe .fala {
+  margin: 0 0 var(--e4);
+}
+
+.detalhe__aviso {
+  margin: var(--e4) 0 0;
+  padding: var(--e3) 0 0;
+  border-top: 1px solid var(--linha);
+  font-family: var(--serifa);
+  font-size: var(--t-corpo);
+  line-height: 1.55;
+  color: var(--ambar);
+  max-width: 54ch;
+}
+
+.detalhe__acao {
+  margin: var(--e4) 0 0;
+}
+
+/* ---------- Instrumento do protótipo ---------- */
+
+.demo {
+  margin: 0;
+  padding-top: var(--e5);
+  border-top: 1px solid var(--linha);
+}
+
+.demo h2 {
+  font-size: var(--t-corpo);
+  font-weight: 700;
+  color: var(--tinta-media);
+}
+
+.demo__nota {
+  margin: var(--e2) 0 0;
+  font-size: var(--t-micro);
+  line-height: 1.5;
+  color: var(--tinta-media);
+  max-width: 62ch;
+}
+
+.demo__campo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e2) var(--e3);
+  margin: var(--e4) 0;
+}
+
+.demo__campo label {
+  font-size: var(--t-micro);
+  color: var(--tinta-media);
+}
+
+/* ---------- Controles ---------- */
+
+.botao,
+select {
+  font-family: var(--din);
+  font-size: var(--t-corpo);
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  min-height: 44px;
+  padding: var(--e3) var(--e4);
+  color: var(--tinta);
+  background-color: transparent;
+  border: 1px solid var(--linha-forte);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.botao--forte {
+  color: #16222c;
+  background-color: #f7f9fb;
+  border-color: #f7f9fb;
+  font-weight: 700;
+}
+
+.botao:hover {
+  background-color: var(--papel-alto);
+}
+
+.botao--forte:hover {
+  background-color: #dfe7ed;
+  border-color: #dfe7ed;
+}
+
+.botao[disabled] {
+  color: var(--tinta-media);
+  background-color: transparent;
+  border-color: var(--linha);
+  cursor: not-allowed;
+}
+
+select {
+  background-color: var(--papel-alto);
+}
+
+:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
+}
+
+/* ---------- Rodapé ---------- */
+
+footer {
+  margin-top: var(--e6);
+  padding-top: var(--e4);
+  border-top: 1px solid var(--linha);
+}
+
+footer p {
+  font-family: var(--serifa);
+  font-size: var(--t-micro);
+  line-height: 1.55;
+  color: var(--tinta-media);
+  max-width: 62ch;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ---------- Telas largas ---------- */
+
+@media (max-width: 639px) {
+  /* Dois por linha no celular: o rótulo mais longo ocupa duas linhas,
+     então todos reservam duas para os números nascerem na mesma altura. */
+  .leitura__nome {
+    min-height: 2.6em;
+  }
+}
+
+@media (min-width: 640px) {
+  body {
+    padding: var(--e6) var(--e5) var(--e7);
+  }
+
+  h1 {
+    font-size: 2.25rem;
+  }
+
+  .painel {
+    padding: var(--e6);
+  }
+
+  .detalhe {
+    padding: var(--e6) var(--e6) var(--e5);
+  }
+}
+
+@media (min-width: 900px) {
+  .painel__corpo {
+    grid-template-columns: minmax(0, 17rem) minmax(0, 1fr);
+    gap: var(--e7);
+  }
+
+  .painel__maquina {
+    padding-right: var(--e6);
+    border-right: 1px solid var(--linha);
+  }
+
+  /* O visor acompanha a altura da coluna de identificação: o painel fica
+     composto em vez de deixar um vazio escuro embaixo da leitura. */
+  .painel__visor {
+    align-content: center;
+  }
+
+  .leituras {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--e5) var(--e4);
+  }
+
+  .leitura__nome {
+    min-height: 2.6em;
+  }
+}
+
+/* ---------- Movimento ---------- */
+
+/* Só movimento que responde a uma ação: o detalhe entrando.
+   Sem opacidade, para a tela nunca ficar invisível a meio caminho. */
+@media (prefers-reduced-motion: no-preference) {
+  .detalhe:not([hidden]) {
+    animation: detalhe-entra 160ms ease-out;
+  }
+
+  .botao,
+  .falha {
+    transition: background-color 120ms ease, border-color 120ms ease;
+  }
+}
+
+@keyframes detalhe-entra {
+  from {
+    transform: translateY(-6px);
+  }
+}

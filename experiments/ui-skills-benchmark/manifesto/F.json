@@ -1,0 +1,194 @@
+{
+  "rotulo": "F",
+  "ferramenta": {
+    "tipo": "skill",
+    "nome": "frontend-design",
+    "versao": null,
+    "repositorio": "https://github.com/anthropics/skills",
+    "sha": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+    "skillMd": "skills/frontend-design/SKILL.md",
+    "dependencias": [
+      "skills/frontend-design/LICENSE.txt"
+    ],
+    "instaladaEm": "<workspace da variante>/.claude/skills/frontend-design/",
+    "executada": true,
+    "scriptsRodados": [
+      {
+        "comando": "Skill(frontend-design) — invocação formal pelo registro de skills do agente",
+        "resultado": "falhou",
+        "saida": "Unknown skill: frontend-design. O registro de skills é carregado na abertura da sessão e a instalação isolada é posterior a ela. Não houve reinício porque o ensaio proíbe trocar agente/configuração. O SKILL.md foi lido por inteiro da instalação isolada e o fluxo de duas passadas que ele prescreve (plano com tokens -> revisão contra os padrões genéricos que a própria skill lista -> código -> crítica por captura) foi seguido e está documentado em resultado/relatorio.md, seções 1 e 6."
+      },
+      {
+        "comando": "qualquer script, validador ou revisor próprio da skill",
+        "resultado": "não executado",
+        "saida": "Não existe nenhum. O commit c82f95bc9d46711013adb11f692bcd915f559ce0 traz exatamente dois arquivos em skills/frontend-design: SKILL.md (blob a5333457c414d20d625f307df945842c0952ecc3) e LICENSE.txt (blob f433b1a53f5b830a205fd2df78e2b34974656c7b). Sem pasta scripts/, references/ ou assets/. É uma skill só de instrução; não há saída de ferramenta para registrar."
+      },
+      {
+        "comando": "git clone + git sparse-checkout set skills/frontend-design + git checkout c82f95bc9d46711013adb11f692bcd915f559ce0",
+        "resultado": "ok",
+        "saida": "O clone completo falhou no Windows com 'fatal: unable to checkout working tree' (o repositório tem caminhos inválidos para NTFS em outras skills). Com sparse-checkout, HEAD ficou em c82f95bc9d46711013adb11f692bcd915f559ce0 e os dois arquivos da skill foram obtidos. sha256 do SKILL.md: b8009ae690dfa69edc7f08bb8715f32db8817112cfa4388741dbaf876c237df8."
+      }
+    ],
+    "hooksAtivados": []
+  },
+  "ambiente": {
+    "agente": "Claude",
+    "modelo": "claude-opus-5[1m]",
+    "esforco": "não informado pelo ambiente",
+    "commitBase": "02e926ba1d9dbbc95e023671ee8a4f3460d7ecdd",
+    "sistema": "Windows 11 Pro, Microsoft Windows NT 10.0.26300.0",
+    "node": "v24.16.0"
+  },
+  "execucao": {
+    "inicio": "2026-12-06T02:14:15-03:00",
+    "fim": "2026-12-06T02:45:00-03:00",
+    "passadasDeEdicao": 6,
+    "revisaoAutomatica": false,
+    "arquivosEntregues": [
+      "experiments/ui-skills-benchmark/resultado/index.html",
+      "experiments/ui-skills-benchmark/resultado/estilo.css",
+      "experiments/ui-skills-benchmark/resultado/app.js",
+      "experiments/ui-skills-benchmark/resultado/relatorio.md"
+    ],
+    "relatorio": "experiments/ui-skills-benchmark/resultado/relatorio.md"
+  },
+  "verificacao": {
+    "arquivo": "experiments/ui-skills-benchmark/evidencias/F/verificacao.json",
+    "total": 214,
+    "passaram": 214,
+    "falharam": 0,
+    "falhas": [],
+    "consoleLimpo": true,
+    "requisicoesExternas": 0
+  },
+  "capturas": {
+    "desktop": [
+      "experiments/ui-skills-benchmark/evidencias/F/desktop-1440x1000-carregando.png",
+      "experiments/ui-skills-benchmark/evidencias/F/desktop-1440x1000-dados.png",
+      "experiments/ui-skills-benchmark/evidencias/F/desktop-1440x1000-vazio.png",
+      "experiments/ui-skills-benchmark/evidencias/F/desktop-1440x1000-erro.png",
+      "experiments/ui-skills-benchmark/evidencias/F/desktop-1440x1000-dados-com-detalhe.png",
+      "experiments/ui-skills-benchmark/evidencias/F/desktop-1440x1000-pagina-inteira.png"
+    ],
+    "mobile": [
+      "experiments/ui-skills-benchmark/evidencias/F/mobile-390x844-carregando.png",
+      "experiments/ui-skills-benchmark/evidencias/F/mobile-390x844-dados.png",
+      "experiments/ui-skills-benchmark/evidencias/F/mobile-390x844-vazio.png",
+      "experiments/ui-skills-benchmark/evidencias/F/mobile-390x844-erro.png",
+      "experiments/ui-skills-benchmark/evidencias/F/mobile-390x844-dados-com-detalhe.png",
+      "experiments/ui-skills-benchmark/evidencias/F/mobile-390x844-pagina-inteira.png"
+    ]
+  },
+  "conteudo": {
+    "obrigatorioCompleto": true,
+    "faltando": [],
+    "inventouConteudo": false,
+    "inventado": []
+  },
+  "observacoes": [
+    {
+      "dimensao": "contraste",
+      "observacao": "Menor contraste de texto da tela, medido no navegador sobre o fundo efetivo: a situação da falha no item selecionado. Todos os demais ficam acima disso e nenhum texto fica abaixo do mínimo de 4,5:1.",
+      "medida": "5,44:1 (mínimo da tela); aviso de demonstração 5,78:1 em 18 px; rodapé, nota do histórico e rótulo do seletor 6,17:1 em 14 px; h1 13,74:1; número da leitura e botões 15,31:1"
+    },
+    {
+      "dimensao": "contraste",
+      "observacao": "A base media 18,88:1 em quase todo texto (preto sobre branco, sem níveis). Esta variante reduziu o contraste máximo de propósito para construir hierarquia, mantendo todos os valores acima do mínimo.",
+      "medida": "base 18,88:1 uniforme; variante entre 5,44:1 e 15,31:1"
+    },
+    {
+      "dimensao": "foco",
+      "observacao": "Anel de foco de 2 px com deslocamento de 2 px, com cor própria para cada fundo. Conferido por captura, navegando com Tab até um botão dentro do painel escuro.",
+      "medida": "#10457f sobre papel = 8,19:1; #a8d4ff sobre a tinta do painel = 10,5:1"
+    },
+    {
+      "dimensao": "acessibilidade",
+      "observacao": "Alvos de toque medidos pelo getBoundingClientRect, contra os mesmos elementos na base.",
+      "medida": "botões do painel 239x45 (desktop) e 326x45 (celular), base 109x38 e 117x38; item de falha 544x71 / 358x71, base 856x38; seletor 168x44, base 170x37"
+    },
+    {
+      "dimensao": "layout",
+      "observacao": "A página não rola na horizontal em 390 px de largura. O conteúdo mais largo (a tabela de seis amostras) rola dentro da própria área, com overflow-x auto.",
+      "medida": "scrollWidth 390 / clientWidth 390 em 390x844; 1425 / 1425 em 1440x1000"
+    },
+    {
+      "dimensao": "legibilidade",
+      "observacao": "Medida de linha da prosa limitada a 58 caracteres. A descrição da falha, que na base ocupava a largura inteira do contêiner, encurtou.",
+      "medida": "base 848 px de linha (cerca de 106 caracteres); variante 476 px no desktop e 306 px no celular"
+    },
+    {
+      "dimensao": "legibilidade",
+      "observacao": "Escala tipográfica em uso, contra a base, que media 16 px em praticamente todo texto com uma exceção de 14 px no rodapé.",
+      "medida": "14 / 16 / 18 / 21 / 24 / 36 / 40-48 px; h1 de 24 px para 36 px no desktop; valor da leitura de 16 px peso 700 para 48 px peso 400 (40 px no celular)"
+    },
+    {
+      "dimensao": "estados",
+      "observacao": "Os quatro cenários abrem pelo endereço e os três estados sem dados passaram a ocupar o mesmo visor onde os valores aparecem, dentro do painel, em vez de parágrafos avulsos acima deles.",
+      "medida": "214/214 checagens, incluindo as quatro de ?cenario= e os grupos conexão, leitura, falha e cenários"
+    },
+    {
+      "dimensao": "desempenho",
+      "observacao": "Nenhuma requisição externa e nenhuma mensagem de console, lidos no navegador depois de percorrer os quatro cenários.",
+      "medida": "0 requisições fora de 127.0.0.1:8197; 0 entradas de console"
+    },
+    {
+      "dimensao": "consistência",
+      "observacao": "O app.js entregue é byte a byte idêntico ao da base: nenhum comportamento foi reescrito e os 31 data-testid do contrato continuam no elemento que exerce o papel. Toda a mudança é HTML e CSS.",
+      "medida": "diff limpo contra base/app.js; sha256 f9fef945b787f917... idêntico"
+    },
+    {
+      "dimensao": "outro",
+      "observacao": "Tensão entre dois conteúdos obrigatórios do briefing, registrada e não resolvida: o aviso fixo diz 'Nenhum veículo está conectado' enquanto o painel diz 'Conectado'. O aviso foi posto acima de tudo para enquadrar o resto como simulação.",
+      "medida": "briefing seção 3, 'Avisos fixos' e 'Veículo e adaptador'"
+    },
+    {
+      "dimensao": "outro",
+      "observacao": "Um único texto não vem da base: 'O seletor é um instrumento do protótipo, não do aplicativo.' É afirmação sobre o experimento, tirada do briefing seção 6. Nenhum dado, métrica, falha ou recomendação foi acrescentado.",
+      "medida": "1 frase acrescentada; 0 valores alterados"
+    }
+  ],
+  "julgamentos": [
+    {
+      "dimensao": "hierarquia",
+      "julgamento": "Concentrar a ousadia num só bloco escuro, numa página clara e sem molduras, me parece acertar o que a tela precisa dizer primeiro.",
+      "porque": "A pergunta do dono do carro ao abrir a tela é 'estou conectado e o que ele está medindo agora?'. Na base, essa resposta estava repartida em duas seções emolduradas iguais a todas as outras; aqui ela é a única coisa que destoa."
+    },
+    {
+      "dimensao": "adequação ao produto",
+      "julgamento": "Recusar o cockpit escuro com mostradores circulares foi a decisão mais importante do ensaio, e acho que é a certa para este produto.",
+      "porque": "Mostrador com zona colorida insinua escala de gravidade, que o briefing proíbe, e sugere telemetria ao vivo quando o dado é um instantâneo. O assunto real aqui é um registro que a central guardou, não um painel de corrida."
+    },
+    {
+      "dimensao": "consistência",
+      "julgamento": "Repetir uma assinatura estrutural única — fio fino, nome pequeno em cima, valor embaixo — em todo dado da tela dá a ela uma gramática, e não só um estilo.",
+      "porque": "O mesmo padrão serve veículo, adaptador, situação, as quatro leituras e a ficha do detalhe. A pessoa aprende a ler uma vez e lê o resto sem reaprender."
+    },
+    {
+      "dimensao": "legibilidade",
+      "julgamento": "Dividir as duas famílias por papel (DIN para dado da máquina, serifa para a tela falando) me parece mais útil do que bonito, mas é uma aposta que alguém pode achar excessiva.",
+      "porque": "A troca de família avisa, antes da leitura, se aquilo é um número que a central deu ou uma explicação escrita por quem fez o app. Quem discordar vai achar que duas famílias numa tela pequena é uma a mais."
+    },
+    {
+      "dimensao": "acabamento",
+      "julgamento": "Cortar sombra, gradiente e moldura em tudo deixou a tela mais seca, e considero isso adequado a um app gratuito que se apresenta como ferramenta, não como produto à venda.",
+      "porque": "O briefing descreve um app sem anúncio e sem cadastro, e proíbe selo, prêmio e métrica comercial. Acabamento de vitrine contradiria isso."
+    },
+    {
+      "dimensao": "outro",
+      "julgamento": "Fixar a coluna de hora na rolagem da tabela é a melhoria que mais deve importar no celular, e ela não veio da skill.",
+      "porque": "Em 390 px só três das cinco colunas cabem. Sem a âncora, o número à direita não diz de qual amostra é."
+    }
+  ],
+  "limitacoes": [
+    "A skill não tem script, validador nem revisor: o commit fixado traz só SKILL.md e LICENSE.txt. Não houve nada para executar e não há saída de ferramenta para registrar.",
+    "A invocação formal pelo Skill tool falhou com 'Unknown skill: frontend-design', porque o registro de skills do agente é carregado na abertura da sessão e a instalação isolada é posterior. Não houve reinício porque o ensaio proíbe trocar agente ou configuração. O conteúdo foi lido da instalação isolada e aplicado como processo, documentado no relatório.",
+    "A skill é de direção estética e não cobre acessibilidade: contraste calculado, ordem de foco, nome acessível, alvo de toque e semântica de tabela saíram de julgamento próprio e foram medidos à parte no navegador.",
+    "Só um par de fontes foi verificado de verdade. As capturas são de Windows 11, onde Bahnschrift e Constantia existem. Em macOS e Linux a tela cai na cadeia de reserva e não foi possível verificar como fica.",
+    "Leitor de tela não foi testado. A semântica foi revisada à mão, mas nenhum NVDA, JAWS ou VoiceOver foi executado.",
+    "prefers-reduced-motion: reduce não foi exercitado no navegador. A ausência de animação foi conferida lendo o CSS (a regra existe só dentro de @media (prefers-reduced-motion: no-preference)), não emulando a preferência.",
+    "O clone completo do repositório da skill falhou no Windows ('fatal: unable to checkout working tree', caminhos inválidos para NTFS em outras skills do repositório). Foi contornado com sparse-checkout da pasta da skill; o SHA do commit foi confirmado por git rev-parse.",
+    "As duas primeiras execuções de verificar.mjs pelo Git Bash falharam porque o MSYS converteu o argumento /resultado/index.html num caminho Windows (ERR_NAME_NOT_RESOLVED). Resolvido rodando pelo PowerShell; sem relação com a variante.",
+    "A porta compartilhada 8181 estava ocupada por outro workspace, então esta variante foi servida em 8197. A identidade do que foi servido foi conferida por sha256 contra o disco antes dos testes.",
+    "Não foi medido desempenho de renderização (tempo de pintura, layout shift). A tela é estática e local, mas isso não foi quantificado."
+  ]
+}
