@@ -95,3 +95,42 @@ concorrente com `npm run codegraph -- daemon`.
 
 Chamadas dinâmicas, eventos, WebView e Bluetooth exigem confirmação direta no código.
 A seleção de testes é uma ajuda, não substitui `npm test` nem a validação no aparelho.
+
+## No CI (GitHub Actions)
+
+O `.github/workflows/testes.yml` põe os testes no CI de duas formas, pelo evento:
+
+| Evento | O que roda |
+| --- | --- |
+| `pull_request` | Só os arquivos de teste que o `affected` aponta a partir do diff contra a base |
+| `push` em `main` (e `workflow_dispatch`) | `npm test`, a suíte inteira |
+
+No PR, o job faz o checkout com `fetch-depth: 0` (o `git diff` precisa da base
+mesclada), roda `npm ci`, indexa com `npm run codegraph:init` e escolhe os testes:
+
+```bash
+git fetch --no-tags origin "+refs/heads/$BASE:refs/remotes/origin/$BASE"
+git diff --name-only "origin/$BASE...HEAD" \
+  | node tools/codegraph.mjs affected --stdin --quiet
+```
+
+A saída com `--quiet` é só a lista de caminhos, um por linha, que vai direto para
+`node --test`. Quando a lista vem vazia — um PR só de documentação, por exemplo — o
+job passa sem rodar teste e registra um `::notice` dizendo isso; não há
+`continue-on-error` em nenhum passo, então falha de teste reprova o check.
+
+O `push` em `main` é a rede de segurança e roda sem seleção nenhuma. Ele existe porque
+a escolha pelo grafo tem pontos cegos: os arquivos que os testes leem como texto, e
+não por `import`, não aparecem no grafo. Alterar `sw.js`, `index.html`,
+`deploy/docker/instalar.sh` ou `android/app/build.gradle` devolve lista vazia, mesmo
+havendo `tests/sw.test.js`, `tests/pwa.test.js` e `tests/deploy.test.js` cobrindo esses
+arquivos. Num PR desses, quem fecha a conta é a suíte inteira em `main` — e, antes do
+merge, rodar `npm test` na máquina.
+
+No runner Linux não há o problema do Windows com o `tests/deploy.test.js`: o `bash`
+existe, então os 5 testes que chamam o `instalar.sh` de verdade rodam (no Windows eles
+ficam ignorados sem a variável `OBD_TEST_BASH`). Dos 935 testes, só 1 fica ignorado no
+Linux, e é um caso de nome curto 8.3 do Windows.
+
+O `.github/workflows/android.yml` continua como estava: ele roda `npm test` inteiro
+antes de compilar o APK no push para `main`.
