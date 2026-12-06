@@ -91,8 +91,13 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(net, "AndroidNet");
         background = new BackgroundBridge(this, web);
         web.addJavascriptInterface(background, "AndroidBackground");
-        // The page only counts as visible while the service really is holding the process.
-        RecordingService.setListener(this::setPageAlwaysVisible);
+        // The page only counts as visible while the service really is holding the process, and
+        // it is told the same state: the start it asked for may be accepted and still not become a
+        // foreground service (see BackgroundBridge#onRecordingChanged).
+        RecordingService.setListener(running -> {
+            setPageAlwaysVisible(running);
+            if (background != null) background.onRecordingChanged(running);
+        });
 
         web.setWebViewClient(new WebViewClient() {
             @Override

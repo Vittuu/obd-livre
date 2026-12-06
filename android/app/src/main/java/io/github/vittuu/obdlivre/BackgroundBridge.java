@@ -24,6 +24,11 @@ import org.json.JSONObject;
  * when the app opens: requestNotifications() answers with
  * window.__obdNative("notifications", {granted}). Denied, the recording still goes on — only the
  * "Gravando a viagem" line in the shade is left out — so the page just says so once.
+ *
+ * Whether the service is up is not for start() to answer: the page is told as
+ * window.__obdNative("background-state", {running}) whenever it really changes
+ * ({@link #onRecordingChanged}), so a promotion that failed, or a service the system stopped in
+ * the middle of the drive, reaches the page instead of leaving it saying all is well.
  */
 public final class BackgroundBridge {
     private final MainActivity activity;
@@ -58,6 +63,10 @@ public final class BackgroundBridge {
      * Starts recording in the background. { ok: false, code: "SERVICE_DENIED" } when Android
      * refused the foreground service (a start from the background on Android 12+): the page then
      * works as before and asks the user to keep the screen on.
+     *
+     * ok only means the start was accepted. The service is promoted to the foreground afterwards
+     * and that can still fail, so the page waits for the "background-state" event before telling
+     * the user the phone can be put away.
      */
     @JavascriptInterface
     public String start() {
@@ -70,6 +79,14 @@ public final class BackgroundBridge {
             // cannot happen
         }
         return o.toString();
+    }
+
+    /**
+     * Main thread ({@link RecordingService.Listener}): the service really went up or came down.
+     * This — not what start() answered — is the state the page shows and warns about.
+     */
+    void onRecordingChanged(boolean running) {
+        emit("background-state", running ? "{\"running\":true}" : "{\"running\":false}");
     }
 
     @JavascriptInterface
