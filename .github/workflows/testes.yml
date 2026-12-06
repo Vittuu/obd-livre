@@ -12,19 +12,16 @@ permissions:
 concurrency:
   group: testes-${{ github.ref }}
   # A superseded pull request run is dropped; a push to main always runs to the end,
-  # because that run is the safety net for everything the diff selection did not cover.
+  # because that run is the record of what is on main.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  afetados:
-    name: Testes atingidos pelo diff
+  pr:
+    name: Suíte inteira (PR)
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      # Full history: the diff against the base branch needs the merge base.
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -34,34 +31,10 @@ jobs:
       - name: Instalar as dependências de desenvolvimento
         run: npm ci
 
-      - name: Indexar o código
-        run: npm run codegraph:init
-
-      - name: Escolher os testes pelo diff
-        id: escolha
-        env:
-          BASE: ${{ github.event.pull_request.base.ref }}
-        run: |
-          git fetch --no-tags origin "+refs/heads/$BASE:refs/remotes/origin/$BASE"
-          git diff --name-only "origin/$BASE...HEAD" > "$RUNNER_TEMP/alterados.txt"
-          echo "Arquivos alterados neste PR ($(wc -l < "$RUNNER_TEMP/alterados.txt")):"
-          sed 's/^/  /' "$RUNNER_TEMP/alterados.txt"
-          node tools/codegraph.mjs affected --stdin --quiet \
-            < "$RUNNER_TEMP/alterados.txt" > "$RUNNER_TEMP/afetados.txt"
-          echo "arquivos=$(tr '\n' ' ' < "$RUNNER_TEMP/afetados.txt")" >> "$GITHUB_OUTPUT"
-          echo "Testes atingidos ($(wc -l < "$RUNNER_TEMP/afetados.txt") de $(ls tests/*.test.js | wc -l) arquivos da suíte):"
-          sed 's/^/  /' "$RUNNER_TEMP/afetados.txt"
-
-      - name: Rodar os testes atingidos
-        if: steps.escolha.outputs.arquivos != ''
-        env:
-          ARQUIVOS: ${{ steps.escolha.outputs.arquivos }}
-        run: node --test $ARQUIVOS
-
-      - name: Nenhum teste atingido pelo diff
-        if: steps.escolha.outputs.arquivos == ''
-        run: |
-          echo "::notice title=Nenhum teste atingido::O CodeGraph não ligou nenhum arquivo de tests/ aos arquivos alterados neste PR, então não há teste para rodar e este check passa sem rodar nenhum. A suíte inteira roda no push para main."
+      # Every test, with no selection in the way: picking tests by the diff was measured
+      # slower than running all of them (see "No CI" in docs/CODEGRAPH.md).
+      - name: Rodar a suíte inteira
+        run: npm test
 
   completos:
     name: Suíte inteira
@@ -74,7 +47,6 @@ jobs:
         with:
           node-version: 22
 
-      # The safety net: every test, with no selection in the way. The tests have no
-      # dependencies of their own, so there is nothing to install here.
+      # The tests have no dependencies of their own, so there is nothing to install here.
       - name: Rodar a suíte inteira
         run: npm test
