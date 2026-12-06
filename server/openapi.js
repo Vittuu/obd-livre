@@ -8,7 +8,7 @@
  */
 
 /** Version reported by GET /health and in the OpenAPI document. */
-export const API_VERSION = '1.2.0';
+export const API_VERSION = '1.3.0';
 /** Every route lives under this path. */
 export const API_BASE_PATH = '/api/v1';
 /** Service name reported by GET /health. */
@@ -169,7 +169,15 @@ export function createOpenApiDocument({ version = API_VERSION, serverUrl = API_B
     id: { type: 'string', pattern: ID_PATTERN, description: 'Identificador do abastecimento.' },
     date: dateTime('Data e hora do abastecimento (UTC).'),
   };
-  const receivedAt = dateTime('Quando o servidor recebeu esta versão do registro (UTC).');
+  const receivedAt = dateTime('Quando o servidor recebeu esta versão do registro (UTC): uma correção o desloca para o momento dela.');
+  const firstReceivedAt = {
+    type: ['string', 'null'],
+    format: 'date-time',
+    description:
+      'Quando o registro chegou pela primeira vez (UTC). Gravado uma única vez: uma correção muda o receivedAt e nunca este ' +
+      'campo, então ele é a única evidência de que o celular entregou viagem nova (é o que o dataCompleteness do /briefing usa). ' +
+      'null só em viagens gravadas antes deste campo existir e sem receivedAt.',
+  };
 
   return {
     openapi: '3.1.0',
@@ -517,8 +525,8 @@ export function createOpenApiDocument({ version = API_VERSION, serverUrl = API_B
         },
         Trip: {
           type: 'object',
-          required: [...Object.keys(tripRecordFields), 'receivedAt'],
-          properties: { ...tripRecordFields, receivedAt },
+          required: [...Object.keys(tripRecordFields), 'firstReceivedAt', 'receivedAt'],
+          properties: { ...tripRecordFields, firstReceivedAt, receivedAt },
         },
         TripList: {
           type: 'object',
@@ -863,7 +871,9 @@ export function createOpenApiDocument({ version = API_VERSION, serverUrl = API_B
             lastTripReceivedAt: {
               type: ['string', 'null'],
               format: 'date-time',
-              description: 'Quando o celular enviou a última viagem: diz se ele está falando com o servidor.',
+              description:
+                'Quando o celular entregou a viagem mais recente que o servidor recebeu (o firstReceivedAt dela): diz se ele ' +
+                'está falando com o servidor. Uma correção de viagem antiga não desloca este campo.',
             },
             minutesSinceLastTripReceived: { type: ['integer', 'null'], minimum: 0, description: 'Minutos desde esse último envio.' },
             mayBeMissingTrips: {

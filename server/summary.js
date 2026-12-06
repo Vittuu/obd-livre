@@ -478,13 +478,16 @@ function briefingCompleteness(trips, summary, toMsValue, nowMs) {
   const lastEnded = lastTrip ? timeOf(lastTrip.endedAt) : null;
   let lastReceived = null;
   for (const trip of trips) {
-    const time = timeOf(trip?.receivedAt);
+    // The first arrival of each record, never its last write: correcting an old trip (the bot
+    // resending one field) rewrites receivedAt and is not a delivery from the phone, so it must not
+    // pass for one. Trips stored before firstReceivedAt existed fall back to receivedAt.
+    const time = timeOf(trip?.firstReceivedAt ?? trip?.receivedAt);
     if (time !== null && (lastReceived === null || time > lastReceived)) lastReceived = time;
   }
   const openWindow = toMsValue >= nowMs;
-  // Nothing of the window is still on the phone when a trip ended after the window closed, or when
-  // the phone delivered anything after that: a sync empties the queue oldest first, so an arrival at
-  // that moment means every trip that had ended was already in.
+  // Nothing of the window is still on the phone when a trip ended after the window closed, or when a
+  // trip arrived for the first time after that: a sync empties the queue oldest first, so an arrival
+  // at that moment means every trip that had ended was already in.
   const closedByTrip = lastEnded !== null && lastEnded >= toMsValue;
   const closedBySync = lastReceived !== null && lastReceived >= toMsValue;
   const mayBeMissingTrips = !closedByTrip && !closedBySync;
