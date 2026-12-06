@@ -1,0 +1,36 @@
+{
+  "letra": "H",
+  "origem": {
+    "workspace": "ensaio-ui-impeccable",
+    "caminho": "C:\\Users\\victo\\orca\\workspaces\\obd-livre\\ensaio-ui-impeccable",
+    "commit": "29d12955b2600fdd6dc16f54300b301a081ff9f2",
+    "assunto": "Ensaio H de interface: tela de diagnostico refinada com a skill Impeccable",
+    "dataCommit": "2026-12-06T02:12:03-03:00"
+  },
+  "commitBase": "02e926ba1d9dbbc95e023671ee8a4f3460d7ecdd",
+  "exportadoEm": "2026-12-06T05:49:21.963Z",
+  "aviso": "Cópia exportada só para apresentação. Não editar: a árvore do ensaio é a fonte de verdade.",
+  "implementacao": {
+    "app.js": "364535d11b40e4c7bd4fd8616dd4b93f9230abd83f5bbdcc5fdad846b96193ae",
+    "estilo.css": "0fc9650ff91953a7ee57c1cf85acc04b6ca3ca3689881f00f0b0d4c044fec053",
+    "index.html": "ea4968917328a164e3bb5697a8001f92ca937cac109f075a9e988f64cee67ced"
+  },
+  "evidencias": {
+    "desktop-1440x1000-carregando.png": "92ba6d4f75535eb5e28b167388bcc869e2b2165d3e978c5fde41175d6af21af1",
+    "desktop-1440x1000-dados-com-detalhe.png": "b9f31e984f060aa5ac55a83733931aada52c26309b2b1b2a8be2e7ce78f1b7b7",
+    "desktop-1440x1000-dados.png": "4b1193707630a1cd9e5d1f2d4d5b1f17fd82ed5b7a5b24a0ff0526fc13cad1e4",
+    "desktop-1440x1000-erro.png": "1ad9dd6634c7a7861f69d4e182411b2033f91e2c0327042ac6db17c7d1604524",
+    "desktop-1440x1000-pagina-inteira.png": "58e425ae378300d8c07a34781d83c455d8a8c9cd315953b20e0941f68507b391",
+    "desktop-1440x1000-vazio.png": "00f38a3eeb0443cfe7b2a0006781311b9b7e7732321e7ce1553d05fca6b5f6b9",
+    "identidade.txt": "423edd6605ed73568b601902567923f950385429cc30d4077f06f4a94ca12018",
+    "impeccable-detect.json": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+    "mobile-390x844-carregando.png": "d32c7f357ee3d98d17f75c39ce58c8aa6344feff2989cdd406c70a20f011ef8b",
+    "mobile-390x844-dados-com-detalhe.png": "37ed886970be70128bb169cc0d782ec742c2290924266f9ea8aa9046393b73e0",
+    "mobile-390x844-dados.png": "97ee57fd366b9bc3ee28e1a723c07e0e9c5f0ca5e73a10de9df31296bd9c7caf",
+    "mobile-390x844-erro.png": "d6fa980a974447102573569cfc4eed1244d8f08b324faf6df26c6ba9a0e01c1a",
+    "mobile-390x844-pagina-inteira.png": "4782021bafb8ad2c3b0518939071599f825c103845ea2f031d0d1d070ef2a2c5",
+    "mobile-390x844-vazio.png": "1ee32530bff5f34bb1cb1b1542ce22c1735b33eeb8fe890e131feb7c13a105ae",
+    "verificacao-saida.txt": "58afd914a797ad07ef2f02a1c5ef21cb76f6bee1f6be884ae06d87da49bf6fc4",
+    "verificacao.json": "5dde56346cd2774a4c66ebf2db28c54d45309cf8f311223c844719bdeaa627f6"
+  }
+}

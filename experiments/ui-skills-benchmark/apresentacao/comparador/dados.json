@@ -1,0 +1,261 @@
+{
+  "gerado": "2026-12-06T05:50:28.231Z",
+  "commitBase": "02e926ba1d9dbbc95e023671ee8a4f3460d7ecdd",
+  "cenarios": [
+    {
+      "id": "dados",
+      "rotulo": "Dados disponíveis"
+    },
+    {
+      "id": "carregando",
+      "rotulo": "Carregando"
+    },
+    {
+      "id": "vazio",
+      "rotulo": "Vazio"
+    },
+    {
+      "id": "erro",
+      "rotulo": "Erro"
+    },
+    {
+      "id": "dados-com-detalhe",
+      "rotulo": "Detalhe da falha aberto"
+    },
+    {
+      "id": "pagina-inteira",
+      "rotulo": "Página inteira"
+    }
+  ],
+  "tamanhos": [
+    {
+      "id": "desktop-1440x1000",
+      "rotulo": "Desktop 1440x1000"
+    },
+    {
+      "id": "mobile-390x844",
+      "rotulo": "Mobile 390x844"
+    }
+  ],
+  "notas": {
+    "ambiente": "As capturas são nativas: cada variante foi fotografada como ela mesma se desenha, no mesmo ambiente (browser embutido do Orca, desktop 1440x1000 e mobile 390x844, nos mesmos cenários). O ambiente estava em modo escuro, então as variantes que respeitam o tema do sistema aparecem escuras e as que fixam claro aparecem claras. Isso é decisão de cada resultado, não diferença de ambiente: nenhum token foi injetado e nenhum estilo foi mudado para igualar o tema. Capturas auxiliares em modo claro, quando existem, estão marcadas como modificadas e não substituem as padronizadas.",
+    "medicoes": "Medições de contraste e acessibilidade foram feitas por cada ensaio, com cobertura diferente entre eles. Elas valem como reportadas/medidas por quem executou, e não formam um ranking numérico: as amostras não são as mesmas.",
+    "tempo": "Tempo total de execução não compara velocidade: a máquina rodou vários ensaios em paralelo."
+  },
+  "base": {
+    "letra": "Base",
+    "estado": "referência",
+    "implementacao": "../../base/index.html",
+    "evidencias": "../../evidencias/base",
+    "descricao": "A tela de partida, igual para todos. Não é uma variante e não entra na comparação."
+  },
+  "variantes": [
+    {
+      "letra": "A",
+      "estado": "coletado",
+      "checagens": {
+        "total": 214,
+        "passaram": 214,
+        "falharam": 0,
+        "porTamanho": [
+          {
+            "tamanho": "desktop",
+            "passaram": 105,
+            "total": 105
+          },
+          {
+            "tamanho": "mobile",
+            "passaram": 105,
+            "total": 105
+          }
+        ],
+        "geradoEm": "2026-12-06T05:22:37.547Z"
+      },
+      "capturasPadronizadas": 12,
+      "capturasAuxiliares": [],
+      "tema": "fixa o tema claro",
+      "declaraColorScheme": false,
+      "conteudoObrigatorioCompleto": true,
+      "inventouConteudo": false,
+      "consoleLimpo": true,
+      "requisicoesExternas": 0,
+      "implementacao": "../../coleta/A/implementacao/index.html",
+      "evidencias": "../../coleta/A/evidencias"
+    },
+    {
+      "letra": "B",
+      "estado": "coletado",
+      "checagens": {
+        "total": 214,
+        "passaram": 214,
+        "falharam": 0,
+        "porTamanho": [
+          {
+            "tamanho": "desktop",
+            "passaram": 105,
+            "total": 105
+          },
+          {
+            "tamanho": "mobile",
+            "passaram": 105,
+            "total": 105
+          }
+        ],
+        "geradoEm": "2026-12-06T05:16:20.161Z"
+      },
+      "capturasPadronizadas": 12,
+      "capturasAuxiliares": [],
+      "tema": "responde ao modo escuro do sistema",
+      "declaraColorScheme": true,
+      "conteudoObrigatorioCompleto": true,
+      "inventouConteudo": false,
+      "consoleLimpo": true,
+      "requisicoesExternas": 0,
+      "implementacao": "../../coleta/B/implementacao/index.html",
+      "evidencias": "../../coleta/B/evidencias"
+    },
+    {
+      "letra": "C",
+      "estado": "pendente",
+      "motivo": "o ensaio ainda está em execução"
+    },
+    {
+      "letra": "D",
+      "estado": "pendente",
+      "motivo": "o ensaio ainda está em execução"
+    },
+    {
+      "letra": "E",
+      "estado": "coletado",
+      "checagens": {
+        "total": 214,
+        "passaram": 214,
+        "falharam": 0,
+        "porTamanho": [
+          {
+            "tamanho": "desktop",
+            "passaram": 105,
+            "total": 105
+          },
+          {
+            "tamanho": "mobile",
+            "passaram": 105,
+            "total": 105
+          }
+        ],
+        "geradoEm": "2026-12-06T05:32:43.581Z"
+      },
+      "capturasPadronizadas": 12,
+      "capturasAuxiliares": [
+        "modo-claro/desktop-1440x1000-dados-pagina-inteira.png",
+        "modo-claro/mobile-390x844-dados-pagina-inteira.png"
+      ],
+      "tema": "responde ao modo escuro do sistema",
+      "declaraColorScheme": true,
+      "conteudoObrigatorioCompleto": true,
+      "inventouConteudo": false,
+      "consoleLimpo": true,
+      "requisicoesExternas": 0,
+      "implementacao": "../../coleta/E/implementacao/index.html",
+      "evidencias": "../../coleta/E/evidencias"
+    },
+    {
+      "letra": "F",
+      "estado": "coletado",
+      "checagens": {
+        "total": 214,
+        "passaram": 214,
+        "falharam": 0,
+        "porTamanho": [
+          {
+            "tamanho": "desktop",
+            "passaram": 105,
+            "total": 105
+          },
+          {
+            "tamanho": "mobile",
+            "passaram": 105,
+            "total": 105
+          }
+        ],
+        "geradoEm": "2026-12-06T05:34:15.637Z"
+      },
+      "capturasPadronizadas": 12,
+      "capturasAuxiliares": [],
+      "tema": "fixa o tema claro",
+      "declaraColorScheme": true,
+      "conteudoObrigatorioCompleto": true,
+      "inventouConteudo": false,
+      "consoleLimpo": true,
+      "requisicoesExternas": 0,
+      "implementacao": "../../coleta/F/implementacao/index.html",
+      "evidencias": "../../coleta/F/evidencias"
+    },
+    {
+      "letra": "G",
+      "estado": "coletado",
+      "checagens": {
+        "total": 214,
+        "passaram": 214,
+        "falharam": 0,
+        "porTamanho": [
+          {
+            "tamanho": "desktop",
+            "passaram": 105,
+            "total": 105
+          },
+          {
+            "tamanho": "mobile",
+            "passaram": 105,
+            "total": 105
+          }
+        ],
+        "geradoEm": "2026-12-06T04:53:13.713Z"
+      },
+      "capturasPadronizadas": 12,
+      "capturasAuxiliares": [
+        "extra-desktop-foco-teclado.png"
+      ],
+      "tema": "fixa o tema claro",
+      "declaraColorScheme": false,
+      "conteudoObrigatorioCompleto": true,
+      "inventouConteudo": false,
+      "consoleLimpo": true,
+      "requisicoesExternas": 0,
+      "implementacao": "../../coleta/G/implementacao/index.html",
+      "evidencias": "../../coleta/G/evidencias"
+    },
+    {
+      "letra": "H",
+      "estado": "coletado",
+      "checagens": {
+        "total": 214,
+        "passaram": 214,
+        "falharam": 0,
+        "porTamanho": [
+          {
+            "tamanho": "desktop",
+            "passaram": 105,
+            "total": 105
+          },
+          {
+            "tamanho": "mobile",
+            "passaram": 105,
+            "total": 105
+          }
+        ],
+        "geradoEm": "2026-12-06T05:00:26.370Z"
+      },
+      "capturasPadronizadas": 12,
+      "capturasAuxiliares": [],
+      "tema": "fixa o tema claro",
+      "declaraColorScheme": true,
+      "conteudoObrigatorioCompleto": true,
+      "inventouConteudo": false,
+      "consoleLimpo": true,
+      "requisicoesExternas": 0,
+      "implementacao": "../../coleta/H/implementacao/index.html",
+      "evidencias": "../../coleta/H/evidencias"
+    }
+  ]
+}

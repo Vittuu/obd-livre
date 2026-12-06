@@ -1,0 +1,65 @@
+﻿{
+    "gerado":  "2026-12-06T02:28:58.9054155-03:00",
+    "url":  "http://127.0.0.1:8196/resultado/index.html?cenario=dados",
+    "sonda":  "evidencias/E/sonda-acessibilidade.js",
+    "tamanhos":  {
+                     "desktop-1440x1000":  {
+                                               "largura":  1425,
+                                               "ordemDeTabulacao":  [
+                                                                        "btn-conexao",
+                                                                        "btn-leitura",
+                                                                        "seletor-cenario",
+                                                                        "tabela-rolagem",
+                                                                        "falha-P0171",
+                                                                        "falha-P0300"
+                                                                    ],
+                                               "abaixoDe24px":  [
+
+                                                                ],
+                                               "alturaAbaixoDe44px":  [
+
+                                                                      ],
+                                               "semNomeAcessivel":  [
+
+                                                                    ],
+                                               "detalheAbreNoClique":  true,
+                                               "focoAposAbrir":  "titulo-detalhe",
+                                               "ariaExpandedDaFalha":  "true",
+                                               "detalheFechaComEsc":  true,
+                                               "focoAposEsc":  "falha-P0171",
+                                               "ariaBusyNoCenarioDados":  "false",
+                                               "excedenteHorizontal":  0,
+                                               "tabelaRolaSozinha":  false,
+                                               "tabelaTemNomeAcessivel":  true
+                                           },
+                     "mobile-390x844":  {
+                                            "largura":  390,
+                                            "ordemDeTabulacao":  [
+                                                                     "btn-conexao",
+                                                                     "btn-leitura",
+                                                                     "seletor-cenario",
+                                                                     "tabela-rolagem",
+                                                                     "falha-P0171",
+                                                                     "falha-P0300"
+                                                                 ],
+                                            "abaixoDe24px":  [
+
+                                                             ],
+                                            "alturaAbaixoDe44px":  [
+
+                                                                   ],
+                                            "semNomeAcessivel":  [
+
+                                                                 ],
+                                            "detalheAbreNoClique":  true,
+                                            "focoAposAbrir":  "titulo-detalhe",
+                                            "ariaExpandedDaFalha":  "true",
+                                            "detalheFechaComEsc":  true,
+                                            "focoAposEsc":  "falha-P0171",
+                                            "ariaBusyNoCenarioDados":  "false",
+                                            "excedenteHorizontal":  0,
+                                            "tabelaRolaSozinha":  true,
+                                            "tabelaTemNomeAcessivel":  true
+                                        }
+                 }
+}

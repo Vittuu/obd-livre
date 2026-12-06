@@ -1,0 +1,52 @@
+
+perf index.html @ 1440px
+  WARN  host CPU load (before/after)               100/95 %       busy host: timing verdicts capped at WARN, rerun when idle
+  PASS  total transfer                             64.7 KiB       html 3.1K  css 5.1K  js 2.5K  font 50.9K  other 3.1K
+  PASS  requests                                   6              6 by load
+  PASS  images bytes                               0 KiB          0 files
+  PASS  JS parsed                                  7.1 KiB        1 files, 2.5K gz
+  PASS  CSS                                        5.1 KiB        1 files
+  PASS  font families                              2              Host Grotesk, JetBrains Mono
+  PASS  font files                                 2              50.9K
+  PASS  font bytes                                 50.9 KiB       
+  PASS  images without width+height                0              
+  PASS  below-fold images not lazy                 0              
+  PASS  oversized images (natural > 2.2x shown)    0              
+  PASS  WebGL live at load                         0              
+  PASS  WebGL live at bottom                       0              
+  PASS  WebGL peak live                            0              0 contexts made in all
+  PASS  long tasks                                 1              runs 3, 1..1, busy host, max 74ms
+  PASS  blocking time                              12 ms          runs 3, 3..24, busy host ms; at load 12ms
+  PASS  FCP (CPU, relative)                        184 ms         runs 3, 140..196, busy host
+  PASS  LCP (CPU, relative)                        184 ms         runs 3, 140..196, busy host, p.nota
+  PASS  layout shift                               0.000          runs 3, 0.000..0.000; at load 0.000
+  PASS  modules loaded, never mounted              0              
+  PASS  broken requests                            0              
+  PASS  page height                                1.9 screens    DOM 206 nodes
+
+perf index.html @ 390px
+  WARN  host CPU load (before/after)               100/95 %       busy host: timing verdicts capped at WARN, rerun when idle
+  PASS  total transfer                             64.7 KiB       html 3.1K  css 5.1K  js 2.5K  font 50.9K  other 3.1K
+  PASS  requests                                   6              6 by load
+  PASS  images bytes                               0 KiB          0 files
+  PASS  JS parsed                                  7.1 KiB        1 files, 2.5K gz
+  PASS  CSS                                        5.1 KiB        1 files
+  PASS  font families                              2              Host Grotesk, JetBrains Mono
+  PASS  font files                                 2              50.9K
+  PASS  font bytes                                 50.9 KiB       
+  PASS  images without width+height                0              
+  PASS  below-fold images not lazy                 0              
+  PASS  oversized images (natural > 2.2x shown)    0              
+  PASS  WebGL live at load                         0              
+  PASS  WebGL live at bottom                       0              
+  PASS  WebGL peak live                            0              0 contexts made in all
+  PASS  long tasks                                 1              runs 3, 1..1, busy host, max 79ms
+  PASS  blocking time                              21 ms          runs 3, 21..29, busy host ms; at load 21ms
+  PASS  FCP (CPU, relative)                        152 ms         runs 3, 148..152, busy host
+  PASS  LCP (CPU, relative)                        152 ms         runs 3, 148..152, busy host, p.nota
+  PASS  layout shift                               0.000          runs 3, 0.000..0.000; at load 0.000
+  PASS  modules loaded, never mounted              0              
+  PASS  broken requests                            0              
+  PASS  page height                                3.3 screens    DOM 206 nodes
+
+SUMMARY index.html: 0 FAIL, 2 WARN  -> WARN

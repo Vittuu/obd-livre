@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Comparador A–H — experimento de skills de UI</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --fundo: #ffffff;
+      --fundo-2: #f4f5f7;
+      --texto: #14161a;
+      --texto-2: #4a5059;
+      --borda: #d2d6dc;
+      --marca: #0b57d0;
+      --ok: #136a31;
+      --pendente: #8a5a00;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fundo: #14161a;
+        --fundo-2: #1d2026;
+        --texto: #f2f3f5;
+        --texto-2: #b2b8c2;
+        --borda: #363b44;
+        --marca: #8ab4f8;
+        --ok: #7fd79b;
+        --pendente: #e4b062;
+      }
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 16px 20px 48px;
+      font-family: system-ui, sans-serif; font-size: 16px; line-height: 1.5;
+      color: var(--texto); background: var(--fundo);
+    }
+    h1 { font-size: 1.5rem; margin: 0 0 4px; }
+    .sub { color: var(--texto-2); margin: 0 0 16px; max-width: 70ch; }
+
+    .barra {
+      position: sticky; top: 0; z-index: 2;
+      display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: end;
+      padding: 12px 0; margin-bottom: 20px;
+      background: var(--fundo); border-bottom: 1px solid var(--borda);
+    }
+    .campo { display: flex; flex-direction: column; gap: 4px; }
+    .campo label { font-size: .8125rem; color: var(--texto-2); }
+    select, button {
+      font: inherit; padding: 7px 11px;
+      color: var(--texto); background: var(--fundo-2);
+      border: 1px solid var(--borda); border-radius: 6px; cursor: pointer;
+    }
+    button:hover { border-color: var(--marca); }
+    .barra .direita { margin-left: auto; display: flex; gap: 8px; align-items: end; }
+
+    .nota {
+      padding: 10px 12px; margin: 0 0 20px;
+      border: 1px solid var(--borda); border-left: 4px solid var(--marca);
+      border-radius: 6px; background: var(--fundo-2);
+      font-size: .875rem; color: var(--texto-2); max-width: 100ch;
+    }
+    .nota strong { color: var(--texto); }
+
+    .grade { display: grid; gap: 20px; }
+    .grade[data-colunas="1"] { grid-template-columns: 1fr; max-width: 1480px; }
+    .grade[data-colunas="2"] { grid-template-columns: repeat(auto-fit, minmax(540px, 1fr)); }
+
+    .cartao { border: 1px solid var(--borda); border-radius: 10px; overflow: hidden; background: var(--fundo-2); }
+    .cartao > header { display: flex; gap: 12px; align-items: baseline; padding: 12px 14px; border-bottom: 1px solid var(--borda); }
+    .letra { font-size: 1.5rem; font-weight: 700; letter-spacing: .02em; }
+    .ferramenta { font-size: .9375rem; color: var(--marca); }
+    .ferramenta:empty { display: none; }
+    .selo { margin-left: auto; font-size: .75rem; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; }
+    .selo.ok { color: var(--ok); }
+    .selo.pendente { color: var(--pendente); }
+    .selo.base { color: var(--texto-2); }
+
+    .tela { background: #ffffff; }
+    @media (prefers-color-scheme: dark) { .tela { background: #0c0d10; } }
+    .tela img { display: block; width: 100%; height: auto; }
+    .tela img.mobile { width: auto; max-width: 100%; margin: 0 auto; }
+    .vazio { padding: 48px 16px; text-align: center; color: var(--texto-2); font-size: .9375rem; }
+
+    .meta { padding: 10px 14px; font-size: .8125rem; color: var(--texto-2); border-top: 1px solid var(--borda); }
+    .meta dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0 0 8px; }
+    .meta dt { color: var(--texto-2); }
+    .meta dd { margin: 0; color: var(--texto); }
+    .meta a { color: var(--marca); margin-right: 12px; }
+    .aux { margin: 6px 0 0; font-size: .75rem; }
+
+    footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--borda); font-size: .8125rem; color: var(--texto-2); max-width: 90ch; }
+    :focus-visible { outline: 2px solid var(--marca); outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <h1>Comparador A–H</h1>
+  <p class="sub">
+    As variantes da mesma tela, com rótulos cegos. As telas são as capturas nativas de cada
+    resultado; os links abrem a cópia navegável da implementação, servida daqui mesmo.
+  </p>
+
+  <div class="barra">
+    <div class="campo">
+      <label for="cenario">Cenário</label>
+      <select id="cenario"></select>
+    </div>
+    <div class="campo">
+      <label for="tamanho">Tamanho</label>
+      <select id="tamanho"></select>
+    </div>
+    <div class="campo">
+      <label for="modo">Exibição</label>
+      <select id="modo">
+        <option value="2">Duas por linha</option>
+        <option value="1">Uma por linha (maior)</option>
+        <option value="duelo">Comparar duas</option>
+      </select>
+    </div>
+    <div class="campo" id="campo-duelo" hidden>
+      <label for="duelo-a">Comparar</label>
+      <span><select id="duelo-a"></select> <select id="duelo-b"></select></span>
+    </div>
+    <div class="direita">
+      <button type="button" id="revelar">Revelar as ferramentas</button>
+    </div>
+  </div>
+
+  <p class="nota" id="nota-ambiente"></p>
+
+  <div class="grade" id="grade" data-colunas="2"></div>
+
+  <footer>
+    <p id="rodape"></p>
+    <p>
+      Esta página não avalia, não dá nota e não declara vencedor. A identidade das ferramentas
+      só aparece quando alguém clica em revelar, e vem de
+      <code>comparacao-cega/mapa-cego.json</code>, que não é versionado.
+    </p>
+  </footer>
+
+  <script>
+    const grade = document.getElementById('grade');
+    const selCenario = document.getElementById('cenario');
+    const selTamanho = document.getElementById('tamanho');
+    const selModo = document.getElementById('modo');
+    const campoDuelo = document.getElementById('campo-duelo');
+    const selDueloA = document.getElementById('duelo-a');
+    const selDueloB = document.getElementById('duelo-b');
+
+    let dados = null;
+    let revelado = null;
+
+    function opcao(valor, rotulo) {
+      const o = document.createElement('option');
+      o.value = valor; o.textContent = rotulo;
+      return o;
+    }
+
+    function cartaoBase() {
+      const cenario = selCenario.value;
+      const tamanho = selTamanho.value;
+      const cartao = document.createElement('article');
+      cartao.className = 'cartao';
+      cartao.innerHTML = `
+        <header>
+          <span class="letra">Base</span>
+          <span class="ferramenta">tela de partida, igual para todas</span>
+          <span class="selo base">referência</span>
+        </header>
+        <div class="tela"><img alt="Captura da tela-base"></div>
+        <div class="meta">
+          <p style="margin:0 0 8px">${dados.base.descricao}</p>
+          <a href="${dados.base.implementacao}" target="_blank" rel="noopener">abrir a base</a>
+          <a href="${dados.base.evidencias}/" target="_blank" rel="noopener">evidências</a>
+        </div>
+      `;
+      const img = cartao.querySelector('img');
+      img.className = tamanho.startsWith('mobile') ? 'mobile' : '';
+      img.src = `${dados.base.evidencias}/${tamanho}-${cenario}.png`;
+      return cartao;
+    }
+
+    function cartaoVariante(v) {
+      const cenario = selCenario.value;
+      const tamanho = selTamanho.value;
+      const cartao = document.createElement('article');
+      cartao.className = 'cartao';
+
+      if (v.estado === 'pendente') {
+        cartao.innerHTML = `
+          <header>
+            <span class="letra">${v.letra}</span>
+            <span class="ferramenta" data-ferramenta="${v.letra}"></span>
+            <span class="selo pendente">pendente</span>
+          </header>
+          <div class="tela"><p class="vazio">Ensaio ainda em execução. Sem captura.</p></div>
+          <div class="meta">${v.motivo || ''}</div>
+        `;
+        return cartao;
+      }
+
+      const c = v.checagens || {};
+      const aux = (v.capturasAuxiliares || []).length
+        ? `<p class="aux">Capturas auxiliares, marcadas como modificadas e fora da comparação
+             principal: ${v.capturasAuxiliares.join(', ')}</p>`
+        : '';
+
+      cartao.innerHTML = `
+        <header>
+          <span class="letra">${v.letra}</span>
+          <span class="ferramenta" data-ferramenta="${v.letra}"></span>
+          <span class="selo ok">coletado</span>
+        </header>
+        <div class="tela"><img alt="Captura da variante ${v.letra}"></div>
+        <div class="meta">
+          <dl>
+            <dt>Checagens</dt><dd>${c.passaram ?? '?'}/${c.total ?? '?'} (${c.falharam ?? '?'} falharam)</dd>
+            <dt>Tema</dt><dd>${v.tema}</dd>
+            <dt>Conteúdo obrigatório</dt><dd>${v.conteudoObrigatorioCompleto ? 'completo' : 'incompleto'}${v.inventouConteudo ? ' · inventou conteúdo' : ''}</dd>
+            <dt>Console / rede</dt><dd>${v.consoleLimpo ? 'limpo' : 'com erro'} · ${v.requisicoesExternas ?? '?'} requisições externas</dd>
+          </dl>
+          <a href="${v.implementacao}" target="_blank" rel="noopener">abrir a implementação</a>
+          <a href="${v.evidencias}/" target="_blank" rel="noopener">evidências</a>
+          ${aux}
+        </div>
+      `;
+      const img = cartao.querySelector('img');
+      img.className = tamanho.startsWith('mobile') ? 'mobile' : '';
+      img.src = `${v.evidencias}/${tamanho}-${cenario}.png`;
+      img.onerror = () => {
+        img.closest('.tela').innerHTML = '<p class="vazio">Captura não encontrada para este cenário.</p>';
+      };
+      return cartao;
+    }
+
+    function desenhar() {
+      const modo = selModo.value;
+      campoDuelo.hidden = modo !== 'duelo';
+      grade.dataset.colunas = modo === '1' ? '1' : '2';
+      grade.replaceChildren();
+
+      if (modo === 'duelo') {
+        for (const letra of [selDueloA.value, selDueloB.value]) {
+          const v = dados.variantes.find((x) => x.letra === letra);
+          grade.appendChild(letra === 'Base' ? cartaoBase() : cartaoVariante(v));
+        }
+      } else {
+        grade.appendChild(cartaoBase());
+        for (const v of dados.variantes) grade.appendChild(cartaoVariante(v));
+      }
+      if (revelado) aplicarRevelacao();
+    }
+
+    function aplicarRevelacao() {
+      for (const alvo of document.querySelectorAll('[data-ferramenta]')) {
+        const nome = revelado[alvo.dataset.ferramenta];
+        alvo.textContent = nome || '';
+      }
+    }
+
+    document.getElementById('revelar').addEventListener('click', async () => {
+      if (revelado) { aplicarRevelacao(); return; }
+      try {
+        const resposta = await fetch('../../comparacao-cega/mapa-cego.json', { cache: 'no-store' });
+        if (!resposta.ok) throw new Error('mapa-cego.json não encontrado');
+        const mapa = await resposta.json();
+        revelado = Object.fromEntries(
+          Object.entries(mapa.atribuicao || {}).map(([letra, f]) => [letra, f.nome]),
+        );
+        aplicarRevelacao();
+      } catch (erro) {
+        alert(`Não deu para revelar: ${erro.message}`);
+      }
+    });
+
+    for (const sel of [selCenario, selTamanho, selModo, selDueloA, selDueloB]) {
+      sel.addEventListener('change', desenhar);
+    }
+
+    fetch('dados.json', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => {
+        dados = d;
+        for (const c of d.cenarios) selCenario.appendChild(opcao(c.id, c.rotulo));
+        for (const t of d.tamanhos) selTamanho.appendChild(opcao(t.id, t.rotulo));
+        for (const sel of [selDueloA, selDueloB]) {
+          sel.appendChild(opcao('Base', 'Base'));
+          for (const v of d.variantes) sel.appendChild(opcao(v.letra, v.letra));
+        }
+        selDueloA.value = 'Base';
+        selDueloB.value = d.variantes.find((v) => v.estado === 'coletado')?.letra || 'A';
+
+        document.getElementById('nota-ambiente').innerHTML =
+          `<strong>Tema e ambiente.</strong> ${d.notas.ambiente}`;
+        const coletadas = d.variantes.filter((v) => v.estado === 'coletado').length;
+        const pendentes = d.variantes.filter((v) => v.estado === 'pendente').map((v) => v.letra);
+        document.getElementById('rodape').textContent =
+          `${coletadas} de 8 variantes coletadas` +
+          (pendentes.length ? `; pendentes: ${pendentes.join(', ')}. ` : '. ') +
+          `${d.notas.medicoes} ${d.notas.tempo}`;
+
+        desenhar();
+      })
+      .catch((erro) => {
+        grade.innerHTML = `<p class="vazio">Não deu para carregar dados.json (${erro.message}).
+          Rode: node apresentacao/scripts/gerar-apresentacao.mjs</p>`;
+      });
+  </script>
+</body>
+</html>

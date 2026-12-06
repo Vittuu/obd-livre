@@ -1,0 +1,33 @@
+{
+  "letra": "F",
+  "origem": {
+    "workspace": "ensaio-ui-anthropic",
+    "caminho": "C:\\Users\\victo\\orca\\workspaces\\obd-livre\\ensaio-ui-anthropic",
+    "commit": "b259314ef8fd0bc77bed3463fb74c69ef0a16204",
+    "assunto": "Ensaio de UI F: tela de diagnostico com a skill frontend-design",
+    "dataCommit": "2026-12-06T02:44:57-03:00"
+  },
+  "commitBase": "02e926ba1d9dbbc95e023671ee8a4f3460d7ecdd",
+  "exportadoEm": "2026-12-06T05:49:18.453Z",
+  "aviso": "Cópia exportada só para apresentação. Não editar: a árvore do ensaio é a fonte de verdade.",
+  "implementacao": {
+    "app.js": "f9fef945b787f9171ea76b7fd4e1970cb74a06b794eb2bd2178619067532a9ed",
+    "estilo.css": "6544bbe81fec25c3020b2014448cb557f8a239fccd8add6bbb12293df1872b04",
+    "index.html": "1035a27ee5b9b9fa90d07423465cf2b2598aafeb018cd0c759e70b76629dc1a5"
+  },
+  "evidencias": {
+    "desktop-1440x1000-carregando.png": "3d69cec7e2367209abb61ef273b2d1965247d2b3ca7f8f4a1e3c667bd01354c3",
+    "desktop-1440x1000-dados-com-detalhe.png": "263e73740781f7c14518028ae6674b92db1a1224d4b02407a9352371989728fa",
+    "desktop-1440x1000-dados.png": "cf36babf8be930315f9302affaacbac948f1f6083fcf9ce4b0b60e87b91f3933",
+    "desktop-1440x1000-erro.png": "2abad0dd2ecc59dbf9dbf0e7400dca47d809d8cba28476e9663c1568f0894128",
+    "desktop-1440x1000-pagina-inteira.png": "366f28bc82d628dd324932c965f5a5a656e5bff8885bff31fc498dfc288de478",
+    "desktop-1440x1000-vazio.png": "7ffbaed7525783630b5b613f6d019ad0f5e5a43117afd4cba216f352a2460b39",
+    "mobile-390x844-carregando.png": "a54ce6933f522316297ce3d0c71e40e2a5229d178b954cce6fcb80e17d03cf75",
+    "mobile-390x844-dados-com-detalhe.png": "3813044c4bfe022404c46e22158861a43d12236d750d1ca68e9b5059bb5730b2",
+    "mobile-390x844-dados.png": "9618443db1bd464def05fb3fd3327f3671f41232a22128aa9f861e785a4c19f0",
+    "mobile-390x844-erro.png": "ca621b088011477c1ec09abf41aab3c2bfe32df89996169c2b0d3b430d892bfa",
+    "mobile-390x844-pagina-inteira.png": "efd5a1cf3c9ce05546eabf222835ccce2fc398e461f1eb486728d245be0f0513",
+    "mobile-390x844-vazio.png": "969559dd155d70d747e10a6af4b2cd5fb152708660cbabd064779d02e9926ae0",
+    "verificacao.json": "d9e0dfc940f19593ead2967d4549eda9fae0c9ba2f1aa12e8a31df282f492fe1"
+  }
+}

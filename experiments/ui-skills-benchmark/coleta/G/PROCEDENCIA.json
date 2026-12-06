@@ -1,0 +1,36 @@
+{
+  "letra": "G",
+  "origem": {
+    "workspace": "ensaio-ui-controle",
+    "caminho": "C:\\Users\\victo\\orca\\workspaces\\obd-livre\\ensaio-ui-controle",
+    "commit": "d76120c8c40703444df6d2671938e027a7478ff2",
+    "assunto": "Ensaio de interface G (controle): tela de diagnostico refinada sem skill",
+    "dataCommit": "2026-12-06T02:01:06-03:00"
+  },
+  "commitBase": "02e926ba1d9dbbc95e023671ee8a4f3460d7ecdd",
+  "exportadoEm": "2026-12-06T05:49:20.237Z",
+  "aviso": "Cópia exportada só para apresentação. Não editar: a árvore do ensaio é a fonte de verdade.",
+  "implementacao": {
+    "app.js": "f9fef945b787f9171ea76b7fd4e1970cb74a06b794eb2bd2178619067532a9ed",
+    "estilo.css": "046feea8853cf6a1a14c92906527afbfd820fafc1382df804b2ea5207ddac8a7",
+    "index.html": "b20128c8fca05b7ab70d9326a7eabe604b229b731cf95fea5ad0d8821744a7ab"
+  },
+  "evidencias": {
+    "desktop-1440x1000-carregando.png": "01f5641036844fbb26e0c784550b479843c11f50495c27705e52b1d2a4a54efb",
+    "desktop-1440x1000-dados-com-detalhe.png": "2aa6eccdba638f5d4462cbeb2a7d5fc50d630ab247b49d95eabd9c331d3f4317",
+    "desktop-1440x1000-dados.png": "5dc8b2e325633b5b78650f2f2cec008a9304cf9cdf4da1bd598922e3ef5449db",
+    "desktop-1440x1000-erro.png": "f840ce4c64f8f99a68963fa0f5c7c899186f4fb2d4716fbf02231188e7486a3d",
+    "desktop-1440x1000-pagina-inteira.png": "5477422e6d524f3c3e707c7bf0a08f1a922a279f67c32af151f4e413ab9ccfb5",
+    "desktop-1440x1000-vazio.png": "63d519d10e8de488c7ea72e06f00a726b75f85ebdb7176c7a2774051ada48f20",
+    "extra-desktop-foco-teclado.png": "79075bee1a673cb9f544957a1bc705afaa41a86d6401e11cb1f77b83fa921280",
+    "medicao.mjs": "b959228705ea78fe623bdb35140dc30f0452a03031c3ead34755ff1bcfa492d8",
+    "medicoes.json": "41973421a5bc1df5dbf244131717c7115b9684d86d2823e7cbae9946eaf136a1",
+    "mobile-390x844-carregando.png": "1b7ccc29cec488610ba7e32986512c6a8930684550ca2b34be794fa8b59a51b6",
+    "mobile-390x844-dados-com-detalhe.png": "d882feee60221b5ea0a86b256f5bf5de0df7d961daadcd3721b80357ed2ac075",
+    "mobile-390x844-dados.png": "32d9b93dfe251062c44319d28e4ce733364790e8f5c112304a0d3f0aa6ad0c30",
+    "mobile-390x844-erro.png": "9acbb2959ada82c36b78ad81c3b9366d9a08b7cad80ecfda91a2048bcd60de8f",
+    "mobile-390x844-pagina-inteira.png": "0e977f9a2c94aefbc909923bef7a007ca2541accb921cb983f6837ebf13efc62",
+    "mobile-390x844-vazio.png": "7d08a59b254c0831e57a35123672fbf096c2eb7426bf15396f232c5b5c5b430b",
+    "verificacao.json": "6d0f122d2377e4a4b31a4a2665a82a86198607a1e3aaf0875f7578506aa8deeb"
+  }
+}

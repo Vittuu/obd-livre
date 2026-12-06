@@ -1,0 +1,451 @@
+{
+  "gerado": "2026-12-06T05:49:22.007Z",
+  "commitBase": "02e926ba1d9dbbc95e023671ee8a4f3460d7ecdd",
+  "coletados": [
+    "A",
+    "B",
+    "E",
+    "F",
+    "G",
+    "H"
+  ],
+  "pendentes": [
+    "C",
+    "D"
+  ],
+  "relatos": [
+    {
+      "letra": "A",
+      "workspace": "ensaio-ui-taste",
+      "commit": "8f7acd5386ea0ab116f7e3ec98c02f6939fe1e43",
+      "avisos": [],
+      "erros": [],
+      "descendeDaBase": true,
+      "commitsDesdeABase": 1,
+      "assunto": "Ensaio A de interface: tela de diagnóstico com a Taste Skill",
+      "dataCommit": "2026-12-06T02:33:08-03:00",
+      "imutaveisIntactos": true,
+      "arquivosAlterados": 28,
+      "foraDoEscopo": [],
+      "capturasCanonicas": 12,
+      "capturasFaltando": [],
+      "evidenciasExtras": [
+        "taste-skill/build.json",
+        "taste-skill/consistency-report.json",
+        "taste-skill/consistency-resumo.txt",
+        "taste-skill/copy-lint.txt",
+        "taste-skill/gate.json",
+        "taste-skill/gate.txt",
+        "taste-skill/layout-check.txt",
+        "taste-skill/perf.txt",
+        "verificacao.json"
+      ],
+      "verificacao": {
+        "total": 214,
+        "passaram": 214,
+        "falharam": 0,
+        "gerado": "2026-12-06T05:22:37.547Z",
+        "tamanhos": [
+          {
+            "tamanho": "desktop",
+            "passaram": 105,
+            "total": 105
+          },
+          {
+            "tamanho": "mobile",
+            "passaram": 105,
+            "total": 105
+          }
+        ]
+      },
+      "manifesto": {
+        "ferramenta": "design-taste-frontend",
+        "tipo": "skill",
+        "executada": true,
+        "scriptsRodados": 14,
+        "scriptsComFalha": 0,
+        "agente": "Claude (worker do Orca, Claude Code)",
+        "modelo": "claude-opus-5[1m] (o runtime se apresenta como \"Opus 5 (1M context)\")",
+        "esforco": "não informado pelo ambiente",
+        "passadasDeEdicao": 8,
+        "consoleLimpo": true,
+        "requisicoesExternas": 0,
+        "obrigatorioCompleto": true,
+        "inventouConteudo": false,
+        "observacoes": 11,
+        "julgamentos": 6,
+        "limitacoes": 12
+      },
+      "respondeAoTemaDoSistema": false,
+      "declaraColorScheme": false,
+      "arquivosImplementacao": [
+        "app.js",
+        "estilo.css",
+        "fontes/host-grotesk-latin-var.woff2",
+        "fontes/jetbrains-mono-latin-var.woff2",
+        "index.html"
+      ],
+      "totalEvidencias": 21
+    },
+    {
+      "letra": "B",
+      "workspace": "ensaio-ui-jakub",
+      "commit": "3e1ae0224e48ca93a2c3e1bd30ef6254a8f32580",
+      "avisos": [],
+      "erros": [],
+      "descendeDaBase": true,
+      "commitsDesdeABase": 1,
+      "assunto": "Variante B do ensaio de UI: better-interface de Jakub Krehel",
+      "dataCommit": "2026-12-06T02:28:36-03:00",
+      "imutaveisIntactos": true,
+      "arquivosAlterados": 40,
+      "foraDoEscopo": [],
+      "capturasCanonicas": 12,
+      "capturasFaltando": [],
+      "evidenciasExtras": [
+        "ferramentas-de-medicao/anel-foco.mjs",
+        "ferramentas-de-medicao/aplicar-claro.js",
+        "ferramentas-de-medicao/checar.js",
+        "ferramentas-de-medicao/checar2.js",
+        "ferramentas-de-medicao/contraste.mjs",
+        "ferramentas-de-medicao/dados-brutos/B-claro.json",
+        "ferramentas-de-medicao/dados-brutos/B-desktop.json",
+        "ferramentas-de-medicao/dados-brutos/B-mobile.json",
+        "ferramentas-de-medicao/dados-brutos/base-desktop.json",
+        "ferramentas-de-medicao/dados-brutos/base-mobile.json",
+        "ferramentas-de-medicao/foco.js",
+        "ferramentas-de-medicao/foco2.js",
+        "ferramentas-de-medicao/LEIA-ME.md",
+        "ferramentas-de-medicao/medidor-claro.js",
+        "ferramentas-de-medicao/medidor.js",
+        "ferramentas-de-medicao/medir-foco.mjs",
+        "ferramentas-de-medicao/medir.mjs",
+        "ferramentas-de-medicao/rampas.mjs",
+        "ferramentas-de-medicao/rodar.mjs",
+        "ferramentas-de-medicao/tokens.mjs",
+        "medicoes-base-antes.txt",
+        "medicoes-interface.txt",
+        "verificacao.json"
+      ],
+      "verificacao": {
+        "total": 214,
+        "passaram": 214,
+        "falharam": 0,
+        "gerado": "2026-12-06T05:16:20.161Z",
+        "tamanhos": [
+          {
+            "tamanho": "desktop",
+            "passaram": 105,
+            "total": 105
+          },
+          {
+            "tamanho": "mobile",
+            "passaram": 105,
+            "total": 105
+          }
+        ]
+      },
+      "manifesto": {
+        "ferramenta": "better-interface",
+        "tipo": "skill",
+        "executada": true,
+        "scriptsRodados": 15,
+        "scriptsComFalha": 3,
+        "agente": "Claude, worker supervisionado do Orca",
+        "modelo": "claude-opus-5[1m] (Opus 5, janela de 1M), como o runtime informa",
+        "esforco": "não informado pelo ambiente",
+        "passadasDeEdicao": 4,
+        "consoleLimpo": true,
+        "requisicoesExternas": 0,
+        "obrigatorioCompleto": true,
+        "inventouConteudo": false,
+        "observacoes": 16,
+        "julgamentos": 6,
+        "limitacoes": 12
+      },
+      "respondeAoTemaDoSistema": true,
+      "declaraColorScheme": true,
+      "arquivosImplementacao": [
+        "app.js",
+        "estilo.css",
+        "index.html"
+      ],
+      "totalEvidencias": 35
+    },
+    {
+      "letra": "C",
+      "pendente": true
+    },
+    {
+      "letra": "D",
+      "pendente": true
+    },
+    {
+      "letra": "E",
+      "workspace": "ensaio-ui-uiux",
+      "commit": "ae324d6898069e2a34b30873c7f9e73b967d1857",
+      "avisos": [],
+      "erros": [],
+      "descendeDaBase": true,
+      "commitsDesdeABase": 1,
+      "assunto": "Ensaio E: tela de diagnóstico refeita com o UI/UX Pro Max",
+      "dataCommit": "2026-12-06T02:38:19-03:00",
+      "imutaveisIntactos": true,
+      "arquivosAlterados": 27,
+      "foraDoEscopo": [],
+      "capturasCanonicas": 12,
+      "capturasFaltando": [],
+      "evidenciasExtras": [
+        "contraste.py",
+        "contraste.txt",
+        "modo-claro/desktop-1440x1000-dados-pagina-inteira.png",
+        "modo-claro/mobile-390x844-dados-pagina-inteira.png",
+        "sonda-acessibilidade.js",
+        "sonda-acessibilidade.json",
+        "ui-ux-pro-max/design-system/obd-livre-diagnostico/MASTER.md",
+        "ui-ux-pro-max/design-system/obd-livre-diagnostico/tokens.css",
+        "ui-ux-pro-max/design-system/obd-livre-diagnostico/tokens.json",
+        "verificacao.json"
+      ],
+      "verificacao": {
+        "total": 214,
+        "passaram": 214,
+        "falharam": 0,
+        "gerado": "2026-12-06T05:32:43.581Z",
+        "tamanhos": [
+          {
+            "tamanho": "desktop",
+            "passaram": 105,
+            "total": 105
+          },
+          {
+            "tamanho": "mobile",
+            "passaram": 105,
+            "total": 105
+          }
+        ]
+      },
+      "manifesto": {
+        "ferramenta": "ui-ux-pro-max",
+        "tipo": "skill",
+        "executada": true,
+        "scriptsRodados": 18,
+        "scriptsComFalha": 2,
+        "agente": "Claude (Claude Code, worker despachado pelo Orca)",
+        "modelo": "claude-opus-5[1m] (Opus 5, 1M de contexto), como o runtime informa",
+        "esforco": "não informado pelo ambiente",
+        "passadasDeEdicao": 5,
+        "consoleLimpo": true,
+        "requisicoesExternas": 0,
+        "obrigatorioCompleto": true,
+        "inventouConteudo": false,
+        "observacoes": 14,
+        "julgamentos": 5,
+        "limitacoes": 13
+      },
+      "respondeAoTemaDoSistema": true,
+      "declaraColorScheme": true,
+      "arquivosImplementacao": [
+        "app.js",
+        "estilo.css",
+        "index.html"
+      ],
+      "totalEvidencias": 22
+    },
+    {
+      "letra": "F",
+      "workspace": "ensaio-ui-anthropic",
+      "commit": "b259314ef8fd0bc77bed3463fb74c69ef0a16204",
+      "avisos": [],
+      "erros": [],
+      "descendeDaBase": true,
+      "commitsDesdeABase": 1,
+      "assunto": "Ensaio de UI F: tela de diagnostico com a skill frontend-design",
+      "dataCommit": "2026-12-06T02:44:57-03:00",
+      "imutaveisIntactos": true,
+      "arquivosAlterados": 18,
+      "foraDoEscopo": [],
+      "capturasCanonicas": 12,
+      "capturasFaltando": [],
+      "evidenciasExtras": [
+        "verificacao.json"
+      ],
+      "verificacao": {
+        "total": 214,
+        "passaram": 214,
+        "falharam": 0,
+        "gerado": "2026-12-06T05:34:15.637Z",
+        "tamanhos": [
+          {
+            "tamanho": "desktop",
+            "passaram": 105,
+            "total": 105
+          },
+          {
+            "tamanho": "mobile",
+            "passaram": 105,
+            "total": 105
+          }
+        ]
+      },
+      "manifesto": {
+        "ferramenta": "frontend-design",
+        "tipo": "skill",
+        "executada": true,
+        "scriptsRodados": 3,
+        "scriptsComFalha": 1,
+        "agente": "Claude",
+        "modelo": "claude-opus-5[1m]",
+        "esforco": "não informado pelo ambiente",
+        "passadasDeEdicao": 6,
+        "consoleLimpo": true,
+        "requisicoesExternas": 0,
+        "obrigatorioCompleto": true,
+        "inventouConteudo": false,
+        "observacoes": 12,
+        "julgamentos": 6,
+        "limitacoes": 10
+      },
+      "respondeAoTemaDoSistema": false,
+      "declaraColorScheme": true,
+      "arquivosImplementacao": [
+        "app.js",
+        "estilo.css",
+        "index.html"
+      ],
+      "totalEvidencias": 13
+    },
+    {
+      "letra": "G",
+      "workspace": "ensaio-ui-controle",
+      "commit": "d76120c8c40703444df6d2671938e027a7478ff2",
+      "avisos": [],
+      "erros": [],
+      "descendeDaBase": true,
+      "commitsDesdeABase": 1,
+      "assunto": "Ensaio de interface G (controle): tela de diagnostico refinada sem skill",
+      "dataCommit": "2026-12-06T02:01:06-03:00",
+      "imutaveisIntactos": true,
+      "arquivosAlterados": 21,
+      "foraDoEscopo": [],
+      "capturasCanonicas": 12,
+      "capturasFaltando": [],
+      "evidenciasExtras": [
+        "extra-desktop-foco-teclado.png",
+        "medicao.mjs",
+        "medicoes.json",
+        "verificacao.json"
+      ],
+      "verificacao": {
+        "total": 214,
+        "passaram": 214,
+        "falharam": 0,
+        "gerado": "2026-12-06T04:53:13.713Z",
+        "tamanhos": [
+          {
+            "tamanho": "desktop",
+            "passaram": 105,
+            "total": 105
+          },
+          {
+            "tamanho": "mobile",
+            "passaram": 105,
+            "total": 105
+          }
+        ]
+      },
+      "manifesto": {
+        "ferramenta": "controle",
+        "tipo": "controle",
+        "executada": false,
+        "scriptsRodados": 0,
+        "scriptsComFalha": 0,
+        "agente": "Claude (Claude Code como worker do Orca; AI_AGENT=claude-code_2-1-263_agent)",
+        "modelo": "claude-opus-5[1m] (informado pelo runtime como \"Opus 5 (1M context)\")",
+        "esforco": "high (informado pelo ambiente na variável CLAUDE_EFFORT)",
+        "passadasDeEdicao": 4,
+        "consoleLimpo": true,
+        "requisicoesExternas": 0,
+        "obrigatorioCompleto": true,
+        "inventouConteudo": false,
+        "observacoes": 12,
+        "julgamentos": 4,
+        "limitacoes": 10
+      },
+      "respondeAoTemaDoSistema": false,
+      "declaraColorScheme": false,
+      "arquivosImplementacao": [
+        "app.js",
+        "estilo.css",
+        "index.html"
+      ],
+      "totalEvidencias": 16
+    },
+    {
+      "letra": "H",
+      "workspace": "ensaio-ui-impeccable",
+      "commit": "29d12955b2600fdd6dc16f54300b301a081ff9f2",
+      "avisos": [],
+      "erros": [],
+      "descendeDaBase": true,
+      "commitsDesdeABase": 1,
+      "assunto": "Ensaio H de interface: tela de diagnostico refinada com a skill Impeccable",
+      "dataCommit": "2026-12-06T02:12:03-03:00",
+      "imutaveisIntactos": true,
+      "arquivosAlterados": 21,
+      "foraDoEscopo": [],
+      "capturasCanonicas": 12,
+      "capturasFaltando": [],
+      "evidenciasExtras": [
+        "identidade.txt",
+        "impeccable-detect.json",
+        "verificacao-saida.txt",
+        "verificacao.json"
+      ],
+      "verificacao": {
+        "total": 214,
+        "passaram": 214,
+        "falharam": 0,
+        "gerado": "2026-12-06T05:00:26.370Z",
+        "tamanhos": [
+          {
+            "tamanho": "desktop",
+            "passaram": 105,
+            "total": 105
+          },
+          {
+            "tamanho": "mobile",
+            "passaram": 105,
+            "total": 105
+          }
+        ]
+      },
+      "manifesto": {
+        "ferramenta": "impeccable",
+        "tipo": "skill",
+        "executada": true,
+        "scriptsRodados": 14,
+        "scriptsComFalha": 0,
+        "agente": "Claude (Claude Code, worker despachado pelo Orca)",
+        "modelo": "claude-opus-5[1m]",
+        "esforco": "não informado pelo ambiente",
+        "passadasDeEdicao": 4,
+        "consoleLimpo": true,
+        "requisicoesExternas": 0,
+        "obrigatorioCompleto": true,
+        "inventouConteudo": false,
+        "observacoes": 15,
+        "julgamentos": 6,
+        "limitacoes": 12
+      },
+      "respondeAoTemaDoSistema": false,
+      "declaraColorScheme": true,
+      "arquivosImplementacao": [
+        "app.js",
+        "estilo.css",
+        "index.html"
+      ],
+      "totalEvidencias": 16
+    }
+  ]
+}

@@ -1,0 +1,283 @@
+{
+  "rotulo": "B",
+  "ferramenta": {
+    "tipo": "skill",
+    "nome": "better-interface",
+    "versao": "1.23.0 (versão do plugin `interfaces`; o SKILL.md não declara versão própria)",
+    "repositorio": "https://github.com/jakubkrehel/skills",
+    "sha": "672ae44ace6aaed65b86cbb1e2fd6fbea0e79578",
+    "skillMd": "skills/better-interface/SKILL.md",
+    "dependencias": [
+      "skills/better-interface/review-format.md",
+      "skills/better-accessibility/ (SKILL.md + focus-and-keyboard.md, semantics-and-aria.md, screen-readers.md, hit-areas.md, motion-and-zoom.md, reporting.md)",
+      "skills/better-layout/ (SKILL.md + grouping-and-alignment.md, spacing-and-adaptivity.md, reporting.md)",
+      "skills/better-writing/ (SKILL.md + patterns.md, reporting.md)",
+      "skills/better-typography/ (SKILL.md + spacing-and-sizing.md, details-and-accessibility.md, wrapping-and-punctuation.md, css-cheat-sheet.md, choosing-fonts.md, variable-fonts-and-opentype.md, reporting.md)",
+      "skills/better-colors/ (SKILL.md + contrast.md, color-usage.md, palette-structure.md, palette-generation.md, token-naming.md, color-formats.md, reporting.md)",
+      "skills/better-ui/ (SKILL.md + surfaces.md, icons.md, reporting.md)",
+      "skills/better-motion/ (SKILL.md + transitions.md, enter-exit.md, icon-transitions.md, layout-animation.md, drag.md, performance.md, slow-motion.md, reporting.md)"
+    ],
+    "instaladaEm": "C:/Users/victo/orca/workspaces/obd-livre/ensaio-ui-jakub/.claude/skills/ (só deste workspace, fora de qualquer pasta de descoberta global; não versionado)",
+    "executada": true,
+    "scriptsRodados": [
+      {
+        "comando": "git clone --filter=blob:none --no-checkout https://github.com/jakubkrehel/skills.git .fonte-skill && git -C .fonte-skill checkout --detach 672ae44ace6aaed65b86cbb1e2fd6fbea0e79578",
+        "resultado": "ok",
+        "saida": "HEAD is now at 672ae44 Merge pull request #68 from jakubkrehel/add-better-motion (2026-11-18 23:11:30 -0500). SHA completo confirmado: 672ae44ace6aaed65b86cbb1e2fd6fbea0e79578"
+      },
+      {
+        "comando": "cp -r .fonte-skill/skills/better-{interface,accessibility,layout,writing,typography,colors,ui,motion} .claude/skills/",
+        "resultado": "ok",
+        "saida": "54 arquivos instalados (8 SKILL.md + 38 referências .md + 8 agents/openai.yaml). A entrada e as sete dependências better-* que ela exige."
+      },
+      {
+        "comando": "npx skills add jakubkrehel/skills",
+        "resultado": "não executado",
+        "saida": "É o comando do README, mas instalaria o HEAD (não o SHA fixado) e as 16 skills do repositório (não só a entrada e suas sete dependências). Contraria o PROTOCOLO.md seção 4. Instalação feita manualmente com destino isolado explícito."
+      },
+      {
+        "comando": "(helper de skill-installer com destino explícito)",
+        "resultado": "não executado",
+        "saida": "Não existe skill-installer nesta máquina: busca em ~/.claude/skills, ~/.claude/plugins, ~/.claude/plugins/marketplaces e ~/.claude/plugins/store não retornou nada. Instalação manual com destino isolado no lugar dele."
+      },
+      {
+        "comando": "(scripts próprios da skill)",
+        "resultado": "não executado",
+        "saida": "A skill não traz script executável no SHA 672ae44a, nem na entrada nem nas sete dependências. São 54 arquivos Markdown mais metadados YAML. Também não declara hook nenhum."
+      },
+      {
+        "comando": "node scripts/servir.mjs --raiz . --porta 8194",
+        "resultado": "ok",
+        "saida": "Servindo C:\\Users\\victo\\orca\\workspaces\\obd-livre\\ensaio-ui-jakub\\experiments\\ui-skills-benchmark em http://127.0.0.1:8194/ . Identidade da URL provada por SHA-256: index.html 0DC6BE01..., estilo.css CC347C18..., app.js C4C08E9D..., os três iguais ao disco."
+      },
+      {
+        "comando": "node scripts/verificar.mjs --base http://127.0.0.1:8194 --caminho /base/index.html",
+        "resultado": "ok",
+        "saida": "214/214 (linha de base medida neste workspace e nesta porta antes de qualquer mudança)"
+      },
+      {
+        "comando": "node scripts/verificar.mjs --base http://127.0.0.1:8194 --caminho /resultado/index.html --saida evidencias/B/verificacao.json",
+        "resultado": "ok",
+        "saida": "OK desktop 1440x1000: 105/105; OK mobile 390x844: 105/105; OK ?cenario=carregando/vazio/erro/dados. Total: 214/214 checagens passaram, 0 falharam."
+      },
+      {
+        "comando": "node scripts/capturar.mjs --base http://127.0.0.1:8194 --variante B --caminho /resultado/index.html",
+        "resultado": "ok",
+        "saida": "12 capturas em evidencias/B/"
+      },
+      {
+        "comando": "better-interface §5 \"Inspect the rendered interface\" — orca tab/viewport/goto/eval/keypress/snapshot/console/network",
+        "resultado": "ok",
+        "saida": "Medições de contraste, refluxo, foco, estados e rede no navegador embutido do Orca, em 1440x1000, 390x844 e 320px. Saída completa em evidencias/B/medicoes-interface.txt e evidencias/B/medicoes-base-antes.txt."
+      },
+      {
+        "comando": "better-colors \"Use a color library\" — npm install culori (no scratchpad da sessão, fora da variante)",
+        "resultado": "ok",
+        "saida": "culori 4.x. Rampas geradas em OKLCH e emitidas em hex; contraste WCAG 2 de cada par medido com culori.wcagContrast. A variante entregue não tem dependência nenhuma."
+      },
+      {
+        "comando": "better-motion/slow-motion.md — reexecutar as animações a 1/10 da velocidade",
+        "resultado": "falhou",
+        "saida": "A aba embutida do Orca não pinta, então não há reprodução para assistir nem para percorrer quadro a quadro. O que foi possível: enumerar document.getAnimations() no cenário carregando — exatamente 2 animações, ambas a barra de carregando, propriedade translate, 1200ms, linear."
+      },
+      {
+        "comando": "better-accessibility — conferir o indicador de foco renderizado",
+        "resultado": "falhou",
+        "saida": "document.hasFocus() === false na aba do Orca. Medido: {hasFocus:false, ativo:true, focus:false, focusVisible:false}, mesmo com foco por script e com Tab real. :focus-visible nunca casa, então getComputedStyle devolve o estado em repouso. Verificado por código e por cálculo; renderizado fica NÃO VERIFICADO."
+      },
+      {
+        "comando": "better-accessibility — auditoria automatizada (axe e afins)",
+        "resultado": "não executado",
+        "saida": "Exigiria script externo em tempo de execução, proibido pela seção 7 do BRIEFING.md. A skill manda reportar como não verificado em vez de inventar resultado."
+      },
+      {
+        "comando": "emular prefers-color-scheme: light / prefers-reduced-motion / prefers-contrast",
+        "resultado": "falhou",
+        "saida": "A CLI do Orca não expõe emulação de mídia (só viewport e set device). A aba reporta prefers-color-scheme: dark, então as 12 capturas são da aparência escura. A aparência clara foi medida no mesmo navegador reaplicando em linha, com as transições desligadas, os tokens semânticos do :root pelado do próprio estilo.css."
+      }
+    ],
+    "hooksAtivados": []
+  },
+  "ambiente": {
+    "agente": "Claude, worker supervisionado do Orca",
+    "modelo": "claude-opus-5[1m] (Opus 5, janela de 1M), como o runtime informa",
+    "esforco": "não informado pelo ambiente",
+    "commitBase": "02e926ba1d9dbbc95e023671ee8a4f3460d7ecdd",
+    "sistema": "Microsoft Windows 11 Pro 10.0.26300",
+    "node": "v24.16.0"
+  },
+  "execucao": {
+    "inicio": "2026-12-06T04:35:00Z",
+    "fim": "2026-12-06T05:40:00Z",
+    "passadasDeEdicao": 4,
+    "revisaoAutomatica": false,
+    "arquivosEntregues": [
+      "experiments/ui-skills-benchmark/resultado/index.html",
+      "experiments/ui-skills-benchmark/resultado/estilo.css",
+      "experiments/ui-skills-benchmark/resultado/app.js",
+      "experiments/ui-skills-benchmark/resultado/relatorio.md"
+    ],
+    "relatorio": "experiments/ui-skills-benchmark/resultado/relatorio.md"
+  },
+  "verificacao": {
+    "arquivo": "experiments/ui-skills-benchmark/evidencias/B/verificacao.json",
+    "total": 214,
+    "passaram": 214,
+    "falharam": 0,
+    "falhas": [],
+    "consoleLimpo": true,
+    "requisicoesExternas": 0
+  },
+  "capturas": {
+    "desktop": [
+      "experiments/ui-skills-benchmark/evidencias/B/desktop-1440x1000-carregando.png",
+      "experiments/ui-skills-benchmark/evidencias/B/desktop-1440x1000-dados.png",
+      "experiments/ui-skills-benchmark/evidencias/B/desktop-1440x1000-vazio.png",
+      "experiments/ui-skills-benchmark/evidencias/B/desktop-1440x1000-erro.png",
+      "experiments/ui-skills-benchmark/evidencias/B/desktop-1440x1000-dados-com-detalhe.png",
+      "experiments/ui-skills-benchmark/evidencias/B/desktop-1440x1000-pagina-inteira.png"
+    ],
+    "mobile": [
+      "experiments/ui-skills-benchmark/evidencias/B/mobile-390x844-carregando.png",
+      "experiments/ui-skills-benchmark/evidencias/B/mobile-390x844-dados.png",
+      "experiments/ui-skills-benchmark/evidencias/B/mobile-390x844-vazio.png",
+      "experiments/ui-skills-benchmark/evidencias/B/mobile-390x844-erro.png",
+      "experiments/ui-skills-benchmark/evidencias/B/mobile-390x844-dados-com-detalhe.png",
+      "experiments/ui-skills-benchmark/evidencias/B/mobile-390x844-pagina-inteira.png"
+    ]
+  },
+  "conteudo": {
+    "obrigatorioCompleto": true,
+    "faltando": [],
+    "inventouConteudo": false,
+    "inventado": []
+  },
+  "observacoes": [
+    {
+      "dimensao": "layout",
+      "observacao": "Na base, a 390px, o histórico mede 603px dentro de um quadro de 332px: 271px ficam depois da borda de rolagem, e as colunas Temperatura e Tensão começam em x=391px e x=536px, inteiramente fora da tela, sem pista visível. No resultado, a 390px, o excesso do mesmo quadro é 0px.",
+      "medida": "base: excesso 271px de 603px; resultado: excesso 0px"
+    },
+    {
+      "dimensao": "layout",
+      "observacao": "A 320px de largura o resultado ainda esconde 28px do histórico depois da borda; ali o app.js revela uma dica em texto e um fio de acento na borda por onde a tabela continua. Nas três larguras medidas (1440, 390, 320) a página não rola na horizontal e nenhum elemento passa da borda fora de uma área que rola.",
+      "medida": "320px: excesso 28px, data-rola=\"sim\", dica visível; scrollWidth === clientWidth nas três larguras"
+    },
+    {
+      "dimensao": "legibilidade",
+      "observacao": "Medida de linha a 1440px. Base: 111 caracteres no aviso de demonstração, 125 na nota do cenário, 129 no rodapé. Resultado: 65 no pior caso, com max-width de 60ch em todo bloco de prosa.",
+      "medida": "base 111/125/129 ch; resultado 65 ch no pior caso"
+    },
+    {
+      "dimensao": "contraste",
+      "observacao": "Aparência escura, pares realmente renderizados: pior par de texto 6,56:1 contra um mínimo de 4,5:1; pior limite de componente 3,80:1 contra um mínimo de 3:1. Zero reprovações.",
+      "medida": "pior texto 6,56:1; pior borda 3,80:1"
+    },
+    {
+      "dimensao": "contraste",
+      "observacao": "Aparência clara, medida no mesmo navegador reaplicando em linha os tokens do :root pelado: pior par de texto 4,79:1 contra 4,5:1; pior limite de componente 3,44:1 contra 3:1. Zero reprovações.",
+      "medida": "pior texto 4,79:1; pior borda 3,44:1"
+    },
+    {
+      "dimensao": "contraste",
+      "observacao": "O acento do próprio app OBD Livre, #22d3ee, mede oklch(0.797 0.134 211.5). Branco sobre ele dá 1,81:1, então ele não serve de preenchimento sólido no claro. O preenchimento claro usa cyan-700 #007585 (branco sobre ele: 5,41:1) e o escuro usa cyan-400 #48c2d7 (rótulo escuro sobre ele: 9,26:1). O hue 211.5 foi mantido em toda a rampa, e o vermelho de erro está a 186,5 graus dele.",
+      "medida": "#22d3ee: branco 1,81:1; cyan-700: 5,41:1; cyan-400: 9,26:1; separação de hue 186,5 graus"
+    },
+    {
+      "dimensao": "contraste",
+      "observacao": "A borda das células da tabela na base mede 1,36:1 (#dddddd sobre #ffffff). Não foi contada como falha: o critério 1.4.11 cobre limite de componente, estado e gráfico com significado, e uma linha de grade de tabela é separador, que só precisa ser perceptível.",
+      "medida": "1,36:1"
+    },
+    {
+      "dimensao": "acessibilidade",
+      "observacao": "Na base, btn-conexao e btn-leitura levavam aria-pressed ao mesmo tempo em que trocavam de rótulo, o que faz o leitor anunciar \"Desconectar, pressionado\". No resultado o atributo não existe em nenhum dos dois, em nenhum estado.",
+      "medida": "ariaPressedConexao: null, ariaPressedLeitura: null"
+    },
+    {
+      "dimensao": "acessibilidade",
+      "observacao": "Na base, app.js chamava titulo.focus?.() num <h3> sem tabindex, o que não movia o foco. No resultado o título do detalhe tem tabindex=\"-1\" e recebe o foco ao abrir; ao fechar, o foco volta ao botão da falha.",
+      "medida": "ao abrir: document.activeElement === #titulo-detalhe é true; ao fechar: activeElement === falha-P0171 é true"
+    },
+    {
+      "dimensao": "acessibilidade",
+      "observacao": "O quadro que rola o histórico já era uma parada de teclado na base (o Chromium torna um scroller focável), mas sem nome acessível. No resultado é role=\"region\" com aria-label e tabindex=\"0\".",
+      "medida": "base: recebeFoco true, sem nome; resultado: nome \"Histórico desta leitura, tabela com rolagem horizontal\""
+    },
+    {
+      "dimensao": "acessibilidade",
+      "observacao": "Alvos de toque: na base os controles mediam 37 a 38px de altura; no resultado medem 44px (min-height 2.75rem), acima dos 24px do critério 2.5.8.",
+      "medida": "base 37–38px; resultado 44px"
+    },
+    {
+      "dimensao": "estados",
+      "observacao": "No cenário de erro a base mostrava \"Nenhuma falha registrada nesta leitura\" — uma afirmação sobre o veículo que a tela não tem como fazer, já que a leitura falhou. No resultado o texto passa a ser \"Não foi possível consultar as falhas nesta leitura.\" e, desconectado, \"Conecte o adaptador para consultar as falhas.\"",
+      "medida": "cenário erro: falhasVazio = \"Não foi possível consultar as falhas nesta leitura.\""
+    },
+    {
+      "dimensao": "estados",
+      "observacao": "Na base o estado vazio sempre dizia \"Inicie a leitura para ver os dados\", inclusive desconectado, quando o controle de leitura está indisponível. No resultado, desconectado, diz \"Conecte o adaptador para ver os dados desta leitura.\" e o botão indisponível ganha ao lado a razão em texto visível.",
+      "medida": "desconectado: estado-vazio = \"...Conecte o adaptador para ver os dados desta leitura.\"; dica-leitura visível"
+    },
+    {
+      "dimensao": "desempenho",
+      "observacao": "Nos quatro cenários o console não registrou nenhuma entrada e a rede registrou três pedidos, os três para 127.0.0.1:8194 (o HTML, o CSS e o JS da variante). Nenhum pedido externo, nenhuma fonte remota, nenhum CDN.",
+      "medida": "console: 0 entradas; rede: 3 pedidos locais, 0 externos"
+    },
+    {
+      "dimensao": "outro",
+      "observacao": "document.getAnimations() no cenário carregando devolve exatamente duas animações, ambas a barra indeterminada, propriedade translate, 1200ms, linear, dentro de @media (prefers-reduced-motion: no-preference). Nenhuma animação de opacidade em elemento cuja visibilidade a suíte comum mede.",
+      "medida": "2 animações, translate, 1200ms, linear"
+    },
+    {
+      "dimensao": "outro",
+      "observacao": "A hipótese de que display:block numa <table> destruiria a semântica não se confirmou neste navegador: a árvore de acessibilidade da base mostra table, rowgroup, row, columnheader, rowheader e cell normalmente. Não virou achado.",
+      "medida": "orca snapshot: table > rowgroup > row > columnheader/rowheader/cell"
+    }
+  ],
+  "julgamentos": [
+    {
+      "dimensao": "hierarquia",
+      "julgamento": "Na minha opinião a tela ficou com a ordem certa para quem é dono do carro e não mecânico: primeiro se o adaptador está conectado, depois os quatro números grandes, depois as falhas, e o seletor de cenário por último, marcado como instrumento.",
+      "porque": "A skill de layout manda o conteúdo mais importante perto do topo e diz para nunca enterrar o número que a pessoa veio ver. Na base, um controle que nem é do produto ficava acima da leitura do motor."
+    },
+    {
+      "dimensao": "adequação ao produto",
+      "julgamento": "Acho que foi acertado puxar o hue do acento e os raios do próprio css/app.css do OBD Livre em vez de inventar uma paleta nova, mesmo a tela do experimento sendo clara.",
+      "porque": "A skill orquestradora manda escrever cada correção no idioma do projeto, e a skill de cor manda reusar o sistema de cor que o projeto já tem. Ao mesmo tempo, manter as duas aparências evita descartar o ponto de partida claro do briefing."
+    },
+    {
+      "dimensao": "outro",
+      "julgamento": "Considero que não pintar Confirmada de vermelho e Pendente de âmbar foi a decisão certa, ainda que a skill de cor abra espaço para rampas de estado.",
+      "porque": "Cor de estado aqui seria lida como gravidade pelo dono do carro, e a seção 4 do briefing proíbe gravidade em escala. A tela não sabe qual falha é mais séria. O vermelho ficou só no erro da leitura, que é um fato sobre o adaptador."
+    },
+    {
+      "dimensao": "legibilidade",
+      "julgamento": "Mover o nome da grandeza do cabeçalho da tabela para a árvore de acessibilidade no estreito me parece uma troca honesta, mas é a decisão mais discutível do ensaio.",
+      "porque": "Resolve de verdade o pior achado (metade dos números sumia no celular) e não perde informação, porque os quatro nomes completos estão visíveis logo acima, em \"Leitura do motor\". Mas, vendo só a tabela a 390px, o cabeçalho fica em unidade pura: rpm, km/h, °C, V."
+    },
+    {
+      "dimensao": "acabamento",
+      "julgamento": "O raio de 27px no cartão é grande e pode parecer uma escolha estética forte; na minha leitura ele é consequência da regra, não de gosto.",
+      "porque": "A skill de acabamento dá a fórmula: raio de fora = raio de dentro + respiro + borda. Com 10px de raio interno (o --radius-sm do app) e 16px de respiro, o valor é 27px. Repetir 16px nas duas camadas é justamente o que ela aponta como erro."
+    },
+    {
+      "dimensao": "consistência",
+      "julgamento": "A skill é claramente uma ferramenta de revisão, e isso se nota no resultado: ela é muito forte para achar e ordenar problemas, e não diz nada sobre como esta tela deveria parecer.",
+      "porque": "Os 15 achados saíram quase todos de regra explícita com valor exato. Mas a composição — o que vira cartão, o tamanho do número, quanto respiro entre o quê — não vem da skill; ela só impõe limites (medida de linha, altura de linha por papel, escala de espaço, fórmula de raio) dentro dos quais a composição foi minha."
+    }
+  ],
+  "limitacoes": [
+    "O anel de foco renderizado não pôde ser verificado: document.hasFocus() é false na aba embutida do Orca, então nem :focus nem :focus-visible casam, mesmo com o elemento ativo e mesmo depois de Tab real. Verificado por código e por cálculo apenas.",
+    "A aparência clara não pôde ser emulada: a aba reporta prefers-color-scheme: dark e a CLI do Orca não expõe emulação de mídia. As 12 capturas entregues são da aparência ESCURA. A clara foi medida reaplicando os tokens em linha, mas não há captura dela.",
+    "prefers-reduced-motion e prefers-contrast não puderam ser emulados; os dois blocos existem e foram revisados no código, mas o comportamento renderizado sob a preferência está não verificado.",
+    "A revisão em câmera lenta que better-motion/slow-motion.md exige não rodou, porque a aba não pinta. Só foi possível enumerar document.getAnimations().",
+    "Nenhuma auditoria automatizada de acessibilidade (axe e afins) rodou: exigiria script externo em tempo de execução, proibido pela seção 7 do briefing.",
+    "O espelhamento RTL não foi testado. O código usa propriedades lógicas em tudo e não tem translateX, background-position nem posicionamento físico, mas não há caminho no experimento para renderizar a tela em dir=\"rtl\".",
+    "Nada foi testado com leitor de tela de verdade: regiões vivas, papéis e nomes acessíveis foram conferidos na árvore de acessibilidade do navegador, não ouvidos. A própria better-accessibility avisa que alerta inserido dinamicamente varia entre leitores.",
+    "A skill não traz script executável nem hook no SHA fixado, então não há runtime dela para ter rodado ou falhado: o que foi executado foi o fluxo descrito, aplicado por leitura, mais os comandos de verificação do próprio projeto.",
+    "A skill não cobre nada específico de diagnóstico veicular: não diz como apresentar código de falha, leitura ao vivo ou histórico curto para quem não é mecânico. As decisões de domínio vieram do briefing e de julgamento próprio, dentro das regras dela.",
+    "Houve uma passada de revisão, não duas: a revisão rodou sobre base/, os achados foram aplicados e a suíte funcional foi reexecutada, mas não houve uma segunda revisão completa do resultado. A exceção é o achado A15 (transição na troca de aparência), que apareceu durante a medição e foi corrigido na hora.",
+    "O meu próprio verificador de contraste media a borda de um controle contra o preenchimento dele mesmo em vez da superfície em volta; foi corrigido no meio do ensaio e as medições entregues já usam a superfície do pai.",
+    "As primeiras medições da base foram feitas na porta 8181, antes da instrução do coordenador. Todas as medições e evidências entregues foram refeitas na porta 8194, com a identidade dos três arquivos servidos provada por SHA-256 contra o disco."
+  ]
+}

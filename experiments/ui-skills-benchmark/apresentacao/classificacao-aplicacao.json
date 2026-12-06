@@ -1,0 +1,52 @@
+{
+  "descricao": "Como a ferramenta de cada letra foi de fato aplicada. Classificação declarada na coleta, com a evidência que a sustenta, para não misturar 'rodou um programa' com 'seguiu um texto' nem com 'só leu a documentação'.",
+  "gerado": "2026-12-06",
+  "niveis": {
+    "runtime-da-skill-executado": "A skill tem programa próprio (script ou binário) e ele rodou sobre esta tela. A saída do programa está nas evidências.",
+    "workflow-textual-aplicado": "A skill não tem runtime, ou o runtime não se aplica, e o conteúdo dela foi lido e aplicado ao trabalho. Não há saída de ferramenta porque não há ferramenta a executar.",
+    "documentacao-apenas-consultada": "A documentação foi lida mas não guiou o trabalho. Nenhuma letra está neste nível.",
+    "sem-ferramenta": "Controle: nenhuma skill de design foi usada."
+  },
+  "avisoDeComparacao": "Os níveis não são graus de qualidade e não formam escala. Uma skill de texto não é pior por não ter programa, e rodar um programa não garante resultado melhor. A distinção existe para que a comparação não some coisas diferentes.",
+  "letras": {
+    "A": {
+      "nivel": "runtime-da-skill-executado",
+      "ativacaoFormalPeloSkillTool": "não registrada pelo ensaio",
+      "evidencia": "10 comandos próprios da skill com resultado ok no manifesto (gate.mjs, start.mjs, consistency.mjs, copy-lint.mjs, perf.mjs, moments.mjs, deal.mjs, check.mjs); logs em coleta/A/evidencias/taste-skill/",
+      "ressalva": "O gate da skill terminou com 33 FAIL abertos (coleta/A/evidencias/taste-skill/gate.txt). As falhas cobram estruturas de landing page — hero ocupando a primeira tela, por exemplo — incompatíveis com o briefing de painel. O resultado não foi alterado para satisfazer o gate."
+    },
+    "B": {
+      "nivel": "workflow-textual-aplicado",
+      "ativacaoFormalPeloSkillTool": "não registrada pelo ensaio",
+      "evidencia": "O manifesto marca '(scripts próprios da skill)' como não executado, porque better-interface e as sete better-* são só Markdown. Os comandos com ok são a instalação da skill e os validadores comuns do experimento.",
+      "ressalva": "Três verificações que a própria skill pede ficaram como 'falhou' por limite de ambiente, não por falha da skill: reexecutar animações a 1/10 da velocidade, conferir o indicador de foco renderizado e emular prefers-color-scheme / prefers-reduced-motion / prefers-contrast."
+    },
+    "E": {
+      "nivel": "runtime-da-skill-executado",
+      "ativacaoFormalPeloSkillTool": "não registrada pelo ensaio",
+      "evidencia": "13 execuções de scripts/search.py e validate_data.py da skill com resultado ok, mais a suíte de testes da própria skill; saídas em coleta/E/evidencias/ui-ux-pro-max/",
+      "ressalva": "Dois pytest marcados como 'falhou' são da suíte interna da skill em condições específicas (5 arquivos que exigem a raiz do repositório; e o Python do sistema sem venv), não do trabalho na tela. A paleta gerada pela skill precisou de correção de pares de cor pelo executor."
+    },
+    "F": {
+      "nivel": "workflow-textual-aplicado",
+      "ativacaoFormalPeloSkillTool": "falhou — 'Unknown skill: frontend-design'",
+      "evidencia": "O commit fixado da skill traz só SKILL.md e LICENSE.txt: não há script, validador nem revisor para executar. A skill foi obtida por sparse-checkout no SHA fixado e seu conteúdo guiou o trabalho.",
+      "ressalva": "A falha de ativação está registrada e não deve ser escondida: o registro de skills do agente é carregado na abertura da sessão e a instalação isolada é posterior. Isso é diferente de 'não usou a skill' e diferente de 'executou um programa'. O ensaio também registra limitação tipográfica de Windows: as capturas usam Bahnschrift e Constantia, que existem no Windows 11; em macOS e Linux a tela cai na cadeia de reserva, e isso não foi verificado."
+    },
+    "G": {
+      "nivel": "sem-ferramenta",
+      "ativacaoFormalPeloSkillTool": "não se aplica",
+      "evidencia": "Controle. O manifesto traz ferramenta.tipo 'controle' e ferramenta.executada false, com zero scripts.",
+      "ressalva": "Único ensaio que conseguiu ler o esforço do ambiente (CLAUDE_EFFORT=high). Os outros cinco registram 'não informado pelo ambiente'."
+    },
+    "H": {
+      "nivel": "runtime-da-skill-executado",
+      "ativacaoFormalPeloSkillTool": "não registrada pelo ensaio",
+      "evidencia": "5 comandos do binário da skill com resultado ok (impeccable context, --help, critique-storage latest, shot, detect --json); saída em coleta/H/evidencias/impeccable-detect.json",
+      "ressalva": "O detector rodou chamado à mão. Os hooks da skill (impeccable hooks on) não foram ativados, e os subagentes dela (finish-reviewer, motion-reviewer, documenter, asset-producer) não foram executados. A cobertura da skill, portanto, foi parcial."
+    },
+    "C": { "nivel": "pendente", "ativacaoFormalPeloSkillTool": "pendente", "evidencia": "ensaio ainda em execução" },
+    "D": { "nivel": "pendente", "ativacaoFormalPeloSkillTool": "pendente", "evidencia": "ensaio ainda em execução" }
+  },
+  "aFazerQuandoChegaremCeD": "C (web-design-guidelines) e D (emil-design-eng) são skills sem runtime no SHA fixado: a expectativa é 'workflow-textual-aplicado'. Confirmar pelo manifesto de cada uma, e registrar a ativação formal pelo Skill tool exatamente como o ensaio reportar, inclusive se tiver falhado."
+}

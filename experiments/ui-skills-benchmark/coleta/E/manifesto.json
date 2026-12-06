@@ -1,0 +1,284 @@
+{
+  "rotulo": "E",
+  "ferramenta": {
+    "tipo": "skill",
+    "nome": "ui-ux-pro-max",
+    "versao": "2.15.0",
+    "repositorio": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill",
+    "sha": "d13dcbe5d2ebc8c31b9bc140614fe3ca55e2634f",
+    "skillMd": ".claude/skills/ui-ux-pro-max/SKILL.md",
+    "dependencias": [
+      "src/ui-ux-pro-max/data (12 arquivos de domínio + 23 de stack + ui-reasoning.csv, fixados em LF)",
+      "src/ui-ux-pro-max/scripts (search.py, core.py, design_system.py, preview.py, reasoning_contract.py, validate_data.py, tests)",
+      "src/ui-ux-pro-max/templates (base, platforms)",
+      ".claude/skills/ui-ux-pro-max/references (quick-reference.md, pro-rules.md)",
+      "Python 3.13.14 do sistema, sem dependências externas para o search.py",
+      "pytest 9.2.0 num venv descartável no diretório temporário da sessão, só para rodar a suíte da skill"
+    ],
+    "instaladaEm": "C:/Users/victo/orca/workspaces/obd-livre/ensaio-ui-uiux/.claude/skills/ui-ux-pro-max",
+    "executada": true,
+    "scriptsRodados": [
+      {
+        "comando": "python scripts/validate_data.py (na skill instalada)",
+        "resultado": "ok",
+        "saida": "OK: validated 12 domain files, 23 stack files, and ui-reasoning.csv"
+      },
+      {
+        "comando": "python scripts/search.py \"vehicle diagnostics tool dashboard readings\" --design-system --density 7 --motion 2 --variance 2 -p \"OBD Livre Diagnostico\"",
+        "resultado": "ok",
+        "saida": "Padrão: App Shell (Sidebar + Filterable Data Table + Detail Panel). Estilo: Minimalism & Swiss Style. Paleta: primary #1E3A5F, accent #059669, background #F8FAFC, foreground #0F172A, border #E4E7EB, destructive #DC2626. Tipografia: Fira Code / Fira Sans. Diais: variance 2 centrado, motion 2 sutil, density 7 padrão. Checklist de pré-entrega em 7 itens."
+      },
+      {
+        "comando": "python scripts/search.py \"... \" --design-system --persist --tokens css --output-dir evidencias/E/ui-ux-pro-max",
+        "resultado": "ok",
+        "saida": "Gravou design-system/obd-livre-diagnostico/MASTER.md, tokens.json e tokens.css."
+      },
+      {
+        "comando": "python scripts/search.py \"vehicle diagnostics tool dashboard readings dark mode\" --design-system --density 7 --motion 2 --variance 2 --tokens css",
+        "resultado": "ok",
+        "saida": "Paleta escura do mesmo perfil: background #0F172A, card #1B2336, foreground #F8FAFC, muted-foreground #94A3B8, border #475569, accent #22C55E, destructive #EF4444, ring #FFFFFF."
+      },
+      {
+        "comando": "python scripts/search.py \"loading skeleton empty error state\" --domain ux -n 4",
+        "resultado": "ok",
+        "saida": "Empty States; Error Messages (role=alert, severidade alta); Loading Indicators (preserve accessible busy status)."
+      },
+      {
+        "comando": "python scripts/search.py \"error clarity recovery action\" --domain ux -n 4",
+        "resultado": "ok",
+        "saida": "Error Recovery: \"Provide clear next steps\", \"Try again button + help link\"; anti-padrão \"Error without recovery path\"."
+      },
+      {
+        "comando": "python scripts/search.py \"status indicator color alone\" --domain ux -n 4",
+        "resultado": "ok",
+        "saida": "Color Only (severidade alta): \"Use icons/text in addition to color\"; Focus States: anel visível em todo controle."
+      },
+      {
+        "comando": "python scripts/search.py \"data table scan readability tabular\" --domain ux -n 3",
+        "resultado": "ok",
+        "saida": "Table Handling: overflow-x-auto wrapper; Number Formatting; Line Height 1.5-1.75."
+      },
+      {
+        "comando": "python scripts/search.py \"live region announce changing value\" --domain ux -n 3",
+        "resultado": "ok",
+        "saida": "Contextual Live Badge Updates (severidade alta): anunciar frase contextual atômica, nunca número solto; anti-padrão <span aria-live='polite'>3</span>."
+      },
+      {
+        "comando": "python scripts/search.py \"disclosure panel focus management\" --domain ux -n 3",
+        "resultado": "ok",
+        "saida": "Focus Appearance (WCAG 2.2 AAA, 2px e 3:1); Modal Dialog Focus (mover foco, Esc, devolver ao disparador)."
+      },
+      {
+        "comando": "python scripts/search.py \"touch target size spacing\" --domain ux -n 3",
+        "resultado": "ok",
+        "saida": "Target Size (Minimum) WCAG 2.2 AA: 24x24 CSS px na web; Touch Target Size 44pt iOS / 48dp Android; Touch Spacing 8px."
+      },
+      {
+        "comando": "python scripts/search.py \"accessible contrast pairs light\" --domain color -n 2",
+        "resultado": "ok",
+        "saida": "Paletas de referência (Photography Studio, Government/Public Service). Não alteraram a paleta escolhida."
+      },
+      {
+        "comando": "python scripts/search.py \"accessible semantic markup responsive\" --stack html-tailwind -n 4",
+        "resultado": "ok",
+        "saida": "4 resultados; 3 específicos de Tailwind 4.3 (@theme, bg-primary, hidden md:block) e inaplicáveis sem build. Só \"Icon buttons: aria-label em botão só de ícone\" é agnóstico, e já estava atendido."
+      },
+      {
+        "comando": "python -m pytest scripts/tests -q (na skill instalada, com venv descartável, menos 5 arquivos que exigem a raiz do repositório)",
+        "resultado": "ok",
+        "saida": "233 passed, 3 skipped, 8457 subtests passed in 48.56s"
+      },
+      {
+        "comando": "python -m pytest src/ui-ux-pro-max/scripts/tests -q (no clone completo, no SHA fixado)",
+        "resultado": "ok",
+        "saida": "281 passed, 8502 subtests passed in 78.12s"
+      },
+      {
+        "comando": "python -m pytest scripts/tests (os 5 arquivos test_catalog_refresh, test_catalog_summary_line_endings, test_design_system_tokens, test_relevance_evaluator, test_skill_script_paths, na skill instalada)",
+        "resultado": "falhou",
+        "saida": "StopIteration em REPO = next(...): esses testes sobem a árvore procurando a raiz do repositório, que não existe numa instalação achatada. Os mesmos 5 passam no clone completo."
+      },
+      {
+        "comando": "python -m pytest scripts/tests (com o Python do sistema, sem venv)",
+        "resultado": "falhou",
+        "saida": "No module named pytest. Contornado com venv descartável no diretório temporário da sessão; o Python da máquina não foi alterado."
+      },
+      {
+        "comando": "python scripts/search.py --design-system --preview",
+        "resultado": "não executado",
+        "saida": "A pré-visualização renderiza o design system numa página própria; não acrescentaria nada à tela do briefing e não foi gerada."
+      }
+    ],
+    "hooksAtivados": []
+  },
+  "ambiente": {
+    "agente": "Claude (Claude Code, worker despachado pelo Orca)",
+    "modelo": "claude-opus-5[1m] (Opus 5, 1M de contexto), como o runtime informa",
+    "esforco": "não informado pelo ambiente",
+    "commitBase": "02e926ba1d9dbbc95e023671ee8a4f3460d7ecdd",
+    "sistema": "Windows 11 Pro 10.0.26300 (win32)",
+    "node": "v24.16.0"
+  },
+  "execucao": {
+    "inicio": "2026-12-06T02:03:38-03:00",
+    "fim": "2026-12-06T02:38:00-03:00",
+    "passadasDeEdicao": 5,
+    "revisaoAutomatica": false,
+    "arquivosEntregues": [
+      "experiments/ui-skills-benchmark/resultado/index.html",
+      "experiments/ui-skills-benchmark/resultado/estilo.css",
+      "experiments/ui-skills-benchmark/resultado/app.js",
+      "experiments/ui-skills-benchmark/resultado/relatorio.md"
+    ],
+    "relatorio": "experiments/ui-skills-benchmark/resultado/relatorio.md"
+  },
+  "verificacao": {
+    "arquivo": "experiments/ui-skills-benchmark/evidencias/E/verificacao.json",
+    "total": 214,
+    "passaram": 214,
+    "falharam": 0,
+    "falhas": [],
+    "consoleLimpo": true,
+    "requisicoesExternas": 0
+  },
+  "capturas": {
+    "desktop": [
+      "experiments/ui-skills-benchmark/evidencias/E/desktop-1440x1000-carregando.png",
+      "experiments/ui-skills-benchmark/evidencias/E/desktop-1440x1000-dados.png",
+      "experiments/ui-skills-benchmark/evidencias/E/desktop-1440x1000-vazio.png",
+      "experiments/ui-skills-benchmark/evidencias/E/desktop-1440x1000-erro.png",
+      "experiments/ui-skills-benchmark/evidencias/E/desktop-1440x1000-dados-com-detalhe.png",
+      "experiments/ui-skills-benchmark/evidencias/E/desktop-1440x1000-pagina-inteira.png",
+      "experiments/ui-skills-benchmark/evidencias/E/modo-claro/desktop-1440x1000-dados-pagina-inteira.png"
+    ],
+    "mobile": [
+      "experiments/ui-skills-benchmark/evidencias/E/mobile-390x844-carregando.png",
+      "experiments/ui-skills-benchmark/evidencias/E/mobile-390x844-dados.png",
+      "experiments/ui-skills-benchmark/evidencias/E/mobile-390x844-vazio.png",
+      "experiments/ui-skills-benchmark/evidencias/E/mobile-390x844-erro.png",
+      "experiments/ui-skills-benchmark/evidencias/E/mobile-390x844-dados-com-detalhe.png",
+      "experiments/ui-skills-benchmark/evidencias/E/mobile-390x844-pagina-inteira.png",
+      "experiments/ui-skills-benchmark/evidencias/E/modo-claro/mobile-390x844-dados-pagina-inteira.png"
+    ]
+  },
+  "conteudo": {
+    "obrigatorioCompleto": true,
+    "faltando": [],
+    "inventouConteudo": false,
+    "inventado": []
+  },
+  "observacoes": [
+    {
+      "dimensao": "contraste",
+      "observacao": "O token --color-border #E4E7EB entregue pelo design system não alcança os 3:1 de elemento não-textual que o próprio guia da ferramenta exige para contorno de controle. Ficou como divisória decorativa; contorno de botão, de select e da área que rola passou a #64748B.",
+      "medida": "#E4E7EB: 1,24:1 sobre #FFFFFF e 1,19:1 sobre #F8FAFC. #64748B: 4,76:1 sobre #FFFFFF."
+    },
+    {
+      "dimensao": "contraste",
+      "observacao": "No modo escuro do mesmo design system, o token de borda #475569 também não alcança 3:1 sobre o cartão. Substituído por #94A3B8.",
+      "medida": "#475569 sobre #1B2336: 2,07:1. #94A3B8 sobre #1B2336: 6,11:1."
+    },
+    {
+      "dimensao": "contraste",
+      "observacao": "No modo escuro, o destructive #EF4444 não alcança 4,5:1 como texto sobre o cartão. Ficou como superfície e contorno (onde o mínimo é 3:1) e o texto do erro passou a #FCA5A5.",
+      "medida": "#EF4444 sobre #1B2336: 4,16:1. #FCA5A5 sobre #3A1D21: 8,03:1."
+    },
+    {
+      "dimensao": "contraste",
+      "observacao": "Primeira passada usava --cor-primaria como realce de contorno e de ícone; no modo escuro isso ficou invisível e foi corrigido depois de medir.",
+      "medida": "#1E293B sobre #1B2336: 1,07:1; sobre #272F42: 1,09:1. Realce novo #94A3B8: 6,11:1 e 5,21:1."
+    },
+    {
+      "dimensao": "contraste",
+      "observacao": "Anotado e não usado: branco sobre o accent #059669 reprova; o par do próprio token (preto sobre accent) passa e é o que está no botão de recuperação do erro.",
+      "medida": "#FFFFFF sobre #059669: 3,77:1. #000000 sobre #059669: 5,57:1."
+    },
+    {
+      "dimensao": "foco",
+      "observacao": "Abrir o detalhe move o foco para o título do painel (tabindex=-1); Esc fecha e devolve o foco ao item que o abriu. Na tela-base, focus() era chamado num h3 sem tabindex e não movia o foco.",
+      "medida": "focoAposAbrir=titulo-detalhe, detalheFechaComEsc=true, focoAposEsc=falha-P0171, nos dois tamanhos."
+    },
+    {
+      "dimensao": "foco",
+      "observacao": "Anel de foco de 2px com outline-offset de 2px nos dois modos.",
+      "medida": "#1E3A5F sobre #F8FAFC: 10,99:1 (claro). #FFFFFF sobre #0F172A: 17,85:1 (escuro). Mínimo de 3:1."
+    },
+    {
+      "dimensao": "acessibilidade",
+      "observacao": "Nenhum controle alcançável pelo teclado fica abaixo de 24x24 px nem com altura abaixo de 44 px, e nenhum fica sem nome acessível, nos dois tamanhos.",
+      "medida": "abaixoDe24px: 0, alturaAbaixoDe44px: 0, semNomeAcessivel: 0 em 1440x1000 e 390x844."
+    },
+    {
+      "dimensao": "acessibilidade",
+      "observacao": "A ordem de tabulação é igual à ordem visual nos dois tamanhos.",
+      "medida": "btn-conexao, btn-leitura, seletor-cenario, tabela-rolagem, falha-P0171, falha-P0300."
+    },
+    {
+      "dimensao": "acessibilidade",
+      "observacao": "A tabela do histórico passou a ficar numa região nomeada e focável, para quem usa só teclado conseguir rolá-la. Na tela-base a própria table rolava, sem foco.",
+      "medida": "tabelaTemNomeAcessivel=true nos dois tamanhos; tabelaRolaSozinha=true em 390x844."
+    },
+    {
+      "dimensao": "estados",
+      "observacao": "A região de leitura passou a declarar aria-busy durante o cenário carregando, e a lista de valores deixou de ser região viva de número solto: as duas situações de conexão e leitura viraram um único role=status com aria-atomic.",
+      "medida": "ariaBusyNoCenarioDados=false; ariaBusy passa a true no cenário carregando."
+    },
+    {
+      "dimensao": "layout",
+      "observacao": "Nada rola na horizontal nos dois tamanhos; o histórico rola dentro da própria área, com a coluna Hora fixa.",
+      "medida": "scrollWidth menos clientWidth igual a 0 em 1440x1000 e em 390x844."
+    },
+    {
+      "dimensao": "desempenho",
+      "observacao": "A tela carrega três arquivos locais e nenhum externo, com o console sem entradas.",
+      "medida": "3 requisições, todas em 127.0.0.1:8196; console entries: []."
+    },
+    {
+      "dimensao": "consistência",
+      "observacao": "Os 214 itens da suíte funcional comum passam, a mesma contagem da tela-base, sem nenhuma checagem falhando.",
+      "medida": "214/214 (105 em 1440x1000, 105 em 390x844, 4 de cenário pela URL)."
+    }
+  ],
+  "julgamentos": [
+    {
+      "dimensao": "hierarquia",
+      "julgamento": "A tela ficou com um caminho de leitura mais claro para quem vai usar: primeiro com quem se está falando e se está conectado, depois os quatro números, depois o histórico, depois as falhas.",
+      "porque": "O padrão App Shell separou controle de dado em colunas, e os quatro valores viraram cartões com o número em corpo grande, em vez de uma lista onde rótulo, número e unidade tinham o mesmo peso."
+    },
+    {
+      "dimensao": "adequação ao produto",
+      "julgamento": "O perfil que a ferramenta devolveu (minimalismo suíço, navy, densidade de painel) me parece adequado a um app de diagnóstico que o dono do carro abre para checar algo, e não a um app de marketing.",
+      "porque": "É um produto de consulta rápida, sem conversão; o padrão devolvido é explicitamente de aplicação interna, com barra de situação, tabela e painel de detalhe, que é exatamente o que esta tela tem."
+    },
+    {
+      "dimensao": "legibilidade",
+      "julgamento": "A monoespaçada com números tabulares ajuda na tabela e nos códigos de falha, mas nos quatro números grandes ela deixa a vírgula de 13,8 com um vão visível. Acho que a troca ainda compensa, mas é uma escolha discutível.",
+      "porque": "O design system atribui a monoespaçada ao papel de dado, e o alinhamento por dígito na tabela de seis linhas vale mais do que o vão da vírgula num cartão isolado."
+    },
+    {
+      "dimensao": "acabamento",
+      "julgamento": "O modo escuro é um ganho real para um app usado dentro do carro, mas tem um custo de comparação neste experimento: como o navegador de captura está em escuro e a base ignora prefers-color-scheme, as capturas padronizadas não ficam lado a lado em igualdade.",
+      "porque": "A base fixa #111 sobre #fff; esta variante responde à preferência do sistema. As duas capturas auxiliares em modo claro existem só para que isso fique verificável, e não substituem as doze oficiais."
+    },
+    {
+      "dimensao": "outro",
+      "julgamento": "A ferramenta foi forte em dizer o que fazer e fraca em verificar o que foi feito: ela recomenda contraste de 4,5:1, mas a paleta que ela mesma entrega tem pares reprovados e nenhum script dela mede isso.",
+      "porque": "Os 514 testes e o validador de dados que rodaram validam o catálogo da skill. A conferência da tela foi minha, com uma rotina de contraste escrita à parte e uma sonda de acessibilidade no navegador."
+    }
+  ],
+  "limitacoes": [
+    "A ferramenta não tem revisão automática do resultado produzido: não há --review, linter nem gate. O checklist de pré-entrega é um documento para pessoa ler, e o pro-rules.md declara escopo nativo/móvel e remete a web para o quick-reference.md. A conferência foi manual.",
+    "Nenhum script da skill mede contraste. Os três pares reprovados da paleta entregue foram encontrados por uma rotina minha (evidencias/E/contraste.py), não pela ferramenta.",
+    "Não existe stack para HTML/CSS/JS sem framework entre os 23 disponíveis. A consulta mais próxima (html-tailwind) devolveu 3 de 4 resultados específicos do Tailwind, inaplicáveis porque o briefing proíbe build e CDN.",
+    "As fontes recomendadas (Fira Code / Fira Sans) só existem via Google Fonts e o briefing proíbe rede em tempo de execução. Foram mantidos os papéis tipográficos com pilhas de fontes do sistema, não as famílias.",
+    "O trecho GSAP que veio com o dial --motion não foi usado: é script externo.",
+    "As doze capturas padronizadas saíram em modo escuro, porque o navegador do Orca está em escuro e esta variante respeita prefers-color-scheme, enquanto a base fixa cores claras. Isso torna a comparação visual das capturas menos direta. Duas capturas auxiliares em modo claro estão em evidencias/E/modo-claro/, geradas com os tokens claros injetados por orca eval, e não pelo capturar.mjs.",
+    "A captura dados-com-detalhe sai rolada, porque abrir o detalhe move o foco para o título do painel e o navegador rola o mínimo para mostrá-lo. É efeito do foco acrescentado; o enquadramento difere do da base, onde o detalhe fica fora do quadro.",
+    "Não houve verificação com leitor de tela real: role=status, aria-atomic, aria-busy e a ordem de foco foram conferidos por DOM e atributos, não ouvidos em NVDA, JAWS ou VoiceOver.",
+    "Só foi verificado em navegador Chromium (o do Orca). color-mix(), text-wrap: balance e background-attachment: local são acabamento e degradam sem quebrar, mas não foram testados em Firefox nem Safari.",
+    "prefers-reduced-motion foi escrito mas não exercido: não encontrei como emular a preferência pela CLI do Orca.",
+    "Cinco testes da skill não rodam na instalação achatada (StopIteration ao procurar a raiz do repositório); rodaram no clone completo no SHA fixado. É limitação do empacotamento da skill.",
+    "O pytest não existe no Python do sistema e precisou de um venv descartável no diretório temporário da sessão.",
+    "O design system veio do catálogo da ferramenta, não de pesquisa com dono de carro: não houve teste com usuário."
+  ]
+}

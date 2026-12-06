@@ -3,3 +3,6 @@ comparacao-cega/mapa-cego.json
 
 # Anotações de avaliação, que são pessoais de quem avalia.
 comparacao-cega/anotacoes-*.json
+
+# Pacote derivado: regenerado por apresentacao/scripts/gerar-apresentacao.mjs.
+apresentacao/pacote-cego/

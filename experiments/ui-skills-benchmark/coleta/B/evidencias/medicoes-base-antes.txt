@@ -1,0 +1,153 @@
+﻿==========================================================
+ Medições da tela-base (o 'antes' citado pela revisão)
+ Servidor: http://127.0.0.1:8194/base/index.html
+ base/ não foi alterada por este ensaio.
+ Gerado em: 2026-12-06T02:19:29.8276198-03:00
+==========================================================
+
+=== base, 1440x1000 ===
+== PARES DE TEXTO (reprovados primeiro) ==
+ok     9.74:1 (min 4.5) #444444 on #ffffff (body) 14px/400 lh=21px | p "O cenário também pode ser aberto direto pelo endereço, com ?"
+ok     9.74:1 (min 4.5) #444444 on #ffffff (body) 15px/400 lh=22.5px | code "?cenario=carregando"
+ok    16.87:1 (min 4.5) #111111 on #f2f2f2 (button[btn-conexao]) 16px/400 lh=24px | button[btn-conexao] "Desconectar"
+ok    16.87:1 (min 4.5) #111111 on #f2f2f2 (button[falha-P0171]) 16px/700 lh=24px | strong "P0171"
+ok    17.63:1 (min 4.5) #111111 on #f7f7f7 (p[aviso-demo]) 16px/400 lh=24px | p[aviso-demo] "Dados de demonstração. Nenhum veículo está conectado."
+ok    18.88:1 (min 3) #111111 on #ffffff (body) 24px/700 lh=36px | h1 "Diagnóstico do veículo"
+ok    18.88:1 (min 4.5) #111111 on #ffffff (body) 18px/700 lh=27px | h2 "Conexão"
+ok    18.88:1 (min 4.5) #111111 on #ffffff (body) 16px/700 lh=24px | dt "Veículo"
+ok    18.88:1 (min 4.5) #111111 on #ffffff (body) 16px/400 lh=24px | dd[veiculo] "Chevrolet Onix 2020 · 1.0 Turbo Flex"
+
+== BORDAS / 1.4.11 (3:1) ==
+FALHA  1.36:1 borda #dddddd (1px) sobre #ffffff | th
+ok    5.74:1 borda #666666 (1px) sobre #ffffff | p[aviso-demo]
+
+== FOCAVEIS ==
+vis  109x 38          button[btn-conexao] "Desconectar" outline=none 3px rgb(17, 17, 17) off:0px
+vis  117x 38          button[btn-leitura] "Pausar leitura" outline=none 3px rgb(17, 17, 17) off:0px
+vis  170x 37          select[seletor-cenario] "Carregando Dados disponíveis Vazio Erro" outline=none 3px rgb(17, 17, 17) off:0px
+---    0x  0          button[btn-recuperar] "Tentar de novo" outline=none 3px rgb(17, 17, 17) off:0px
+vis  856x 38          button[falha-P0171] "P0171 Mistura muito pobre no banco 1 Confirmada" outline=none 3px rgb(17, 17, 17) off:0px
+vis  856x 38          button[falha-P0300] "P0300 Falha de combustão em cilindro não identificado Penden" outline=none 3px rgb(17, 17, 17) off:0px
+---    0x  0          button[btn-fechar-detalhe] "Fechar detalhes" outline=none 3px rgb(17, 17, 17) off:0px
+
+== LAYOUT ==
+clientWidth=1425 scrollWidth=1425 scrollHeight=1541 temaEscuro=true movimentoReduzido=false ponteiro=fino
+estourando: []
+
+== MEDIDA (line length) ==
+aviso-demo: 53 chars em 884px @16px ~= 111ch
+p: 138 chars em 874px @14px ~= 125ch
+p: 160 chars em 900px @14px ~= 129ch
+
+== CONSOLE ==
+{"entries":[],"truncated":false}
+
+== REDE (hosts) ==
+{"entries":[{"url":"http://127.0.0.1:8194/base/index.html?cenario=dados","method":"GET","status":200,"mimeType":"text/html","timestamp":1796534375391},{"url":"http://127.0.0.1:8194/base/estilo.css","method":"GET","status":200,"mimeType":"text/css","timestamp":1796534375391},{"url":"http://127.0.0.1:8194/base/app.js","method":"GET","status":200,"mimeType":"text/javascript","timestamp":1796534375391}],"truncated":false}
+
+=== base, 390x844 ===
+== PARES DE TEXTO (reprovados primeiro) ==
+ok     9.74:1 (min 4.5) #444444 on #ffffff (body) 14px/400 lh=21px | p "O cenário também pode ser aberto direto pelo endereço, com ?"
+ok     9.74:1 (min 4.5) #444444 on #ffffff (body) 15px/400 lh=22.5px | code "?cenario=carregando"
+ok    16.87:1 (min 4.5) #111111 on #f2f2f2 (button[btn-conexao]) 16px/400 lh=24px | button[btn-conexao] "Desconectar"
+ok    16.87:1 (min 4.5) #111111 on #f2f2f2 (button[falha-P0171]) 16px/700 lh=24px | strong "P0171"
+ok    17.63:1 (min 4.5) #111111 on #f7f7f7 (p[aviso-demo]) 16px/400 lh=24px | p[aviso-demo] "Dados de demonstração. Nenhum veículo está conectado."
+ok    18.88:1 (min 3) #111111 on #ffffff (body) 24px/700 lh=36px | h1 "Diagnóstico do veículo"
+ok    18.88:1 (min 4.5) #111111 on #ffffff (body) 18px/700 lh=27px | h2 "Conexão"
+ok    18.88:1 (min 4.5) #111111 on #ffffff (body) 16px/700 lh=24px | dt "Veículo"
+ok    18.88:1 (min 4.5) #111111 on #ffffff (body) 16px/400 lh=24px | dd[veiculo] "Chevrolet Onix 2020 · 1.0 Turbo Flex"
+
+== BORDAS / 1.4.11 (3:1) ==
+FALHA  1.36:1 borda #dddddd (1px) sobre #ffffff | th
+ok    5.74:1 borda #666666 (1px) sobre #ffffff | p[aviso-demo]
+
+== FOCAVEIS ==
+vis  109x 38          button[btn-conexao] "Desconectar" outline=none 3px rgb(17, 17, 17) off:0px
+vis  117x 38          button[btn-leitura] "Pausar leitura" outline=none 3px rgb(17, 17, 17) off:0px
+vis  170x 37          select[seletor-cenario] "Carregando Dados disponíveis Vazio Erro" outline=none 3px rgb(17, 17, 17) off:0px
+---    0x  0          button[btn-recuperar] "Tentar de novo" outline=none 3px rgb(17, 17, 17) off:0px
+vis  314x 62          button[falha-P0171] "P0171 Mistura muito pobre no banco 1 Confirmada" outline=none 3px rgb(17, 17, 17) off:0px
+vis  314x 62          button[falha-P0300] "P0300 Falha de combustão em cilindro não identificado Penden" outline=none 3px rgb(17, 17, 17) off:0px
+---    0x  0          button[btn-fechar-detalhe] "Fechar detalhes" outline=none 3px rgb(17, 17, 17) off:0px
+
+== LAYOUT ==
+clientWidth=390 scrollWidth=390 scrollHeight=1726 temaEscuro=true movimentoReduzido=false ponteiro=grosso
+estourando: ["caption L=29 R=632","thead L=30 R=631","tr L=30 R=631","th L=391 R=536","th L=536 R=631","tbody L=30 R=631","historico-linha L=30 R=631","td L=391 R=536","td L=536 R=631","historico-linha L=30 R=631","td L=391 R=536","td L=536 R=631","historico-linha L=30 R=631","td L=391 R=536","td L=536 R=631","historico-linha L=30 R=631","td L=391 R=536","td L=536 R=631","historico-linha L=30 R=631","td L=391 R=536","td L=536 R=631","historico-linha L=30 R=631","td L=391 R=536","td L=536 R=631"]
+
+== MEDIDA (line length) ==
+aviso-demo: 53 chars em 342px @16px ~= 43ch
+p: 138 chars em 332px @14px ~= 47ch
+p: 160 chars em 358px @14px ~= 51ch
+
+== CONSOLE ==
+{"entries":[],"truncated":false}
+
+== REDE (hosts) ==
+{"entries":[{"url":"http://127.0.0.1:8194/base/index.html?cenario=dados","method":"GET","status":200,"mimeType":"text/html","timestamp":1796534386545},{"url":"http://127.0.0.1:8194/base/estilo.css","method":"GET","status":200,"mimeType":"text/css","timestamp":1796534386545},{"url":"http://127.0.0.1:8194/base/app.js","method":"GET","status":200,"mimeType":"text/javascript","timestamp":1796534386545}],"truncated":false}
+
+=== base, rolagem do histórico e foco em 390 ===
+{
+  "paradas": [
+    {
+      "q": "btn-conexao",
+      "focado": true,
+      "outlineStyle": "none",
+      "outlineWidth": "3px",
+      "outlineColor": "rgb(17, 17, 17)",
+      "outlineOffset": "0px",
+      "boxShadow": "none",
+      "fundoControle": "rgb(242, 242, 242)"
+    },
+    {
+      "q": "btn-leitura",
+      "focado": true,
+      "outlineStyle": "none",
+      "outlineWidth": "3px",
+      "outlineColor": "rgb(17, 17, 17)",
+      "outlineOffset": "0px",
+      "boxShadow": "none",
+      "fundoControle": "rgb(242, 242, 242)"
+    },
+    {
+      "q": "seletor-cenario",
+      "focado": true,
+      "outlineStyle": "none",
+      "outlineWidth": "3px",
+      "outlineColor": "rgb(17, 17, 17)",
+      "outlineOffset": "0px",
+      "boxShadow": "none",
+      "fundoControle": "rgb(242, 242, 242)"
+    },
+    {
+      "q": "falha-P0171",
+      "focado": true,
+      "outlineStyle": "none",
+      "outlineWidth": "3px",
+      "outlineColor": "rgb(17, 17, 17)",
+      "outlineOffset": "0px",
+      "boxShadow": "none",
+      "fundoControle": "rgb(242, 242, 242)"
+    },
+    {
+      "q": "falha-P0300",
+      "focado": true,
+      "outlineStyle": "none",
+      "outlineWidth": "3px",
+      "outlineColor": "rgb(17, 17, 17)",
+      "outlineOffset": "0px",
+      "boxShadow": "none",
+      "fundoControle": "rgb(242, 242, 242)"
+    }
+  ],
+  "anel": null,
+  "tabela": {
+    "tag": "table",
+    "display": "block",
+    "overflowX": "auto",
+    "tabindex": null,
+    "scrollWidth": 603,
+    "clientWidth": 332,
+    "rolaMais": 271,
+    "recebeFoco": true
+  }
+}

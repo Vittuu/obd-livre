@@ -1,0 +1,43 @@
+{
+  "letra": "A",
+  "origem": {
+    "workspace": "ensaio-ui-taste",
+    "caminho": "C:\\Users\\victo\\orca\\workspaces\\obd-livre\\ensaio-ui-taste",
+    "commit": "8f7acd5386ea0ab116f7e3ec98c02f6939fe1e43",
+    "assunto": "Ensaio A de interface: tela de diagnóstico com a Taste Skill",
+    "dataCommit": "2026-12-06T02:33:08-03:00"
+  },
+  "commitBase": "02e926ba1d9dbbc95e023671ee8a4f3460d7ecdd",
+  "exportadoEm": "2026-12-06T05:49:12.217Z",
+  "aviso": "Cópia exportada só para apresentação. Não editar: a árvore do ensaio é a fonte de verdade.",
+  "implementacao": {
+    "app.js": "93fe388084cd4a3f7df8836bfbdfa343fc02690bf3eac14787c438ff94cca982",
+    "estilo.css": "565c017b22fd031fbf4145951dc21989f433fce806d6a5c6c60d90b31d76927c",
+    "fontes/host-grotesk-latin-var.woff2": "ce9c9db8a488852eb7e4a52f51fd8ce0c93ef61a8d3bfa054b509ec92958dcfe",
+    "fontes/jetbrains-mono-latin-var.woff2": "83c005d49d8a6a50474c73a5a36ac0468076e9c4a29da7bdb14995d80560a5be",
+    "index.html": "74672712aa46801d22c2f117715fd0bc561811c27f5b19a2546dab72fe831001"
+  },
+  "evidencias": {
+    "desktop-1440x1000-carregando.png": "990722c50ef114921933c8c0c148e02afd9d781e463cfc00fcf4bed7d18fa144",
+    "desktop-1440x1000-dados-com-detalhe.png": "6dd5f452b7b33b5291a2cffeda689712621df22d6dbc2765e08af8ee409b482a",
+    "desktop-1440x1000-dados.png": "41c89803a0aed95177c2526673d18d0a892ec56771b685543735b003d1435c65",
+    "desktop-1440x1000-erro.png": "6053134b387889fb6fdf99468c457e3d45c841f8b5fdc34afb4f605d02c66ad0",
+    "desktop-1440x1000-pagina-inteira.png": "59f91874c37c94d6f1693b985e129637bf6987fbdf100c1b18e4c4a824a45f62",
+    "desktop-1440x1000-vazio.png": "c28bbafd98428b35cc9784e4a58c97ade11bbaa840efc465be8b2e50f1869405",
+    "mobile-390x844-carregando.png": "5925589a8f3adf4a982abd3c5096f00179414a6ad57917a9764d8c2b14dcebae",
+    "mobile-390x844-dados-com-detalhe.png": "00cba9af4f06ae644df681e25627503cdd5962f721c6cc4b86bdea017fe95ca1",
+    "mobile-390x844-dados.png": "29841ff4a8af08a230f144c155cbaff8b54d6173d50acf93592455d614545ed2",
+    "mobile-390x844-erro.png": "bf36a82c351da84b0c165a0b6fba83b5dcb9de03f6371330b4a5ee1f0572c1f8",
+    "mobile-390x844-pagina-inteira.png": "03e3938f5fda1d7d407daf44c1dc0f26692e99195d7e1a175cc4b9e1b4b6e122",
+    "mobile-390x844-vazio.png": "43fc9a43aa11c47b794f85403b2f974e18e65d9604f145491d33d838079104b0",
+    "taste-skill/build.json": "8545e9cde9790fe56799e17574711aa51ada56fc625d48802b42cb1327568faf",
+    "taste-skill/consistency-report.json": "9b147cdd575c806e5e773a3b77d60e6206f9acbc8b96979f3d73cc445a0e4a76",
+    "taste-skill/consistency-resumo.txt": "9ea8d4f80021efc35cacd59dde8e423901b86871f241788ea9116f4c281eb5a4",
+    "taste-skill/copy-lint.txt": "48edb3dcadfa2c0ff3b2790eedeee3b9829b739a3f7a7a770bbb7e558bb3c511",
+    "taste-skill/gate.json": "9b6301b9e4f808c30ca41e367a3dff57b5ef021c8deedb96857ec223a806123e",
+    "taste-skill/gate.txt": "8f0d09e0a10faac96933a18f60a9f4859a381d0bebf6178616325805d7e3ff6c",
+    "taste-skill/layout-check.txt": "bd8eaf562dfbb25263da0cf283593fa0f6a20fea56afdc7ee9091c8065cafc90",
+    "taste-skill/perf.txt": "876d260e181b018c0991edcc00919262e33ec32b09c889ad4eba4a5d3e955a05",
+    "verificacao.json": "0aaff0a0a6c7fe7e13af37e6f6f26baeb616e90eb7d7c8028c5fd233b6f1c391"
+  }
+}

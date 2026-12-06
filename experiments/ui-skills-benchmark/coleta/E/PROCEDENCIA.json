@@ -1,0 +1,42 @@
+{
+  "letra": "E",
+  "origem": {
+    "workspace": "ensaio-ui-uiux",
+    "caminho": "C:\\Users\\victo\\orca\\workspaces\\obd-livre\\ensaio-ui-uiux",
+    "commit": "ae324d6898069e2a34b30873c7f9e73b967d1857",
+    "assunto": "Ensaio E: tela de diagnóstico refeita com o UI/UX Pro Max",
+    "dataCommit": "2026-12-06T02:38:19-03:00"
+  },
+  "commitBase": "02e926ba1d9dbbc95e023671ee8a4f3460d7ecdd",
+  "exportadoEm": "2026-12-06T05:49:16.598Z",
+  "aviso": "Cópia exportada só para apresentação. Não editar: a árvore do ensaio é a fonte de verdade.",
+  "implementacao": {
+    "app.js": "7f4df2d7ec116268dda3a537f9a8afdbfc177e360a95c16774770bcaab9f5447",
+    "estilo.css": "d11fccdcccd94612843db477f54b3276a7bfac046a11bead9d843f512fb073c9",
+    "index.html": "ba3d8a3eb18968400d1482ed50372b104d0748a1d54844bf87aef22518438afc"
+  },
+  "evidencias": {
+    "contraste.py": "14ec1403d9b8eefac896acd248e07b0f183074a35d4e97049a0bd4a3047dcd96",
+    "contraste.txt": "bc9f22b3ea1c002a2d826ebd0817bd845f27912f21560a98bba4ea820f613592",
+    "desktop-1440x1000-carregando.png": "9e6b2f09f5b17e0c53546133274f84bf18e7003ea8943fc95ae4fceafc02f32d",
+    "desktop-1440x1000-dados-com-detalhe.png": "6e58f1b85d71443a54e789d91b167b399dc62468a158b21211149452d9a3cf6e",
+    "desktop-1440x1000-dados.png": "c4eb4e2dff2521fd90974d4f196cf980c27c4246b8f15fc09b60b18ade1f2872",
+    "desktop-1440x1000-erro.png": "cecbc3cb939305e9dc7a2f13fa2be8d52276d319e9861794cc93a93cb85ad274",
+    "desktop-1440x1000-pagina-inteira.png": "6687263de1342652c536ed4151f4ed1c2faa8d72d6560b0060b3578c876dbf2e",
+    "desktop-1440x1000-vazio.png": "fb549d546f35c4024a8ec9995c9f24d605223f4973eca567b1104381927ad7b0",
+    "mobile-390x844-carregando.png": "f6624019f37b38634ec5a20209810e7fce9810809e128cecd8e66e7d484d79e0",
+    "mobile-390x844-dados-com-detalhe.png": "80f2398f67e79ec1a169adcf8be6a50c425df2542ee92a1f0c2e761a2f3c0070",
+    "mobile-390x844-dados.png": "3e66a9e54972f4dc24ee35dccad9067b0a46fda55f8111aeed46164444a212cd",
+    "mobile-390x844-erro.png": "0b14d59a9ae176e5f0932dd451e9e21c049f0798bd2328059fcabfef17ae13c9",
+    "mobile-390x844-pagina-inteira.png": "fee29bee393c0c9588498e25fe116c319a315b6712936f16c7758fdf5cb2a135",
+    "mobile-390x844-vazio.png": "8faf2d83b59356c55c0f71913cc9c2b65729110ad80af3e17fe0e3bcd166cdb4",
+    "modo-claro/desktop-1440x1000-dados-pagina-inteira.png": "2ec10a6b5bf8ac9544f16e3d66e92019eba43e9f30335509034ca39d75bd06b2",
+    "modo-claro/mobile-390x844-dados-pagina-inteira.png": "db3af57da049961323f407a6cbb8687b379aaecc920cabd8cae66dc176589e3c",
+    "sonda-acessibilidade.js": "b34d86cc8578932a91063b289bb3a57d203dbed3508aaa5ce5bfc3aaa2518217",
+    "sonda-acessibilidade.json": "33e483ffc86a8c14a03735a29c31e5a511de2efd99c8f0bb01fe3aa38d945430",
+    "ui-ux-pro-max/design-system/obd-livre-diagnostico/MASTER.md": "23738328b1180c8dfb817bc81a359a58dc75634b7ab0c804af1ce619736a6d3a",
+    "ui-ux-pro-max/design-system/obd-livre-diagnostico/tokens.css": "117d241f28399f4bc3ab6a05e6b649e89f1b7221b0eecef33b9eaf5fca8c95f9",
+    "ui-ux-pro-max/design-system/obd-livre-diagnostico/tokens.json": "f6b4505a108521c4ebbd5353af14a9160b79730d1be00c39f194bc04b5b4fd06",
+    "verificacao.json": "1acacb04cf5700c11e0ac64a4e14ecfc9d8ad364a5851673934e31280705d3af"
+  }
+}

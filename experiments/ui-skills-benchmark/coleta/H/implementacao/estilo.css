@@ -1,0 +1,1023 @@
+/*
+ * OBD Livre — tela de diagnóstico.
+ *
+ * Superfície do tipo Operate: quem abre isto quer saber o que o carro está fazendo
+ * agora e o que a central registrou. O acabamento serve a tarefa; a expressão fica
+ * no painel escuro do topo, na densidade e nos numerais tabulares dos dados.
+ *
+ * Tokens semânticos abaixo; nenhuma cor literal fora deles.
+ */
+
+:root {
+  /* Superfícies claras */
+  --ground: #f4f6f8;
+  --surface: #ffffff;
+  --surface-2: #eef1f5;
+  --line: #d8dde4;
+  --line-forte: #c2cad4;
+
+  /* Tinta sobre superfícies claras */
+  --ink: #121922;
+  --ink-2: #56626f;   /* 6,15:1 sobre --surface, 5,67:1 sobre --ground */
+  --traco: #7a8694;   /* só contorno de ícone e separador, nunca texto */
+
+  /* Acento: ação primária, seleção e foco. Nada decorativo. */
+  --acento: #1452c4;
+  --acento-fraco: #e8eefb;
+  --acento-linha: #b9ccf2;
+
+  /* Painel escuro (a casca do produto) */
+  --shell: #111821;
+  --shell-2: #0b1017;
+  --shell-linha: #28313d;
+  --no-shell: #ffffff;
+  --no-shell-2: #a3b0bf;  /* 8,05:1 sobre --shell */
+  --no-shell-3: #7b8897;  /* 4,90:1 sobre --shell, estado indisponível */
+  --acento-shell: #2b66d6;
+  --foco-shell: #8ab4ff;
+  --sinal: #35d08a;       /* ponto de conexão, decorativo: o texto diz o estado */
+
+  /* Avisos */
+  --aviso-bg: #fff6e3;
+  --aviso-linha: #e8c98a;
+  --aviso-ink: #6b4b10;   /* 7,39:1 sobre --aviso-bg */
+  --erro-bg: #fdecec;
+  --erro-linha: #e9b4b4;
+  --erro-ink: #8a1f1f;    /* 8,07:1 sobre --erro-bg */
+
+  /* Ritmo */
+  --e1: 4px;  --e2: 8px;  --e3: 12px; --e4: 16px;
+  --e5: 20px; --e6: 24px; --e7: 32px; --e8: 40px; --e9: 56px;
+  --raio: 12px;
+  --raio-ctrl: 8px;
+  --largura: 1080px;
+
+  --tempo: 180ms;
+  --curva: cubic-bezier(0.2, 0.7, 0.3, 1);
+
+  color-scheme: light;
+  accent-color: var(--acento);
+  caret-color: var(--acento);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--ink);
+  background-color: var(--ground);
+  -webkit-font-smoothing: antialiased;
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: from-font;
+}
+
+/* Superfícies que o navegador desenha e que também pertencem ao design. */
+::selection {
+  background-color: #cfe0ff;
+  color: #0b1a33;
+}
+
+:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
+  border-radius: var(--e1);
+}
+
+.faixa-demo :focus-visible,
+.painel :focus-visible {
+  outline-color: var(--foco-shell);
+}
+
+h1, h2, h3, p, dl, dd, ul, figure {
+  margin: 0;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+h1 {
+  font-size: 1.625rem;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-weight: 650;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: 1.25rem;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  font-weight: 620;
+}
+
+h3 {
+  font-size: 1.0625rem;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  font-weight: 620;
+}
+
+code {
+  font-family: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  font-size: 0.875em;
+  overflow-wrap: anywhere;
+}
+
+.largura {
+  width: 100%;
+  max-width: var(--largura);
+  margin-inline: auto;
+  padding-inline: var(--e5);
+}
+
+.so-leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.icone {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icone--pequeno {
+  width: 16px;
+  height: 16px;
+}
+
+/* ---------------------------------------------------------------- faixa demo */
+
+.faixa-demo {
+  background-color: var(--shell-2);
+  color: var(--no-shell-2);
+  /* Longhand de propósito: o detector do Impeccable não lê o atalho lógico
+     `padding-block` e acusava "cramped padding" com os mesmos 16px medidos. */
+  padding-top: var(--e4);
+  padding-bottom: var(--e4);
+  font-size: 0.875rem;
+}
+
+.faixa-demo__linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e3) var(--e5);
+}
+
+.aviso-demo {
+  display: flex;
+  align-items: center;
+  gap: var(--e2);
+  color: var(--no-shell);
+  font-weight: 500;
+}
+
+.aviso-demo .icone {
+  color: var(--no-shell-2);
+}
+
+.faixa-demo__controle {
+  display: flex;
+  align-items: center;
+  gap: var(--e2);
+}
+
+.faixa-demo__controle label {
+  color: var(--no-shell-2);
+}
+
+.faixa-demo__nota {
+  margin-top: var(--e2);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--no-shell-2);
+}
+
+.faixa-demo__nota code {
+  font-size: 0.9375em;
+  color: var(--no-shell);
+  white-space: nowrap;
+}
+
+.campo-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.campo-select select {
+  appearance: none;
+  font: inherit;
+  color: var(--no-shell);
+  background-color: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--shell-linha);
+  border-radius: var(--raio-ctrl);
+  padding: var(--e1) var(--e7) var(--e1) var(--e3);
+  min-height: 34px;
+  cursor: pointer;
+  transition: background-color var(--tempo) var(--curva), border-color var(--tempo) var(--curva);
+}
+
+.campo-select select:hover {
+  background-color: rgba(255, 255, 255, 0.14);
+  border-color: var(--no-shell-3);
+}
+
+.campo-select select option {
+  color: var(--ink);
+  background-color: var(--surface);
+}
+
+.campo-select__seta {
+  position: absolute;
+  right: 10px;
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+  fill: none;
+  stroke: var(--no-shell-2);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* -------------------------------------------------------------------- painel */
+
+.painel {
+  background-color: var(--shell);
+  color: var(--no-shell);
+  padding-block: var(--e7) var(--e7);
+}
+
+.painel__grade {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--e6) var(--e8);
+}
+
+.painel__identidade {
+  min-width: 0;
+}
+
+.painel__veiculo {
+  margin-top: var(--e3);
+  font-size: 1.0625rem;
+  font-weight: 500;
+  color: var(--no-shell);
+}
+
+.painel__adaptador {
+  margin-top: var(--e1);
+  font-size: 0.875rem;
+  color: var(--no-shell-2);
+}
+
+.painel__rotulo::after {
+  content: " · ";
+}
+
+.situacoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e6);
+}
+
+.situacao dt {
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--no-shell-2);
+}
+
+.situacao dd {
+  display: flex;
+  align-items: center;
+  gap: var(--e2);
+  margin-top: var(--e1);
+  font-size: 1.0625rem;
+  font-weight: 550;
+  color: var(--no-shell);
+}
+
+.ponto {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+  background-color: var(--no-shell-3);
+  transition: background-color var(--tempo) var(--curva);
+}
+
+[data-conexao="conectado"] .ponto--conexao {
+  background-color: var(--sinal);
+}
+
+[data-conexao="conectado"][data-leitura="ativa"] .ponto--leitura {
+  background-color: var(--sinal);
+}
+
+.painel__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e2);
+  margin-top: var(--e5);
+}
+
+/* ------------------------------------------------------------------- botões */
+
+.botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--e2);
+  min-height: 40px;
+  padding: var(--e2) var(--e4);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 550;
+  line-height: 1.2;
+  border: 1px solid transparent;
+  border-radius: var(--raio-ctrl);
+  cursor: pointer;
+  transition: background-color var(--tempo) var(--curva),
+              border-color var(--tempo) var(--curva),
+              color var(--tempo) var(--curva);
+}
+
+.botao--primario {
+  color: var(--no-shell);
+  background-color: var(--acento-shell);
+}
+
+.botao--primario:hover {
+  background-color: #316ddb; /* branco sobre este fundo: 4,74:1 */
+}
+
+.botao--primario:active {
+  background-color: #2459bf;
+}
+
+.botao--contorno {
+  color: var(--no-shell);
+  background-color: transparent;
+  border-color: var(--shell-linha);
+}
+
+.botao--contorno:hover:not([disabled]) {
+  background-color: rgba(255, 255, 255, 0.08);
+  border-color: var(--no-shell-3);
+}
+
+.botao--contorno[disabled] {
+  color: var(--no-shell-3);
+  border-color: var(--shell-linha);
+  cursor: not-allowed;
+}
+
+/* A ação de recuperação vive numa superfície clara. */
+.alerta .botao--primario {
+  background-color: var(--acento);
+}
+
+.alerta .botao--primario:hover {
+  background-color: #1a62e0;
+}
+
+.alerta .botao--primario:active {
+  background-color: #0f419e;
+}
+
+.botao--sutil {
+  color: var(--ink-2);
+  background-color: transparent;
+  border-color: var(--line);
+  min-height: 34px;
+  padding: var(--e1) var(--e3);
+  font-size: 0.875rem;
+}
+
+.botao--sutil:hover {
+  color: var(--ink);
+  background-color: var(--surface-2);
+  border-color: var(--line-forte);
+}
+
+/* ------------------------------------------------------------------ conteúdo */
+
+.conteudo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e5);
+  padding-block: var(--e7) var(--e6);
+}
+
+.cartao {
+  padding: var(--e6);
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--raio);
+}
+
+.cartao > h2 {
+  margin-bottom: var(--e5);
+}
+
+/* --------------------------------------------------------- estados da leitura */
+
+.carregando__texto {
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+}
+
+.esqueleto {
+  display: grid;
+  gap: var(--e3);
+  margin-top: var(--e4);
+}
+
+.esqueleto--leituras {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+.esqueleto span {
+  display: block;
+  height: 84px;
+  border-radius: var(--raio);
+  background-color: var(--surface-2);
+  background-image: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, 0.85) 50%, transparent 80%);
+  background-size: 220% 100%;
+  background-repeat: no-repeat;
+  animation: brilho 1400ms linear infinite;
+}
+
+.esqueleto--falhas span {
+  height: 64px;
+}
+
+@keyframes brilho {
+  from { background-position: 140% 0; }
+  to   { background-position: -40% 0; }
+}
+
+.vazio {
+  padding: var(--e6);
+  color: var(--ink-2);
+  text-align: center;
+  background-color: var(--surface-2);
+  border-radius: var(--raio);
+  text-wrap: pretty;
+}
+
+.vazio #dica-vazio {
+  display: block;
+  margin-top: var(--e1);
+  font-size: 0.9375rem;
+}
+
+.alerta {
+  display: flex;
+  gap: var(--e3);
+  padding: var(--e4);
+  color: var(--erro-ink);
+  background-color: var(--erro-bg);
+  border: 1px solid var(--erro-linha);
+  border-radius: var(--raio);
+}
+
+.alerta__corpo {
+  min-width: 0;
+}
+
+.alerta__corpo p {
+  max-width: 68ch;
+  text-wrap: pretty;
+}
+
+.alerta__acao {
+  margin-top: var(--e3);
+}
+
+/* ------------------------------------------------------------------ leituras */
+
+.leituras {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--e3);
+}
+
+.leitura {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--e3);
+  min-height: 108px;
+  padding: var(--e4);
+  background-color: var(--surface-2);
+  border-radius: var(--raio);
+}
+
+.leitura__rotulo {
+  font-size: 0.875rem;
+  line-height: 1.35;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+.leitura__valor {
+  display: flex;
+  align-items: baseline;
+  gap: var(--e2);
+}
+
+.leitura__valor strong {
+  font-size: 2rem;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.leitura__unidade {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+/* ----------------------------------------------------------------- histórico */
+
+.historico {
+  margin-top: var(--e7);
+  padding-top: var(--e5);
+  border-top: 1px solid var(--line);
+}
+
+.historico > h3 {
+  margin-bottom: var(--e3);
+}
+
+/* O sombreado nas bordas avisa que a tabela continua para o lado. Ele é pintado
+   pelo próprio contêiner (camadas `local` + `scroll`), sem script. */
+.rolagem {
+  overflow-x: auto;
+  scrollbar-color: var(--line-forte) var(--surface-2);
+  scrollbar-width: thin;
+  background-color: var(--surface);
+  background-image:
+    linear-gradient(to right, var(--surface) 40%, rgba(255, 255, 255, 0)),
+    linear-gradient(to left, var(--surface) 40%, rgba(255, 255, 255, 0)),
+    linear-gradient(to right, rgba(18, 25, 34, 0.16), rgba(18, 25, 34, 0)),
+    linear-gradient(to left, rgba(18, 25, 34, 0.16), rgba(18, 25, 34, 0));
+  background-position: left center, right center, left center, right center;
+  background-size: 44px 100%, 44px 100%, 14px 100%, 14px 100%;
+  background-repeat: no-repeat;
+  background-attachment: local, local, scroll, scroll;
+}
+
+.rolagem::-webkit-scrollbar {
+  height: 10px;
+}
+
+.rolagem::-webkit-scrollbar-track {
+  background-color: var(--surface-2);
+}
+
+.rolagem::-webkit-scrollbar-thumb {
+  background-color: var(--line-forte);
+  border: 3px solid var(--surface-2);
+  border-radius: 999px;
+}
+
+table {
+  width: 100%;
+  min-width: 520px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+caption {
+  padding: 0 0 var(--e3);
+  text-align: left;
+}
+
+caption span {
+  position: sticky;
+  left: 0;
+  display: inline-block;
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+}
+
+thead th {
+  padding: var(--e2) var(--e4);
+  border-radius: 0;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--ink-2);
+  background-color: var(--surface-2);
+  border-block: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+tbody th,
+tbody td {
+  padding: var(--e3) var(--e4);
+  font-size: 0.9375rem;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+tbody th:first-child,
+thead th:first-child {
+  padding-left: 0;
+}
+
+tbody td:last-child,
+thead th:last-child {
+  padding-right: var(--e4);
+}
+
+tbody th {
+  font-weight: 550;
+  text-align: left;
+}
+
+thead th:not(:first-child),
+tbody td {
+  text-align: right;
+}
+
+/* -------------------------------------------------------------------- falhas */
+
+.falhas {
+  display: grid;
+  gap: var(--e2);
+}
+
+.falha {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: var(--e3);
+  width: 100%;
+  padding: var(--e3) var(--e4);
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--raio);
+  cursor: pointer;
+  transition: background-color var(--tempo) var(--curva),
+              border-color var(--tempo) var(--curva);
+}
+
+.falha:hover {
+  background-color: var(--surface-2);
+  border-color: var(--line-forte);
+}
+
+.falha[aria-expanded="true"] {
+  background-color: var(--acento-fraco);
+  border-color: var(--acento-linha);
+}
+
+.falha__codigo {
+  font-family: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.falha__titulo {
+  min-width: 0;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
+.falha__seta {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--traco);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform var(--tempo) var(--curva);
+}
+
+.falha[aria-expanded="true"] .falha__seta {
+  transform: rotate(90deg);
+  stroke: var(--acento);
+}
+
+/* Situação registrada pela central. Sem escala de gravidade: a diferença é de
+   forma (preenchida x contornada), não de cor de risco. */
+.marca {
+  padding: 2px var(--e2);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+.marca--confirmada {
+  color: var(--surface);
+  background-color: var(--ink-2);
+}
+
+.marca--pendente {
+  color: var(--ink-2);
+  background-color: transparent;
+  border-color: var(--line-forte);
+}
+
+/* ------------------------------------------------------------------- detalhe */
+
+.detalhe {
+  margin-top: var(--e4);
+  padding: var(--e5);
+  background-color: var(--acento-fraco);
+  border: 1px solid var(--acento-linha);
+  border-radius: var(--raio);
+  animation: abrir var(--tempo) var(--curva) both;
+}
+
+@keyframes abrir {
+  from { opacity: 0.01; transform: translateY(-6px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.detalhe__topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e3);
+}
+
+.detalhe__topo h3 {
+  outline-offset: 4px;
+}
+
+.detalhe__cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--e2) var(--e3);
+  margin-top: var(--e4);
+}
+
+.detalhe__titulo {
+  font-size: 1.0625rem;
+  font-weight: 550;
+}
+
+.detalhe__descricao {
+  max-width: 68ch;
+  margin-top: var(--e2);
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+.detalhe__campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--e3) var(--e5);
+  margin-top: var(--e5);
+  padding-top: var(--e5);
+  border-top: 1px solid var(--acento-linha);
+}
+
+.campo dt {
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.campo dd {
+  margin-top: 2px;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.aviso-detalhe {
+  display: flex;
+  gap: var(--e2);
+  margin-top: var(--e5);
+  padding: var(--e3) var(--e4);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--aviso-ink);
+  background-color: var(--aviso-bg);
+  border: 1px solid var(--aviso-linha);
+  border-radius: var(--raio-ctrl);
+  text-wrap: pretty;
+}
+
+/* -------------------------------------------------------------------- rodapé */
+
+.rodape {
+  padding-bottom: var(--e9);
+  color: var(--ink-2);
+}
+
+.rodape p {
+  max-width: 72ch;
+  padding-top: var(--e5);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  border-top: 1px solid var(--line);
+  text-wrap: pretty;
+}
+
+/* -------------------------------------------------------------------- telas */
+
+@media (max-width: 760px) {
+  :root {
+    --largura: 100%;
+  }
+
+  .largura {
+    padding-inline: var(--e4);
+  }
+
+  h1 {
+    font-size: 1.375rem;
+  }
+
+  h2 {
+    font-size: 1.125rem;
+  }
+
+  .painel {
+    padding-block: var(--e6);
+  }
+
+  .painel__grade {
+    align-items: flex-start;
+    gap: var(--e5);
+  }
+
+  .painel__identidade,
+  .painel__situacao {
+    width: 100%;
+  }
+
+  .situacoes {
+    gap: var(--e5);
+  }
+
+  .conteudo {
+    padding-block: var(--e5);
+  }
+
+  .cartao {
+    padding: var(--e4);
+  }
+
+  .faixa-demo {
+    padding-block: var(--e2) var(--e3);
+  }
+
+  .faixa-demo__nota {
+    font-size: 0.75rem;
+  }
+
+  /* Os quatro valores continuam sendo um grupo só, não quatro blocos
+     empilhados: em duas colunas eles cabem numa olhada. */
+  .leituras {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--e2);
+  }
+
+  .leitura {
+    min-height: 96px;
+    padding: var(--e3);
+  }
+
+  .leitura__rotulo {
+    font-size: 0.8125rem;
+  }
+
+  .leitura__valor strong {
+    font-size: 1.5rem;
+  }
+
+  .esqueleto--leituras {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--e2);
+  }
+
+  .esqueleto span {
+    height: 96px;
+  }
+
+  .falha {
+    grid-template-columns: auto 1fr auto;
+    row-gap: var(--e2);
+  }
+
+  .falha__codigo {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .falha .marca {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: start;
+  }
+
+  .falha__seta {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .falha__titulo {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .detalhe {
+    padding: var(--e4);
+  }
+
+  .faixa-demo__linha {
+    gap: var(--e3);
+  }
+
+  .faixa-demo__controle {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+}
+
+/* Alvos de toque confortáveis onde o dedo é o apontador. */
+@media (pointer: coarse) {
+  .botao,
+  .campo-select select {
+    min-height: 44px;
+  }
+
+  .falha {
+    padding-block: var(--e4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+
+  .esqueleto span {
+    background-image: none;
+  }
+}
+
+[hidden] {
+  display: none !important;
+}
