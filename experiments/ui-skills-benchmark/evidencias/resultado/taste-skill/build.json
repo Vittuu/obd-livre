@@ -1,0 +1,11 @@
+{
+ "page": "index.html",
+ "url": null,
+ "root": null,
+ "kind": "software",
+ "category": "leitura de falhas e valores do carro por um adaptador ELM327",
+ "primary": "Iniciar leitura",
+ "rounds": 3,
+ "start": "2026-12-06T05:25:11.718Z",
+ "by": "gate.mjs --start"
+}

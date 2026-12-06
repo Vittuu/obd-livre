@@ -1,0 +1,70 @@
+
+1440x900  lines x 80 and 1360, nav 0px, one screen 900px
+  hero 335 tall; h1 -; lead -; buttons 2 x 44; visual -
+  section section.secao section.secao "Conexão com o adaptador Adaptad y   331  h   335  content 238
+  section section.secao section.secao "Leitura do motor Lendo os valor y   666  h   686  content 622
+  section section.secao section.secao "Falhas registradas Abra uma fal y  1352  h   260  content 196
+  screen-short     section.secao section.secao "Conexão com o adaptador Adaptado": 335px tall; one screen under the nav is 900px
+  neighbour        section.secao section.secao "Conexão com o adaptador Adaptado": framed, 126px of section.secao section.secao "Leitura do motor Lendo os valore" shows
+  screen-short     section.secao section.secao "Leitura do motor Lendo os valore": 686px tall; one screen under the nav is 900px
+  screen-height    section.secao section.secao "Leitura do motor Lendo os valore": 686px, 0.76 screens; a section is exactly one or two (--h)
+  neighbour        section.secao section.secao "Leitura do motor Lendo os valore": framed, 109px of section.secao section.secao "Falhas registradas Abra uma falh" shows
+  screen-short     section.secao section.secao "Falhas registradas Abra uma falh": 260px tall; one screen under the nav is 900px
+  screen-height    section.secao section.secao "Falhas registradas Abra uma falh": 260px, 0.29 screens; a section is exactly one or two (--h)
+  hero-fold        section.secao section.secao "Conexão com o adaptador Adaptado": starts at y 331, not under the nav
+  hero-fold        section.secao section.secao "Conexão com o adaptador Adaptado": ends at y 666, above the fold (900)
+  hero-fold        section.secao section.secao "Leitura do motor Lendo os valore": shows on the first screen from y 666
+
+1024x768  lines x 80 and 944, nav 0px, one screen 768px
+  hero 335 tall; h1 -; lead -; buttons 2 x 44; visual -
+  section section.secao section.secao "Conexão com o adaptador Adaptad y   368  h   335  content 238
+  section section.secao section.secao "Leitura do motor Lendo os valor y   703  h   686  content 622
+  section section.secao section.secao "Falhas registradas Abra uma fal y  1389  h   260  content 196
+  screen-short     section.secao section.secao "Conexão com o adaptador Adaptado": 335px tall; one screen under the nav is 768px
+  neighbour        section.secao section.secao "Conexão com o adaptador Adaptado": framed, 31px of section.secao section.secao "Leitura do motor Lendo os valore" shows
+  screen-short     section.secao section.secao "Leitura do motor Lendo os valore": 686px tall; one screen under the nav is 768px
+  neighbour        section.secao section.secao "Leitura do motor Lendo os valore": framed, 31px of section.secao section.secao "Falhas registradas Abra uma falh" shows
+  screen-short     section.secao section.secao "Falhas registradas Abra uma falh": 260px tall; one screen under the nav is 768px
+  hero-fold        section.secao section.secao "Conexão com o adaptador Adaptado": starts at y 368, not under the nav
+  hero-fold        section.secao section.secao "Conexão com o adaptador Adaptado": ends at y 703, above the fold (768)
+  hero-fold        section.secao section.secao "Leitura do motor Lendo os valore": shows on the first screen from y 703
+
+820x1180  lines x 48 and 772, nav 0px, one screen 1180px
+  hero 316 tall; h1 -; lead -; buttons 2 x 44; visual -
+  section section.secao section.secao "Conexão com o adaptador Adaptad y   366  h   316  content 227
+  section section.secao section.secao "Leitura do motor Lendo os valor y   682  h   828  content 764
+  section section.secao section.secao "Falhas registradas Abra uma fal y  1510  h   280  content 216
+  screen-short     section.secao section.secao "Conexão com o adaptador Adaptado": 316px tall; one screen under the nav is 1180px
+  neighbour        section.secao section.secao "Conexão com o adaptador Adaptado": framed, 124px of section.secao section.secao "Leitura do motor Lendo os valore" shows
+  screen-short     section.secao section.secao "Leitura do motor Lendo os valore": 828px tall; one screen under the nav is 1180px
+  neighbour        section.secao section.secao "Leitura do motor Lendo os valore": framed, 131px of section.secao section.secao "Falhas registradas Abra uma falh" shows
+  screen-short     section.secao section.secao "Falhas registradas Abra uma falh": 280px tall; one screen under the nav is 1180px
+  hero-fold        section.secao section.secao "Conexão com o adaptador Adaptado": starts at y 366, not under the nav
+  hero-fold        section.secao section.secao "Conexão com o adaptador Adaptado": ends at y 682, above the fold (1180)
+  hero-fold        section.secao section.secao "Leitura do motor Lendo os valore": shows on the first screen from y 682
+
+768x1024  lines x 48 and 720, nav 0px, one screen 1024px
+  hero 316 tall; h1 -; lead -; buttons 2 x 44; visual -
+  section section.secao section.secao "Conexão com o adaptador Adaptad y   366  h   316  content 227
+  section section.secao section.secao "Leitura do motor Lendo os valor y   682  h   828  content 764
+  section section.secao section.secao "Falhas registradas Abra uma fal y  1510  h   280  content 216
+  screen-short     section.secao section.secao "Conexão com o adaptador Adaptado": 316px tall; one screen under the nav is 1024px
+  neighbour        section.secao section.secao "Conexão com o adaptador Adaptado": framed, 124px of section.secao section.secao "Leitura do motor Lendo os valore" shows
+  screen-short     section.secao section.secao "Leitura do motor Lendo os valore": 828px tall; one screen under the nav is 1024px
+  neighbour        section.secao section.secao "Leitura do motor Lendo os valore": framed, 111px of section.secao section.secao "Falhas registradas Abra uma falh" shows
+  screen-short     section.secao section.secao "Falhas registradas Abra uma falh": 280px tall; one screen under the nav is 1024px
+  hero-fold        section.secao section.secao "Conexão com o adaptador Adaptado": starts at y 366, not under the nav
+  hero-fold        section.secao section.secao "Conexão com o adaptador Adaptado": ends at y 682, above the fold (1024)
+  hero-fold        section.secao section.secao "Leitura do motor Lendo os valore": shows on the first screen from y 682
+
+390x844  lines x 24 and 366, nav 0px, one screen 844px
+  hero 495 tall; h1 -; lead -; buttons 2 x 44; visual -
+  section section.secao section.secao "Conexão com o adaptador Adaptad y   407  h   495  content 422
+  section section.secao section.secao "Leitura do motor Lendo os valor y   902  h  1332  content 1284
+  section section.secao section.secao "Falhas registradas Abra uma fal y  2234  h   406  content 358
+  screen-short     section.secao section.secao "Conexão com o adaptador Adaptado": 495px tall; one screen under the nav is 844px
+  neighbour        section.secao section.secao "Leitura do motor Lendo os valore": framed, 129px of section.secao section.secao "Falhas registradas Abra uma falh" shows
+  screen-short     section.secao section.secao "Falhas registradas Abra uma falh": 406px tall; one screen under the nav is 844px
+  screen-height    section.secao section.secao "Falhas registradas Abra uma falh": 406px, 0.48 screens; a section is exactly one or two (--h), or on a phone at least one that its content fills
+  hero-fold        section.secao section.secao "Conexão com o adaptador Adaptado": starts at y 407, not under the nav
+  hero-fold        section.secao section.secao "Conexão com o adaptador Adaptado": ends at y 902, past the fold (844): 0.59 screens tall

@@ -1,0 +1,256 @@
+{
+  "rotulo": "A",
+  "ferramenta": {
+    "tipo": "skill",
+    "nome": "design-taste-frontend",
+    "versao": "2.5.1",
+    "repositorio": "https://github.com/Leonxlnx/taste-skill",
+    "sha": "952435f63acece7d2fcb4b4d3c1786c1c43603e0",
+    "skillMd": "skills/taste-skill/SKILL.md",
+    "dependencias": [
+      "skills/taste-skill/assets (layout, components, backgrounds, effects, moments, scenes, ui, icons, motion, objects, photos, diagrams)",
+      "skills/taste-skill/library/palettes.json",
+      "skills/taste-skill/library/type.json",
+      "skills/taste-skill/references (22 arquivos)",
+      "skills/taste-skill/scripts (gate.mjs, consistency.mjs, copy-lint.mjs, perf.mjs, start.mjs, moments.mjs, shoot.mjs, icons.mjs, effects.mjs, photos.mjs)",
+      "Chrome 'C:/Program Files/Google/Chrome/Application/chrome.exe' (exigido pelos checadores da skill)",
+      "Host Grotesk e JetBrains Mono, subconjunto latin, baixados do Google Fonts e servidos localmente de resultado/fontes/ (o briefing proibe rede em execucao)"
+    ],
+    "instaladaEm": "experiments/ui-skills-benchmark/.ferramenta/skills/design-taste-frontend",
+    "executada": true,
+    "scriptsRodados": [
+      {
+        "comando": "node <skill>/scripts/gate.mjs --start index.html --kind software --category \"leitura de falhas e valores do carro por um adaptador ELM327\" --primary \"Iniciar leitura\"",
+        "resultado": "ok",
+        "saida": "gate: build started for index.html (software), 3 rounds"
+      },
+      {
+        "comando": "node <skill>/assets/layout/deal.mjs --type software --has ui --history .taste-skill/layout-history.json",
+        "resultado": "ok",
+        "saida": "hero: collage (UI collage cut by its frame). Nao implementado: a tela nao tem heroi (ver relatorio secao 3)."
+      },
+      {
+        "comando": "node <skill>/scripts/start.mjs deal --page software --trade \"car diagnostics app\" --history .taste-skill/history.json",
+        "resultado": "ok",
+        "saida": "paletas mint-pink-accounts / cool-white-slate / soot-pale-lime; tipos host / gabarito / instrument. Tomei o primeiro de cada, como a skill manda."
+      },
+      {
+        "comando": "node <skill>/scripts/start.mjs css --page software --palette mint-pink-accounts --type host --radius round --history .taste-skill/history.json",
+        "resultado": "ok",
+        "saida": ":root com --p-bg #f8f8f8, --p-surface #eeeeee, --p-ink #0a0a0a, --p-muted #6a6a6a, --p-action #1f6b3a, Host Grotesk + JetBrains Mono, --display-weight 500, tracking -0.035em/-0.04em. Bloco usado tal como impresso; so o <link> do Google Fonts foi trocado por @font-face local."
+      },
+      {
+        "comando": "node <skill>/scripts/moments.mjs pick --page software --count 1 --fits section,statement --history .taste-skill/history.json",
+        "resultado": "ok",
+        "saida": "seed de98bd63; sorteou marquee-row (fileira de palavras de clientes, oficios ou cidades). Nao implementado: exigiria inventar conteudo, proibido pelo briefing secao 4."
+      },
+      {
+        "comando": "node <skill>/scripts/copy-lint.mjs index.html --kind software",
+        "resultado": "ok",
+        "saida": "== index.html (348 words) 0 FAIL, 1 WARN. WARN copy-stat-strip: os quatro valores do motor e as seis amostras do historico, que o briefing secao 3 torna obrigatorios; mantido com razao no relatorio."
+      },
+      {
+        "comando": "node <skill>/scripts/consistency.mjs index.html --widths 1440,1024,820,768,390 --rhythm-widths 1440,820,768,390 --profile .taste-skill/chrome-final --page software --category \"leitura de falhas e valores do carro por um adaptador ELM327\" --primary \"Iniciar leitura\"",
+        "resultado": "ok",
+        "saida": "137 FAIL, 11 WARN em 18 verificacoes distintas. FAIL por id: section-height 57, one-section 16, container-edges 15, cta 10, no-visual 8, one-heading 8, hero-screen 7, nav 5, hero-fill 4, row-lines 3, text-only 3, copy-headline 1. Passam a11y-name, img-alt, field-label, heading-order, tabindex, focus-ring, focus-visible, focus-hidden, lang, page-meta, contrast, text-contrast, body-size, collide, tap-size, off-viewport, reduced-motion, hidden-content, motion-layer, hover, button-styles, card-family, card-layout, nesting, font-load, unit-break, run-on, empty-area e a caminhada em 320px (0 FAIL). heading-scale reprovava 4 vezes na primeira execucao e passa depois da escala em degraus."
+      },
+      {
+        "comando": "node <skill>/assets/layout/check.mjs --url index.html --profile .taste-skill/chrome-lay --sizes 1440x900,1024x768,820x1180,768x1024,390x844",
+        "resultado": "ok",
+        "saida": "40 achados em 4 regras: screen-short 14, hero-fold 14, neighbour 9, screen-height 3. Zero em edge-left, edge-right, spill, bleed-one-side, one-sided, lines e overflow-x nas cinco larguras."
+      },
+      {
+        "comando": "node <skill>/scripts/perf.mjs index.html --profile .taste-skill/chrome-p",
+        "resultado": "ok",
+        "saida": "SUMMARY 0 FAIL, 2 WARN (ambos host CPU load 100/100%, maquina ocupada). 64,6 KiB em 6 requisicoes, fontes 50,9 KiB em 2 arquivos, 0 imagens, 0 contextos WebGL, 0 requisicoes quebradas, CLS 0,000 em 1440 e 390 (era 0,223 em 1440 antes do preload das fontes)."
+      },
+      {
+        "comando": "node <skill>/scripts/gate.mjs index.html",
+        "resultado": "ok",
+        "saida": "GATE: FAIL 33. Rodou tres vezes com o mesmo numero: FAIL 33 (round 1 of 3), FAIL 33 (round 2 of 3) e, depois de apagar resultado/.taste-skill/ (211 MB de perfis de Chrome) para a pasta ficar autocontida, FAIL 33 (round 1 of 3) de novo com o build rearmado. 17 ids: one-section, container-edges, screen-short, section-height, screen-height, one-heading, no-visual, neighbour, hero-screen, hero-fold, cta, text-only, row-lines, nav, moment-none, hero-fill, copy-headline. Nenhum waiver escrito."
+      },
+      {
+        "comando": "node <skill>/scripts/shoot.mjs --url index.html --w 1440 --out shots/1440.png",
+        "resultado": "não executado",
+        "saida": "Serve para gerar o share.jpg do og:image de uma pagina de site. Esta tela e um prototipo de comparacao, nao tem compartilhamento, e o briefing limita a pasta aos arquivos que ela usa. Consequencia: WARN share-meta do consistency.mjs fica aberto."
+      },
+      {
+        "comando": "node <skill>/scripts/photos.mjs search|credits",
+        "resultado": "não executado",
+        "saida": "Busca e credita fotografias de banco. O briefing secao 7 proibe imagem externa e a secao 4 proibe inventar conteudo; nao ha fotografia do veiculo nem do produto para mostrar."
+      },
+      {
+        "comando": "node <skill>/scripts/icons.mjs scan index.html --out assets/icons --colour",
+        "resultado": "não executado",
+        "saida": "Baixa icones reais de produtos de terceiros. A tela nao nomeia nenhum produto de terceiro e o briefing proibe logotipo de marca e rede externa."
+      },
+      {
+        "comando": "node <skill>/scripts/effects.mjs",
+        "resultado": "não executado",
+        "saida": "Monta efeitos de shader/WebGL. Fora de escopo para uma tela de dados; acrescentaria peso e movimento sem informacao."
+      }
+    ],
+    "hooksAtivados": [
+      "nenhum. O frontmatter da skill declara um hook Stop que chama scripts/gate.mjs, mas nao instalei hook nenhum: nao escrevi em settings.json global nem do projeto, e a skill ficou fora das pastas de descoberta automatica. O gate foi rodado a mao, modo documentado em references/gate.md."
+    ]
+  },
+  "ambiente": {
+    "agente": "Claude (worker do Orca, Claude Code)",
+    "modelo": "claude-opus-5[1m] (o runtime se apresenta como \"Opus 5 (1M context)\")",
+    "esforco": "não informado pelo ambiente",
+    "commitBase": "02e926ba1d9dbbc95e023671ee8a4f3460d7ecdd",
+    "sistema": "Windows 11 Pro 10.0.26300 (win32)",
+    "node": "v24.16.0"
+  },
+  "execucao": {
+    "inicio": "2026-12-06T04:34:30Z",
+    "fim": "2026-12-06T05:32:00Z",
+    "passadasDeEdicao": 8,
+    "revisaoAutomatica": true,
+    "arquivosEntregues": [
+      "experiments/ui-skills-benchmark/resultado/index.html",
+      "experiments/ui-skills-benchmark/resultado/estilo.css",
+      "experiments/ui-skills-benchmark/resultado/app.js",
+      "experiments/ui-skills-benchmark/resultado/fontes/host-grotesk-latin-var.woff2",
+      "experiments/ui-skills-benchmark/resultado/fontes/jetbrains-mono-latin-var.woff2",
+      "experiments/ui-skills-benchmark/resultado/relatorio.md"
+    ],
+    "relatorio": "experiments/ui-skills-benchmark/resultado/relatorio.md"
+  },
+  "verificacao": {
+    "arquivo": "experiments/ui-skills-benchmark/evidencias/resultado/verificacao.json",
+    "total": 214,
+    "passaram": 214,
+    "falharam": 0,
+    "falhas": [],
+    "consoleLimpo": true,
+    "requisicoesExternas": 0
+  },
+  "capturas": {
+    "desktop": [
+      "experiments/ui-skills-benchmark/evidencias/resultado/desktop-1440x1000-carregando.png",
+      "experiments/ui-skills-benchmark/evidencias/resultado/desktop-1440x1000-dados.png",
+      "experiments/ui-skills-benchmark/evidencias/resultado/desktop-1440x1000-vazio.png",
+      "experiments/ui-skills-benchmark/evidencias/resultado/desktop-1440x1000-erro.png",
+      "experiments/ui-skills-benchmark/evidencias/resultado/desktop-1440x1000-dados-com-detalhe.png",
+      "experiments/ui-skills-benchmark/evidencias/resultado/desktop-1440x1000-pagina-inteira.png"
+    ],
+    "mobile": [
+      "experiments/ui-skills-benchmark/evidencias/resultado/mobile-390x844-carregando.png",
+      "experiments/ui-skills-benchmark/evidencias/resultado/mobile-390x844-dados.png",
+      "experiments/ui-skills-benchmark/evidencias/resultado/mobile-390x844-vazio.png",
+      "experiments/ui-skills-benchmark/evidencias/resultado/mobile-390x844-erro.png",
+      "experiments/ui-skills-benchmark/evidencias/resultado/mobile-390x844-dados-com-detalhe.png",
+      "experiments/ui-skills-benchmark/evidencias/resultado/mobile-390x844-pagina-inteira.png"
+    ]
+  },
+  "conteudo": {
+    "obrigatorioCompleto": true,
+    "faltando": [],
+    "inventouConteudo": false,
+    "inventado": []
+  },
+  "observacoes": [
+    {
+      "dimensao": "contraste",
+      "observacao": "O menor contraste de texto da pagina piorou em relacao a base. Medido no browser, em 1440px, sobre todo elemento folha com texto: a base tem 9,74:1 no minimo (uma nota de 15px), o resultado tem 5,09:1, no rotulo de 13px \"Mostrar a tela no cenario\", que usa o --p-muted #6a6a6a da paleta sorteada. Passa AA (4,5:1) e cumpre a regra da skill (cinza so em rotulo/data/meta, 4,5:1 ou mais), mas nao chega aos 7:1 que a base tinha em tudo.",
+      "medida": "base 9,74:1 · resultado 5,09:1"
+    },
+    {
+      "dimensao": "contraste",
+      "observacao": "Contrastes do sistema sorteado, calculados dos tokens: tinta #0a0a0a sobre fundo #f8f8f8 = 18,64:1; branco sobre a acao #1f6b3a = 6,52:1; acao sobre o fundo = 6,14:1. Texto corrido pequeno (nota do ?cenario= e rodape) usa --c-text, 84% da tinta, cerca de 12,4:1.",
+      "medida": "18,64:1 · 6,52:1 · 6,14:1"
+    },
+    {
+      "dimensao": "foco",
+      "observacao": "Todo controle alcancavel pelo teclado tem 44px ou mais de altura; na base tinham 37 e 38px. O anel de foco e de 2px na cor de acao, 2px afastado, sem transicao. O link de salto e o primeiro Tab, aparece ao receber foco e leva a main#top.",
+      "medida": "base 37-38px · resultado 44px (109px nos cartoes de falha)"
+    },
+    {
+      "dimensao": "acessibilidade",
+      "observacao": "O <h3> do detalhe da falha recebeu tabindex=\"-1\". O app.js da base ja chamava titulo.focus?.() ao abrir uma falha, mas um <h3> sem tabindex nao aceita foco, entao a chamada nao movia o foco. Agora move.",
+      "medida": ""
+    },
+    {
+      "dimensao": "legibilidade",
+      "observacao": "A pagina passou de 5 para 7 niveis de tamanho de texto (base 14/15/16/18/24px; resultado 13/14/16/18/20/28/34px), com um tamanho por nivel e o h1 sempre o maior. Os quatro valores do motor ficam no tamanho do h2, nunca acima: o heading-scale da skill reprova um numero a 1,08x do h2 ou mais, e reprovava 4 vezes antes do conserto.",
+      "medida": "h1 24px -> 34px"
+    },
+    {
+      "dimensao": "layout",
+      "observacao": "Em 390px o historico deixou de rolar lateralmente: cada amostra vira um bloco com a hora em cima e os quatro valores em duas colunas, cada um com rotulo visivel proprio. Os titulos de coluna saem com display:none e o rotulo por celula entra no lugar; no desktop esse rotulo esta em display:none, entao nao e lido duas vezes. As seis amostras e os 24 valores ficam legiveis sem interacao.",
+      "medida": "0 elementos passando da borda em 390px e em 320px"
+    },
+    {
+      "dimensao": "desempenho",
+      "observacao": "Deslocamento de layout (CLS) medido pelo perf.mjs em tres execucoes: 0,223 em 1440px antes do <link rel=preload> nas duas fontes, 0,000 depois; 0,000 em 390px nos dois casos. Transferencia total 64,6 KiB em 6 requisicoes, das quais 50,9 KiB sao as duas fontes locais. 203 nos de DOM.",
+      "medida": "CLS 0,223 -> 0,000"
+    },
+    {
+      "dimensao": "estados",
+      "observacao": "Exatamente um botao cheio por vista, e sempre o que esta vivo: \"Pausar/Iniciar leitura\" quando conectado, \"Conectar adaptador\" quando desconectado, \"Tentar de novo\" no cenario de erro. A troca e por CSS, lendo data-conexao e data-cenario em #app.",
+      "medida": ""
+    },
+    {
+      "dimensao": "outro",
+      "observacao": "Rede em execucao: 6 requisicoes medidas no browser do Orca, todas em 127.0.0.1 ou data:, nenhuma externa. Console: 0 entradas. As duas fontes do par sorteado sao arquivos .woff2 locais (subconjunto latin, 20,3 KB + 31,4 KB).",
+      "medida": "0 requisicoes externas, 0 entradas de console"
+    },
+    {
+      "dimensao": "outro",
+      "observacao": "O WARN skip-link do consistency.mjs fica aberto por limitacao da ferramenta, nao da pagina: o detector reconhece link de salto por uma expressao regular que cobre ingles, alemao, frances, espanhol, italiano, holandes, sueco e dinamarques (skip|zum inhalt|springen|contenu|contenido|contenuto|inhoud|innehall|indhold) e nao cobre portugues, entao \"Pular para o conteudo\" nao casa. O link existe, e o primeiro Tab, tem 44px e funciona.",
+      "medida": ""
+    },
+    {
+      "dimensao": "outro",
+      "observacao": "A porta padrao 8181 estava ocupada por outra arvore de trabalho quando subi o servidor: /resultado/index.html respondia 200 mas /resultado/fontes/host-grotesk-latin-var.woff2 dava 404, e esse arquivo existe no meu resultado. Nunca validei nem capturei por 8181. Servi em 8291 e depois em 8195, conferindo antes por sha256 que disco e HTTP entregam o mesmo index.html, estilo.css e app.js. Nenhum processo de outro workspace foi encerrado.",
+      "medida": "sha256 disco == HTTP nos tres arquivos"
+    }
+  ],
+  "julgamentos": [
+    {
+      "dimensao": "adequação ao produto",
+      "julgamento": "A Taste Skill e uma skill de site institucional, e a metade dela que e forma-de-pagina nao serve a esta tela. Na minha opiniao a metade que e sistema de design serve muito bem.",
+      "porque": "Dos 17 ids que o gate deixa abertos, 15 pedem heroi de tela cheia, nav, secoes de uma ou duas telas, fotografia, momento sorteado ou botao de conversao. Aplicar qualquer um empurraria os dados obrigatorios para baixo da dobra ou exigiria inventar conteudo, as duas coisas proibidas pelo briefing. Ja as regras de cor, escala, botao, cartao, foco e movimento entraram inteiras e sem atrito."
+    },
+    {
+      "dimensao": "hierarquia",
+      "julgamento": "Separar o instrumento do experimento (aviso de demonstracao, seletor de cenario e nota do ?cenario=) numa faixa propria no topo foi a mudanca que mais ajudou a leitura.",
+      "porque": "Na base a nota tecnica do endereco ficava logo abaixo do titulo, disputando atencao com o veiculo. Separada, o bloco do titulo passa a ser so o nome da tela e o fato duro do carro, e quem abre a tela ve primeiro de que carro se trata."
+    },
+    {
+      "dimensao": "legibilidade",
+      "julgamento": "Por para os numeros numa fonte monoespacada com algarismos tabulares vale mais nesta tela do que na maioria das telas.",
+      "porque": "O historico tem seis amostras de quatro grandezas; com algarismos de largura igual as colunas alinham digito a digito e da para ver a tendencia correndo o olho pela coluna, sem precisar de grafico."
+    },
+    {
+      "dimensao": "consistência",
+      "julgamento": "Deixar os selos \"Confirmada\" e \"Pendente\" com exatamente o mesmo peso visual foi a decisao certa, mesmo parecendo apagada.",
+      "porque": "Dar cor a um e nao ao outro viraria escala de gravidade, que o briefing proibe explicitamente. A situacao e informacao de estado, nao de risco, e o protipo nao tem como saber qual das duas importa mais para este motorista."
+    },
+    {
+      "dimensao": "acabamento",
+      "julgamento": "Decidi nao desenhar minigraficos de tendencia nos cartoes de valor, mesmo com a skill cobrando um visual em cada secao e o briefing permitindo que o historico vire grafico.",
+      "porque": "Normalizado ao proprio intervalo, o grafico da tensao (13,9 a 13,8 V) viraria um despenhadeiro e o da temperatura (86 a 88 graus) uma subida ingreme. Para um dono de carro sem conhecimento tecnico isso sugere um problema que os dados nao sustentam, e o briefing proibe justamente esse tipo de sugestao. Os 8 FAIL de no-visual e os 3 de text-only ficam abertos por causa dessa escolha."
+    },
+    {
+      "dimensao": "fluxo de leitura",
+      "julgamento": "A ordem conexao, leitura, historico, falhas continua certa para quem acabou de plugar o adaptador, e nao mexi nela.",
+      "porque": "Quem abre o app primeiro quer saber se o aparelho esta falando com o carro; so depois os valores fazem sentido. A skill nao tem nada a dizer sobre esse fluxo, que e de aplicativo e nao de pagina."
+    }
+  ],
+  "limitacoes": [
+    "O menor contraste de texto da pagina (5,09:1, no rotulo de 13px) e menor que o da base (9,74:1). Vem do --p-muted #6a6a6a que o sorteio imprimiu e que layout-v4.md manda manter como impresso. Passa AA e a regra da propria skill, mas nao os 7:1 da base.",
+    "Os 33 FAIL do gate ficam abertos e sem waiver. Nenhum deles foi consertado porque cada um pede uma mudanca que o briefing imutavel proibe; a lista por familia esta na secao 3 do relatorio e a saida completa em evidencias/resultado/taste-skill/gate.txt.",
+    "A Taste Skill nao cobre o problema central desta tela: nao tem nada sobre leitura de grandezas ao vivo, estados de conexao, tabela de amostras, recuperacao de erro ou vocabulario para quem nao e mecanico. Tudo isso veio de julgamento proprio dentro do briefing.",
+    "Desvio declarado do PROTOCOLO.md secao 4: a skill foi instalada em experiments/ui-skills-benchmark/.ferramenta/skills/design-taste-frontend/ em vez de .claude/skills/, para respeitar a instrucao desta tarefa de so trabalhar dentro de experiments/ui-skills-benchmark/. O nome de pasta exigido (design-taste-frontend) foi mantido.",
+    "O hook Stop que a skill declara nunca rodou: nenhum hook foi instalado, nem global nem de projeto. Nao sei dizer se o comportamento numa sessao com o hook ativo seria diferente.",
+    "Nao existe skill-installer nesta maquina (procurado em ~/.claude/skills, ~/.claude/plugins e no marketplace claude-plugins-official). A instalacao foi manual, por git clone + checkout + copia, que e o que o install.sh do repositorio faz.",
+    "Os dois WARN do perf.mjs sao de maquina ocupada (host CPU load 100/100%), nao da pagina; o proprio script limita os vereditos de tempo a WARN nesse caso. Os numeros de FCP e LCP (236ms em 1440, 144ms em 390) nao sao comparaveis com os de uma execucao em maquina ociosa.",
+    "Nenhuma verificacao com leitor de tela real. Os papeis ARIA da tabela e a troca de rotulos no telefone foram conferidos por codigo e pelo consistency.mjs, nao ouvidos no NVDA nem no VoiceOver.",
+    "So navegadores Chromium foram usados (o verificador e o capturador vao pelo browser do Orca, os scripts da skill abrem Chrome headless). Firefox e Safari nao foram olhados; color-mix() e text-wrap: balance tem suporte amplo hoje, mas nao verifiquei.",
+    "Nao sei o esforco (effort) desta execucao: o ambiente nao informou. Nao sei o consumo de tokens pelo mesmo motivo.",
+    "O resultado depende de um sorteio. Outra execucao de start.mjs deal daria outra paleta e outro par tipografico, e a tela ficaria visualmente diferente sem que nada do metodo mudasse.",
+    "Apaguei resultado/.taste-skill/ (211 MB de perfis de Chrome) para a pasta da variante ficar autocontida como o briefing secao 7 exige. Isso zerou o contador de rodadas do gate, entao a ultima execucao registrada diz 'round 1 of 3' embora tenham sido tres execucoes. O numero de FAIL (33) foi igual nas tres."
+  ]
+}

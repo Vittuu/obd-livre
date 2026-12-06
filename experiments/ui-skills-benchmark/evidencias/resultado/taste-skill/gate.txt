@@ -1,0 +1,105 @@
+gate: build started for index.html (software), 3 rounds; finish with: node "C:\Users\victo\orca\workspaces\obd-livre\ensaio-ui-taste\experiments\ui-skills-benchmark\.ferramenta\skills\design-taste-frontend\scripts\gate.mjs"
+gate: checking index.html (software); this takes a few minutes on a CPU Chrome
+gate: 33 FAIL open
+  FAIL hero-fill        main#top > section.secao:nth-of-type(2) "Leitura do motor"  [1440]
+       the next section shows on the first screen: it starts at 663px on a 900px screen (the hero ends at 666px)
+       fix: let the hero fill the first screen alone (min-height: 100svh, less above it): nothing of the next section on load
+  FAIL nav              (the first screen)  [1440, 390]
+       no nav bar across the top of the first screen (a header with the brand, the section links and the main action)
+       fix: make the nav one bar from the content's left edge to its right edge, with every link and action inside it
+  FAIL no-visual        main#top > section.secao:nth-of-type(1) "Conexão com o adaptador"  [1440, 390]
+       no picture, effect or mock in this section; a feature section needs a visual
+       fix: give the section a visual: a UI fragment on a ground, real icons, or a photograph that fits
+  FAIL no-visual        main#top > section.secao:nth-of-type(2) "Leitura do motor"  [1440, 390]
+       no picture, effect or mock in this section; a feature section needs a visual
+       fix: give the section a visual: a UI fragment on a ground, real icons, or a photograph that fits
+  FAIL cta              main#top > section.secao:nth-of-type(1)  [1440, 390]
+       the hero has no button (the nav's does not count)
+       fix: add the action: a button in the hero, one on every priced item, one in the closing section
+  FAIL cta              main#top > section.secao:nth-of-type(3) "Falhas registradas"  [1440, 390]
+       the last section before the footer ends with no button
+       fix: add the action: a button in the hero, one on every priced item, one in the closing section
+  FAIL copy-headline    header.topo > div.wrap > div.topo__titulo > h1 "Diagnóstico do veículo"  [1440]
+       "Diagnóstico do veículo" does not name what is sold (leitura de falhas e valores do carro por um adaptador elm327, leitura, falhas, valores, from flags)
+       fix: put the category noun in the h1 (and who it is for, or where), in 2 to 8 words
+  FAIL moment-none      (the page)  [1440]
+       a software page (--type) deals no moment: every kind carries one, two on a long page (moments.md)
+       fix: deal one (moments.mjs pick --page software) and mount it in its own section
+  FAIL hero-screen      main#top > section.secao:nth-of-type(1) "Conexão com o adaptador Adaptador ELM327"  [1440]
+       the hero ends at 666px on a 900px screen, 234px above the fold: it ends at the fold, 1px either way (SR-1)
+       fix: make the hero exactly one screen (height: 100svh, its content fitted inside), never taller or shorter
+  FAIL hero-screen      main#top > section.secao:nth-of-type(2) "Leitura do motor Lendo os valores do veí"  [1440]
+       234px of the next section shows on the first screen (from 666px on a 900px screen): nothing below the hero shows at load (SR-1)
+       fix: end the hero at the fold so nothing of the next section shows at load (hero height: 100svh)
+  FAIL section-height   div#app > footer.rodape "OBD Livre — protótipo de comparação de i"  [1440]
+       the section is 123px tall (0.1 screens), 777px short of one screen (900px): every section after the hero is one screen or two, 2px either way (SR-2)
+       fix: set the section to one screen or two (height: calc(var(--h,1) * 100vh), --h 1 or 2) and cut or split its content to fit
+  FAIL section-height   main#top > section.secao:nth-of-type(3) "Falhas registradas Abra uma falha para v"  [1440]
+       the section is 260px tall (0.3 screens), 640px short of one screen (900px): every section after the hero is one screen or two, 2px either way (SR-2)
+       fix: set the section to one screen or two (height: calc(var(--h,1) * 100vh), --h 1 or 2) and cut or split its content to fit
+  FAIL one-section      h2#titulo-conexao "Conexão com o adaptador"  [1440]
+       the screen at scroll 331px (the top of section 1) shows 335px of section 1 and the heading of section 1 whole and the content of 2 sections, over 24px each beside section 2: a screen shows one section (another may peek 8
+       fix: make each section exactly one screen or two, so a screen shows one section and no neighbour peeks
+  FAIL one-section      h2#titulo-leituras "Leitura do motor"  [1440]
+       the screen at scroll 0px (stride 0) shows 237px of section 2 and the heading of section 2 whole and the content of 2 sections, over 24px each beside section 1: a screen shows one section (another may peek 8px, 24px WARN)
+       fix: make each section exactly one screen or two, so a screen shows one section and no neighbour peeks
+  FAIL one-section      h2#titulo-falhas "Falhas registradas"  [1440]
+       the screen at scroll 666px (the top of section 2) shows 217px of section 3 and the heading of section 3 whole and the content of 2 sections, over 24px each beside section 2: a screen shows one section (another may peek 8
+       fix: make each section exactly one screen or two, so a screen shows one section and no neighbour peeks
+  FAIL one-section      main#top > section.secao:nth-of-type(1) > div.wrap > div.cartao.conexao "Adaptador ELM327   [1440]
+       a band: a box 89% of the section wide on a ground of its own that holds the heading or the intro: the section's own ground is the band (SR-4)
+       fix: put every block of <main> in a <section>, and give a band its own section instead of a ground inside one
+  FAIL one-heading      h2#titulo-conexao "Conexão com o adaptador"  [1440]
+       the hero holds an h2 (1): its heading is the h1, and an h2 opens the next section (SR-5)
+       fix: give each section one h2, first in its .wrap, and the hero only its h1
+  FAIL one-heading      h2#titulo-leituras "Leitura do motor"  [1440]
+       headings of two sections show whole on one screen at 11 of 17 scroll positions (64.7%; at scroll 0, 50, 100, 150px), here with "Conexão com o adaptador": at most 3% on a desktop (SR-5)
+       fix: make the sections one screen tall so their headings sit a screen apart and two never share one
+  FAIL container-edges  div#app > header.topo "Pular para o conteúdo Dados de demonstra"  [1440]
+       the nav's first box starts at 80px and its last ends at 1316px, not on its .wrap at 80-1360px (SR-6)
+       fix: use one container on every section and the nav (.wrap): one margin left and right, 64-120px on a desktop, 16-24px on a phone
+  FAIL container-edges  div#app "Pular para o conteúdo Dados de demonstra"  [1440]
+       a <div> at the top of the page, outside header.nav, main, footer.closing and nav.actionbar (SR-6)
+       fix: build the page as header.nav, a main of sections (each one in-flow .wrap plus background layers) and footer.closing
+  FAIL container-edges  main#top > section.secao:nth-of-type(1) > div.wrap "Conexão com o adaptador Adaptador ELM3  [1440]
+       the hero's .wrap holds 2 children, 0 of them .hero-text: one .hero-text and at most one strip (SR-6)
+       fix: build the page as header.nav, a main of sections (each one in-flow .wrap plus background layers) and footer.closing
+  FAIL container-edges  div.wrap > div.cartao.conexao > dl.conexao__dados > dt.rotulo:nth-of-type(1) "Adaptador"  [1440]
+       3 text blocks start on a left line at x 113, 33px from the container's left: text starts on the container's left, or on one split line (x 623, 732, 841) (also "ELM327 Bluetooth", "Pausar leitura Desconectar adapt") (SR-6
+       fix: start the text on the container's left, or on the one split line every split shares
+  FAIL row-lines        section.secao:nth-of-type(1) > div.wrap > div.cartao.conexao > dl.conexao__dados "Adaptado  [1440]
+       a row of 3 items: its first item starts at 113px, the container's left line at 80px; its last item ends at 1327px, the container's right line at 1360px (2px either way) (SR-7)
+       fix: start the row's first item on the container's left line and end its last on the right line, every item one height
+  FAIL text-only        main#top > section.secao:nth-of-type(3) "Falhas registradas"  [390]
+       the closing section is only text: no picture, icon, mock or effect in it
+       fix: give the section a visual: a photograph that fits, the real icons, or a UI fragment on a ground
+  FAIL screen-short     section.secao section.secao "Conexão com o adaptador Adaptado"  [1440, 390]
+       335px tall; one screen under the nav is 900px
+       fix: make the section one full screen (--h: 1, layout-v4.md section 2)
+  FAIL neighbour        section.secao section.secao "Conexão com o adaptador Adaptado"  [1440]
+       framed, 126px of section.secao section.secao "Leitura do motor Lendo os valore" shows
+       fix: keep the next section's heading and picture out of this screen
+  FAIL screen-short     section.secao section.secao "Leitura do motor Lendo os valore"  [1440]
+       686px tall; one screen under the nav is 900px
+       fix: make the section one full screen (--h: 1, layout-v4.md section 2)
+  FAIL screen-height    section.secao section.secao "Leitura do motor Lendo os valore"  [1440]
+       686px, 0.76 screens; a section is exactly one or two (--h)
+       fix: make the section exactly one or two screens (--h: 1 or 2)
+  FAIL neighbour        section.secao section.secao "Leitura do motor Lendo os valore"  [1440, 390]
+       framed, 109px of section.secao section.secao "Falhas registradas Abra uma falh" shows
+       fix: keep the next section's heading and picture out of this screen
+  FAIL screen-short     section.secao section.secao "Falhas registradas Abra uma falh"  [1440, 390]
+       260px tall; one screen under the nav is 900px
+       fix: make the section one full screen (--h: 1, layout-v4.md section 2)
+  FAIL screen-height    section.secao section.secao "Falhas registradas Abra uma falh"  [1440, 390]
+       260px, 0.29 screens; a section is exactly one or two (--h)
+       fix: make the section exactly one or two screens (--h: 1 or 2)
+  FAIL hero-fold        section.secao section.secao "Conexão com o adaptador Adaptado"  [1440, 390]
+       starts at y 331, not under the nav
+       fix: the hero fills the first screen alone, its button inside it
+  FAIL hero-fold        section.secao section.secao "Leitura do motor Lendo os valore"  [1440]
+       shows on the first screen from y 666
+       fix: the hero fills the first screen alone, its button inside it
+  7 WARN (not blocking), first: copy-actions (the page); one-screen main#top > section.secao:nth-of-type(2) ; skip-link div#app > header.topo > div.wrap > a.ski; share-meta head; section-air main#top > section.secao:nth-of-type(2) 
+A FAIL you judge false: add {"check": "<id>", "target": "<its where, enough to name that one finding>", "reason": "<why, 12+ characters>"} to .taste-skill/waivers.json (one finding each, 5 at most, never for kit-edited or checker-gaming); it goes in your report. Never edit the kit's files or hide the page from the checker.
+GATE: FAIL 33 (round 1 of 3)

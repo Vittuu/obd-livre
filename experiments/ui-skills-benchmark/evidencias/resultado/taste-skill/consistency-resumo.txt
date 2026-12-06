@@ -1,0 +1,41 @@
+consistency.mjs --widths 1440,1024,820,768,390 --rhythm-widths 1440,820,768,390 --page software
+resumo por verificacao (FAIL / WARN / primeira mensagem)
+
+  57 FAIL    0 WARN  section-height
+        the section is 123px tall (0.1 screens), 777px short of one screen (900px): every section after the hero is one screen or two, 2px either way (SR-2)
+  16 FAIL    0 WARN  one-section
+        the screen at scroll 331px (the top of section 1) shows 335px of section 1 and the heading of section 1 whole and the content of 2 sections, over 24px each beside section 2: a scre
+  15 FAIL    0 WARN  container-edges
+        the nav's first box starts at 80px and its last ends at 1316px, not on its .wrap at 80-1360px (SR-6)
+  10 FAIL    1 WARN  cta
+        the hero has no button (the nav's does not count)
+   8 FAIL    0 WARN  no-visual
+        no picture, effect or mock in this section; a feature section needs a visual
+   8 FAIL    0 WARN  one-heading
+        the hero holds an h2 (1): its heading is the h1, and an h2 opens the next section (SR-5)
+   7 FAIL    0 WARN  hero-screen
+        the hero ends at 666px on a 900px screen, 234px above the fold: it ends at the fold, 1px either way (SR-1)
+   5 FAIL    0 WARN  nav
+        no nav bar across the top of the first screen (a header with the brand, the section links and the main action)
+   4 FAIL    0 WARN  hero-fill
+        the next section shows on the first screen: it starts at 663px on a 900px screen (the hero ends at 666px)
+   3 FAIL    0 WARN  row-lines
+        a row of 3 items: its first item starts at 113px, the container's left line at 80px; its last item ends at 1327px, the container's right line at 1360px (2px either way) (SR-7)
+   3 FAIL    0 WARN  text-only
+        the closing section is only text: no picture, icon, mock or effect in it
+   1 FAIL    0 WARN  copy-headline
+        "Diagnóstico do veículo" does not name what is sold (leitura de falhas e valores do carro por um adaptador elm327, leitura, falhas, valores, from flags)
+   0 FAIL    4 WARN  section-air
+        75px of air between the content of these two sections: 128-480px (64-600px WARN) (SR-3)
+   0 FAIL    2 WARN  one-screen
+        1 section is shorter than the screen, so the next one's heading or picture shows with it: "Leitura do motor" is 686px of the 900px under the nav, and "Falhas registradas" shows bel
+   0 FAIL    1 WARN  copy-actions
+        the main action "Iniciar leitura" does not read word for word the same in the nav or hero and the closing section
+   0 FAIL    1 WARN  moment-none
+        a software page (--type) deals no moment: every kind carries one, two on a long page (moments.md)
+   0 FAIL    1 WARN  skip-link
+        the first Tab stop is "Pular para o conteúdo", not a skip link: a keyboard user tabs through the whole nav on every visit
+   0 FAIL    1 WARN  share-meta
+        the head lacks og:image, twitter:card: a shared link shows no picture or title of its own
+
+total 137 FAIL, 11 WARN em 18 verificacoes distintas.

@@ -1,0 +1,1332 @@
+{
+  "gerado": "2026-12-06T05:22:37.547Z",
+  "url": "http://127.0.0.1:8195/resultado/index.html?cenario=dados",
+  "pagina": "b63728fe-c127-451b-b671-d9cb91b4dce7",
+  "tamanhos": [
+    {
+      "tamanho": "desktop",
+      "url": "http://127.0.0.1:8195/resultado/index.html?cenario=dados",
+      "largura": 1425,
+      "total": 105,
+      "passaram": 105,
+      "falharam": 0,
+      "itens": [
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"app\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"aviso-demo\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"veiculo\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"adaptador\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"status-conexao\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"status-leitura\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"btn-conexao\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"btn-leitura\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"seletor-cenario\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"estado-carregando\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"estado-vazio\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"estado-erro\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"btn-recuperar\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"regiao-leituras\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"valor-rpm\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"valor-velocidade\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"valor-temperatura\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"valor-tensao\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"historico\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"historico-linha\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"lista-falhas\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"falhas-vazio\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"falha-P0171\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"falha-P0300\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"detalhe-falha\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"detalhe-falha-codigo\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"detalhe-falha-titulo\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"detalhe-falha-descricao\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"detalhe-falha-situacao\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"detalhe-falha-aviso\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"btn-fechar-detalhe\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "o histórico tem 6 linhas",
+          "passou": true,
+          "detalhe": "encontradas: 6"
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "a página declara lang=\"pt-BR\"",
+          "passou": true,
+          "detalhe": "pt-BR"
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe exatamente um h1",
+          "passou": true,
+          "detalhe": "encontrados: 1"
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "o veículo cita \"Chevrolet\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "o veículo cita \"Onix\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "o veículo cita \"2020\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "o motor cita \"1.0 Turbo Flex\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "o adaptador cita \"ELM327\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "valor-rpm mostra 850",
+          "passou": true,
+          "detalhe": "850"
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "valor-velocidade mostra 0",
+          "passou": true,
+          "detalhe": "0"
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "valor-temperatura mostra 88",
+          "passou": true,
+          "detalhe": "88"
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "valor-tensao mostra 13,8",
+          "passou": true,
+          "detalhe": "13,8"
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "a linha 1 do histórico traz 10:32:00 / 862 / 86 / 13,9",
+          "passou": true,
+          "detalhe": " 10:32:00 Rotação (rpm)862 Velocidade (km/h)0 Temperatura (°C)86 Tensão (V)13,9 "
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "a linha 2 do histórico traz 10:32:05 / 857 / 87 / 13,9",
+          "passou": true,
+          "detalhe": " 10:32:05 Rotação (rpm)857 Velocidade (km/h)0 Temperatura (°C)87 Tensão (V)13,9 "
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "a linha 3 do histórico traz 10:32:10 / 853 / 87 / 13,8",
+          "passou": true,
+          "detalhe": " 10:32:10 Rotação (rpm)853 Velocidade (km/h)0 Temperatura (°C)87 Tensão (V)13,8 "
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "a linha 4 do histórico traz 10:32:15 / 848 / 88 / 13,8",
+          "passou": true,
+          "detalhe": " 10:32:15 Rotação (rpm)848 Velocidade (km/h)0 Temperatura (°C)88 Tensão (V)13,8 "
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "a linha 5 do histórico traz 10:32:20 / 851 / 88 / 13,8",
+          "passou": true,
+          "detalhe": " 10:32:20 Rotação (rpm)851 Velocidade (km/h)0 Temperatura (°C)88 Tensão (V)13,8 "
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "a linha 6 do histórico traz 10:32:25 / 850 / 88 / 13,8",
+          "passou": true,
+          "detalhe": " 10:32:25 Rotação (rpm)850 Velocidade (km/h)0 Temperatura (°C)88 Tensão (V)13,8 "
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "a falha P0171 aparece na lista",
+          "passou": true,
+          "detalhe": "P0171 Confirmada Mistura muito pobre no banco 1"
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "a falha P0300 aparece na lista",
+          "passou": true,
+          "detalhe": "P0300 Pendente Falha de combustão em cilindro não identificado"
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "o aviso de dados de demonstração está visível",
+          "passou": true,
+          "detalhe": "Dados de demonstração. Nenhum veículo está conectado."
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "o aviso de demonstração fala de demonstração",
+          "passou": true,
+          "detalhe": "Dados de demonstração. Nenhum veículo está conectado."
+        },
+        {
+          "grupo": "cenário dados",
+          "nome": "as leituras aparecem",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenário dados",
+          "nome": "o histórico aparece",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenário dados",
+          "nome": "a lista de falhas aparece",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenário dados",
+          "nome": "o estado de carregando fica escondido",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenário dados",
+          "nome": "o estado de vazio fica escondido",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenário dados",
+          "nome": "o estado de erro fica escondido",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenário dados",
+          "nome": "o detalhe da falha começa escondido",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "conexão",
+          "nome": "desconectar muda a situação da conexão",
+          "passou": true,
+          "detalhe": "Conectado -> Desconectado"
+        },
+        {
+          "grupo": "conexão",
+          "nome": "desconectado, o texto diz desconectado",
+          "passou": true,
+          "detalhe": "Desconectado"
+        },
+        {
+          "grupo": "conexão",
+          "nome": "desconectado, o botão oferece conectar",
+          "passou": true,
+          "detalhe": "Conectar adaptador"
+        },
+        {
+          "grupo": "conexão",
+          "nome": "desconectado, o botão de leitura fica indisponível",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "conexão",
+          "nome": "desconectado, as leituras não são apresentadas como ao vivo",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "conexão",
+          "nome": "conectar volta para conectado",
+          "passou": true,
+          "detalhe": "Conectado"
+        },
+        {
+          "grupo": "conexão",
+          "nome": "conectado de volta, as leituras voltam",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "leitura",
+          "nome": "pausar muda a situação da leitura",
+          "passou": true,
+          "detalhe": "Lendo -> Pausada"
+        },
+        {
+          "grupo": "leitura",
+          "nome": "pausado, o texto diz pausada",
+          "passou": true,
+          "detalhe": "Pausada"
+        },
+        {
+          "grupo": "leitura",
+          "nome": "pausado, o botão oferece iniciar",
+          "passou": true,
+          "detalhe": "Iniciar leitura"
+        },
+        {
+          "grupo": "leitura",
+          "nome": "pausado, os valores continuam na tela",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "leitura",
+          "nome": "iniciar volta a leitura",
+          "passou": true,
+          "detalhe": "Lendo"
+        },
+        {
+          "grupo": "leitura",
+          "nome": "lendo, o botão oferece pausar",
+          "passou": true,
+          "detalhe": "Pausar leitura"
+        },
+        {
+          "grupo": "falha",
+          "nome": "clicar na falha abre o detalhe",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "falha",
+          "nome": "o detalhe mostra o código P0300",
+          "passou": true,
+          "detalhe": "P0300"
+        },
+        {
+          "grupo": "falha",
+          "nome": "o detalhe traz uma descrição",
+          "passou": true,
+          "detalhe": "A central registrou falhas de combustão sem identificar um cilindro específico."
+        },
+        {
+          "grupo": "falha",
+          "nome": "o detalhe informa a situação",
+          "passou": true,
+          "detalhe": "Pendente"
+        },
+        {
+          "grupo": "falha",
+          "nome": "o detalhe avisa que não indica reparo",
+          "passou": true,
+          "detalhe": "Este protótipo apenas mostra o que a central registrou. Ele não indica causa nem reparo."
+        },
+        {
+          "grupo": "falha",
+          "nome": "o detalhe não sugere peça nem serviço",
+          "passou": true,
+          "detalhe": "Detalhes da falha P0300 Falha de combustão em cilindro não identificado A central registrou falhas de combustão sem identificar um cilindro específico. Sistema "
+        },
+        {
+          "grupo": "falha",
+          "nome": "fechar esconde o detalhe",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "falha",
+          "nome": "a outra falha abre o próprio detalhe",
+          "passou": true,
+          "detalhe": "P0171"
+        },
+        {
+          "grupo": "cenários",
+          "nome": "o seletor muda para \"carregando\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "em \"carregando\", estado-carregando aparece",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "em \"carregando\", estado-erro fica escondido",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "o seletor muda para \"vazio\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "em \"vazio\", estado-vazio aparece",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "em \"vazio\", falhas-vazio aparece",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "em \"vazio\", estado-carregando fica escondido",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "em \"vazio\", estado-erro fica escondido",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "o seletor muda para \"erro\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "em \"erro\", estado-erro aparece",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "em \"erro\", btn-recuperar aparece",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "em \"erro\", estado-carregando fica escondido",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "o seletor muda para \"dados\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "em \"dados\", regiao-leituras aparece",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "em \"dados\", historico aparece",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "em \"dados\", lista-falhas aparece",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "em \"dados\", estado-erro fica escondido",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "o botão de recuperar sai do erro",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "depois de recuperar, as leituras voltam",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "depois de recuperar, a lista de falhas volta",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "layout",
+          "nome": "a página não rola na horizontal",
+          "passou": true,
+          "detalhe": "scrollWidth 1425 x clientWidth 1425"
+        },
+        {
+          "grupo": "layout",
+          "nome": "nenhum elemento passa da borda direita fora de uma área que rola",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "foco",
+          "nome": "há controles alcançáveis pelo teclado",
+          "passou": true,
+          "detalhe": "6 controles"
+        },
+        {
+          "grupo": "foco",
+          "nome": "todo controle tem nome acessível",
+          "passou": true,
+          "detalhe": ""
+        }
+      ]
+    },
+    {
+      "tamanho": "mobile",
+      "url": "http://127.0.0.1:8195/resultado/index.html?cenario=dados",
+      "largura": 390,
+      "total": 105,
+      "passaram": 105,
+      "falharam": 0,
+      "itens": [
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"app\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"aviso-demo\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"veiculo\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"adaptador\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"status-conexao\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"status-leitura\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"btn-conexao\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"btn-leitura\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"seletor-cenario\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"estado-carregando\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"estado-vazio\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"estado-erro\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"btn-recuperar\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"regiao-leituras\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"valor-rpm\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"valor-velocidade\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"valor-temperatura\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"valor-tensao\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"historico\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"historico-linha\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"lista-falhas\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"falhas-vazio\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"falha-P0171\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"falha-P0300\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"detalhe-falha\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"detalhe-falha-codigo\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"detalhe-falha-titulo\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"detalhe-falha-descricao\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"detalhe-falha-situacao\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"detalhe-falha-aviso\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe data-testid=\"btn-fechar-detalhe\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "o histórico tem 6 linhas",
+          "passou": true,
+          "detalhe": "encontradas: 6"
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "a página declara lang=\"pt-BR\"",
+          "passou": true,
+          "detalhe": "pt-BR"
+        },
+        {
+          "grupo": "estrutura",
+          "nome": "existe exatamente um h1",
+          "passou": true,
+          "detalhe": "encontrados: 1"
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "o veículo cita \"Chevrolet\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "o veículo cita \"Onix\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "o veículo cita \"2020\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "o motor cita \"1.0 Turbo Flex\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "o adaptador cita \"ELM327\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "valor-rpm mostra 850",
+          "passou": true,
+          "detalhe": "850"
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "valor-velocidade mostra 0",
+          "passou": true,
+          "detalhe": "0"
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "valor-temperatura mostra 88",
+          "passou": true,
+          "detalhe": "88"
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "valor-tensao mostra 13,8",
+          "passou": true,
+          "detalhe": "13,8"
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "a linha 1 do histórico traz 10:32:00 / 862 / 86 / 13,9",
+          "passou": true,
+          "detalhe": " 10:32:00 Rotação (rpm)862 Velocidade (km/h)0 Temperatura (°C)86 Tensão (V)13,9 "
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "a linha 2 do histórico traz 10:32:05 / 857 / 87 / 13,9",
+          "passou": true,
+          "detalhe": " 10:32:05 Rotação (rpm)857 Velocidade (km/h)0 Temperatura (°C)87 Tensão (V)13,9 "
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "a linha 3 do histórico traz 10:32:10 / 853 / 87 / 13,8",
+          "passou": true,
+          "detalhe": " 10:32:10 Rotação (rpm)853 Velocidade (km/h)0 Temperatura (°C)87 Tensão (V)13,8 "
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "a linha 4 do histórico traz 10:32:15 / 848 / 88 / 13,8",
+          "passou": true,
+          "detalhe": " 10:32:15 Rotação (rpm)848 Velocidade (km/h)0 Temperatura (°C)88 Tensão (V)13,8 "
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "a linha 5 do histórico traz 10:32:20 / 851 / 88 / 13,8",
+          "passou": true,
+          "detalhe": " 10:32:20 Rotação (rpm)851 Velocidade (km/h)0 Temperatura (°C)88 Tensão (V)13,8 "
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "a linha 6 do histórico traz 10:32:25 / 850 / 88 / 13,8",
+          "passou": true,
+          "detalhe": " 10:32:25 Rotação (rpm)850 Velocidade (km/h)0 Temperatura (°C)88 Tensão (V)13,8 "
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "a falha P0171 aparece na lista",
+          "passou": true,
+          "detalhe": "P0171 Confirmada Mistura muito pobre no banco 1"
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "a falha P0300 aparece na lista",
+          "passou": true,
+          "detalhe": "P0300 Pendente Falha de combustão em cilindro não identificado"
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "o aviso de dados de demonstração está visível",
+          "passou": true,
+          "detalhe": "Dados de demonstração. Nenhum veículo está conectado."
+        },
+        {
+          "grupo": "conteúdo",
+          "nome": "o aviso de demonstração fala de demonstração",
+          "passou": true,
+          "detalhe": "Dados de demonstração. Nenhum veículo está conectado."
+        },
+        {
+          "grupo": "cenário dados",
+          "nome": "as leituras aparecem",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenário dados",
+          "nome": "o histórico aparece",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenário dados",
+          "nome": "a lista de falhas aparece",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenário dados",
+          "nome": "o estado de carregando fica escondido",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenário dados",
+          "nome": "o estado de vazio fica escondido",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenário dados",
+          "nome": "o estado de erro fica escondido",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenário dados",
+          "nome": "o detalhe da falha começa escondido",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "conexão",
+          "nome": "desconectar muda a situação da conexão",
+          "passou": true,
+          "detalhe": "Conectado -> Desconectado"
+        },
+        {
+          "grupo": "conexão",
+          "nome": "desconectado, o texto diz desconectado",
+          "passou": true,
+          "detalhe": "Desconectado"
+        },
+        {
+          "grupo": "conexão",
+          "nome": "desconectado, o botão oferece conectar",
+          "passou": true,
+          "detalhe": "Conectar adaptador"
+        },
+        {
+          "grupo": "conexão",
+          "nome": "desconectado, o botão de leitura fica indisponível",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "conexão",
+          "nome": "desconectado, as leituras não são apresentadas como ao vivo",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "conexão",
+          "nome": "conectar volta para conectado",
+          "passou": true,
+          "detalhe": "Conectado"
+        },
+        {
+          "grupo": "conexão",
+          "nome": "conectado de volta, as leituras voltam",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "leitura",
+          "nome": "pausar muda a situação da leitura",
+          "passou": true,
+          "detalhe": "Lendo -> Pausada"
+        },
+        {
+          "grupo": "leitura",
+          "nome": "pausado, o texto diz pausada",
+          "passou": true,
+          "detalhe": "Pausada"
+        },
+        {
+          "grupo": "leitura",
+          "nome": "pausado, o botão oferece iniciar",
+          "passou": true,
+          "detalhe": "Iniciar leitura"
+        },
+        {
+          "grupo": "leitura",
+          "nome": "pausado, os valores continuam na tela",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "leitura",
+          "nome": "iniciar volta a leitura",
+          "passou": true,
+          "detalhe": "Lendo"
+        },
+        {
+          "grupo": "leitura",
+          "nome": "lendo, o botão oferece pausar",
+          "passou": true,
+          "detalhe": "Pausar leitura"
+        },
+        {
+          "grupo": "falha",
+          "nome": "clicar na falha abre o detalhe",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "falha",
+          "nome": "o detalhe mostra o código P0300",
+          "passou": true,
+          "detalhe": "P0300"
+        },
+        {
+          "grupo": "falha",
+          "nome": "o detalhe traz uma descrição",
+          "passou": true,
+          "detalhe": "A central registrou falhas de combustão sem identificar um cilindro específico."
+        },
+        {
+          "grupo": "falha",
+          "nome": "o detalhe informa a situação",
+          "passou": true,
+          "detalhe": "Pendente"
+        },
+        {
+          "grupo": "falha",
+          "nome": "o detalhe avisa que não indica reparo",
+          "passou": true,
+          "detalhe": "Este protótipo apenas mostra o que a central registrou. Ele não indica causa nem reparo."
+        },
+        {
+          "grupo": "falha",
+          "nome": "o detalhe não sugere peça nem serviço",
+          "passou": true,
+          "detalhe": "Detalhes da falha P0300 Falha de combustão em cilindro não identificado A central registrou falhas de combustão sem identificar um cilindro específico. Sistema "
+        },
+        {
+          "grupo": "falha",
+          "nome": "fechar esconde o detalhe",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "falha",
+          "nome": "a outra falha abre o próprio detalhe",
+          "passou": true,
+          "detalhe": "P0171"
+        },
+        {
+          "grupo": "cenários",
+          "nome": "o seletor muda para \"carregando\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "em \"carregando\", estado-carregando aparece",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "em \"carregando\", estado-erro fica escondido",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "o seletor muda para \"vazio\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "em \"vazio\", estado-vazio aparece",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "em \"vazio\", falhas-vazio aparece",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "em \"vazio\", estado-carregando fica escondido",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "em \"vazio\", estado-erro fica escondido",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "o seletor muda para \"erro\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "em \"erro\", estado-erro aparece",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "em \"erro\", btn-recuperar aparece",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "em \"erro\", estado-carregando fica escondido",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "o seletor muda para \"dados\"",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "em \"dados\", regiao-leituras aparece",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "em \"dados\", historico aparece",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "em \"dados\", lista-falhas aparece",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "em \"dados\", estado-erro fica escondido",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "o botão de recuperar sai do erro",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "depois de recuperar, as leituras voltam",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "cenários",
+          "nome": "depois de recuperar, a lista de falhas volta",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "layout",
+          "nome": "a página não rola na horizontal",
+          "passou": true,
+          "detalhe": "scrollWidth 390 x clientWidth 390"
+        },
+        {
+          "grupo": "layout",
+          "nome": "nenhum elemento passa da borda direita fora de uma área que rola",
+          "passou": true,
+          "detalhe": ""
+        },
+        {
+          "grupo": "foco",
+          "nome": "há controles alcançáveis pelo teclado",
+          "passou": true,
+          "detalhe": "6 controles"
+        },
+        {
+          "grupo": "foco",
+          "nome": "todo controle tem nome acessível",
+          "passou": true,
+          "detalhe": ""
+        }
+      ]
+    }
+  ],
+  "cenariosPelaUrl": [
+    {
+      "cenario": "carregando",
+      "passou": true,
+      "visto": {
+        "carregando": true,
+        "vazio": false,
+        "erro": false,
+        "leituras": false
+      }
+    },
+    {
+      "cenario": "vazio",
+      "passou": true,
+      "visto": {
+        "carregando": false,
+        "vazio": true,
+        "erro": false,
+        "leituras": false
+      }
+    },
+    {
+      "cenario": "erro",
+      "passou": true,
+      "visto": {
+        "carregando": false,
+        "vazio": false,
+        "erro": true,
+        "leituras": false
+      }
+    },
+    {
+      "cenario": "dados",
+      "passou": true,
+      "visto": {
+        "carregando": false,
+        "vazio": false,
+        "erro": false,
+        "leituras": true
+      }
+    }
+  ],
+  "total": 214,
+  "passaram": 214,
+  "falharam": 0
+}
