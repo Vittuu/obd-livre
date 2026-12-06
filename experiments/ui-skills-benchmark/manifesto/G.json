@@ -35,7 +35,15 @@
       "experiments/ui-skills-benchmark/evidencias/resultado/medicoes.json",
       "experiments/ui-skills-benchmark/evidencias/resultado/medicao.mjs",
       "experiments/ui-skills-benchmark/evidencias/resultado/extra-desktop-foco-teclado.png",
-      "experiments/ui-skills-benchmark/manifesto/G.json"
+      "experiments/ui-skills-benchmark/manifesto/G.json",
+      "experiments/ui-skills-benchmark/evidencias/resultado/recapturar.mjs",
+      "experiments/ui-skills-benchmark/evidencias/resultado/conferir-dimensoes.mjs",
+      "experiments/ui-skills-benchmark/evidencias/resultado/diagnostico-captura.mjs",
+      "experiments/ui-skills-benchmark/evidencias/resultado/diagnostico-captura.json",
+      "experiments/ui-skills-benchmark/evidencias/resultado/captura-verificacao.json",
+      "experiments/ui-skills-benchmark/evidencias/resultado/dimensoes-conferidas.json",
+      "experiments/ui-skills-benchmark/evidencias/resultado/dimensoes-capturas-invalidas.json",
+      "experiments/ui-skills-benchmark/evidencias/resultado/capturas-invalidas-2026-12-06/LEIA-ME.md"
     ],
     "relatorio": "experiments/ui-skills-benchmark/resultado/relatorio.md"
   },
@@ -132,6 +140,21 @@
       "dimensao": "legibilidade",
       "observacao": "Os quatro valores da leitura passaram a ser números de 32 px com peso 650 e algarismos tabulares; a tabela do histórico usa os mesmos algarismos tabulares, então as colunas de números alinham na vertical.",
       "medida": "valor-rpm: font-size 32px, font-weight 650, font-variant-numeric tabular-nums"
+    },
+    {
+      "dimensao": "outro",
+      "observacao": "Correcao de captura apos a coleta final: a conferencia lida do cabecalho IHDR mostrou nove das doze capturas padronizadas fora da dimensao combinada (desktop dados e dados-com-detalhe em 1425x1000, pagina inteira em 1779x1664; as cinco do mobile em 390x843 e a pagina inteira mobile em 488x2393). As doze foram refeitas e conferidas: 1440x1000 no desktop, 390x844 no mobile, pagina inteira 1440x1339 e 390x1923, todas na primeira tentativa.",
+      "medida": "antes: 9 de 12 fora da dimensao; depois: 0 de 12 fora da dimensao"
+    },
+    {
+      "dimensao": "outro",
+      "observacao": "Causa medida no proprio navegador: com barra de rolagem classica do Windows, window.innerWidth continua 1440 mas document.documentElement.clientWidth cai para 1425, e o full-screenshot captura a largura do conteudo, nao a do viewport; quando o viewport forcado nao estava em vigor a captura saia no tamanho real do painel do navegador.",
+      "medida": "innerW 1440 x clientW 1425 no cenario dados; painel do navegador 1779 px no desktop e 488 px no mobile"
+    },
+    {
+      "dimensao": "outro",
+      "observacao": "A implementacao nao foi alterada pela correcao de captura: index.html, estilo.css e app.js continuam byte-identicos aos objetos do commit d76120c8c40703444df6d2671938e027a7478ff2, e o que o servidor entregou por HTTP tem o mesmo SHA-256 do disco.",
+      "medida": "index.html b20128c8fca05b7ab70d9326a7eabe604b229b731cf95fea5ad0d8821744a7ab; estilo.css 046feea8853cf6a1a14c92906527afbfd820fafc1382df804b2ea5207ddac8a7; app.js f9fef945b787f9171ea76b7fd4e1970cb74a06b794eb2bd2178619067532a9ed"
     }
   ],
   "julgamentos": [
@@ -166,6 +189,9 @@
     "Tudo foi verificado só no navegador embutido do Orca. Firefox e Safari não foram testados; text-wrap: pretty, text-wrap: balance e font-weight: 650 degradam sem quebrar, mas isso não foi observado.",
     "Sendo o ensaio de controle, não houve checklist de nenhuma ferramenta: o que foi examinado foi o que eu decidi examinar, e o que não me ocorreu não aparece aqui como pendência conhecida.",
     "A porta padrão 8181 do servir.mjs estava ocupada por outro workspace, que servia o resultado/ dele. Usei a porta 8192 e confirmei por MD5 que o arquivo servido era o meu (2c028db703bfe3d3ec89bb6959d41035) e não o da outra raiz (dcf40dcbc52e2d5f34b46bdb436193c2). Qualquer verificação feita por engano na 8181 teria medido outra variante.",
-    "Rodar os scripts pelo shell POSIX do Git Bash corrompeu os argumentos (conversão de caminhos do MSYS reescreveu /resultado/index.html e http://). Os scripts foram executados pelo PowerShell; não testei se o problema ocorre em outros shells."
+    "Rodar os scripts pelo shell POSIX do Git Bash corrompeu os argumentos (conversão de caminhos do MSYS reescreveu /resultado/index.html e http://). Os scripts foram executados pelo PowerShell; não testei se o problema ocorre em outros shells.",
+    "A primeira execucao das capturas produziu nove das doze imagens fora da dimensao combinada, por perda do viewport forcado entre a navegacao e o disparo e pela barra de rolagem classica do Windows. As imagens foram refeitas com o viewport reaplicado imediatamente antes de cada captura e com conferencia do cabecalho IHDR; nenhuma imagem foi esticada, recortada ou retocada, e as antigas ficaram preservadas byte a byte em evidencias/resultado/capturas-invalidas-2026-12-06/.",
+    "A captura de pagina inteira so atinge a largura do ensaio quando o viewport e esticado na vertical ate o documento caber, porque o full-screenshot do navegador do Orca usa a largura do conteudo. O CSS desta variante nao usa unidade de altura de viewport nem media query de altura, entao isso nao muda o layout, mas a imagem de pagina inteira e renderizada sem barra de rolagem, diferente da vista rolavel.",
+    "O cenario dados em 1440 px reportou clientWidth 1440 nas medicoes da primeira execucao e 1425 no diagnostico da correcao, conforme a barra de rolagem seja sobreposta ou classica. A checagem de layout do verificador compara scrollWidth com clientWidth e as duas encolhem juntas, entao o resultado funcional e o mesmo; a suite nao foi repetida por nao haver lacuna concreta."
   ]
 }

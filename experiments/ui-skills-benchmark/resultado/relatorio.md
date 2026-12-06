@@ -329,3 +329,118 @@ números em 32 px com algarismos tabulares são o ganho mais direto para quem s�
 tudo normal; e acho que o maior risco do que fiz é a tabela que rola em celular, porque exige uma
 ação a mais para ver duas das cinco colunas. Não atribuo nota a este resultado e não o comparo com
 nenhum outro.
+
+---
+
+## 8. Correção das capturas (após a coleta final)
+
+A coleta final conferiu os cabeçalhos PNG e encontrou capturas fora da dimensão combinada. Esta
+seção registra só essa correção. **A implementação não foi tocada**: `index.html`, `estilo.css` e
+`app.js` continuam byte-idênticos aos do commit `d76120c8c40703444df6d2671938e027a7478ff2`,
+conferidos por SHA-256 contra os objetos do próprio commit. A suíte funcional não foi repetida,
+porque as verificações não dependem da dimensão do arquivo de imagem e já tinham passado.
+
+### O que estava errado
+
+A conferência lida do IHDR de cada arquivo mostrou que **nove das doze** capturas padronizadas
+estavam fora da dimensão — mais do que os dois casos apontados na coleta:
+
+| Arquivo | Antes | Agora |
+|---|---|---|
+| `desktop-1440x1000-carregando.png` | 1440×1000 | 1440×1000 |
+| `desktop-1440x1000-dados.png` | **1425×1000** | 1440×1000 |
+| `desktop-1440x1000-vazio.png` | 1440×1000 | 1440×1000 |
+| `desktop-1440x1000-erro.png` | 1440×1000 | 1440×1000 |
+| `desktop-1440x1000-dados-com-detalhe.png` | **1425×1000** | 1440×1000 |
+| `desktop-1440x1000-pagina-inteira.png` | **1779×1664** | **1440×1339** |
+| `mobile-390x844-carregando.png` | **390×843** | 390×844 |
+| `mobile-390x844-dados.png` | **390×843** | 390×844 |
+| `mobile-390x844-vazio.png` | **390×843** | 390×844 |
+| `mobile-390x844-erro.png` | **390×843** | 390×844 |
+| `mobile-390x844-dados-com-detalhe.png` | **390×843** | 390×844 |
+| `mobile-390x844-pagina-inteira.png` | **488×2393** | **390×1923** |
+
+### Causa, medida no próprio navegador
+
+1. **Barra de rolagem clássica do Windows.** Nos cenários em que a página é mais alta que o
+   viewport, `window.innerWidth` continua 1440 mas `document.documentElement.clientWidth` cai
+   para 1425, porque a barra ocupa 15 px. O `full-screenshot` captura a largura do conteúdo, não
+   a do viewport, então a página inteira saía 1425 px de largura — ou na largura real do painel
+   do navegador quando o viewport forçado não estava em vigor (1779 px no desktop, 488 px no
+   mobile). Medições em `evidencias/resultado/diagnostico-captura.json`.
+2. **Viewport forçado perdido entre a navegação e a captura.** Cada `goto` zera o tamanho
+   forçado; quando a reaplicação não chega a valer antes do disparo, a captura sai no tamanho do
+   painel. Foi o que produziu também o 390×843 do mobile.
+
+### Como foi corrigido
+
+`evidencias/resultado/recapturar.mjs`, servindo o mesmo resultado do commit `d76120c`:
+
+1. O viewport é reaplicado pelo mecanismo real do navegador (`orca viewport --width --height
+   --scale [--mobile]`) imediatamente antes de cada disparo.
+2. Cada PNG tem largura e altura lidas do cabeçalho IHDR logo depois de salvo; se não bater, a
+   captura é refeita (até 4 tentativas). Todas bateram na primeira.
+3. Para a página inteira, o viewport recebe a largura do ensaio e altura igual à altura natural
+   do documento, estabilizada por iteração até `scrollHeight` parar de mudar. Sem barra de
+   rolagem, `clientWidth` volta a ser a largura cheia do ensaio. O CSS desta variante não usa
+   nenhuma unidade de altura de viewport (`vh`, `svh`, `dvh`, `lvh`, `vmin`, `vmax`) nem media
+   query de altura — só `min-width`/`max-width` —, então esticar o viewport na vertical não muda
+   o layout, apenas evita o corte.
+
+**Nenhuma imagem foi esticada, recortada, redimensionada ou retocada**, e os arquivos antigos não
+foram alterados: estão preservados, byte a byte, em
+`evidencias/resultado/capturas-invalidas-2026-12-06/`, com `LEIA-ME.md` explicando por que saíram
+do conjunto principal.
+
+### Conferência
+
+```
+OK     desktop-1440x1000-carregando.png           1440x1000  esperado 1440x1000
+OK     desktop-1440x1000-dados-com-detalhe.png    1440x1000  esperado 1440x1000
+OK     desktop-1440x1000-dados.png                1440x1000  esperado 1440x1000
+OK     desktop-1440x1000-erro.png                 1440x1000  esperado 1440x1000
+OK     desktop-1440x1000-pagina-inteira.png       1440x1339  esperado 1440xnatural
+OK     desktop-1440x1000-vazio.png                1440x1000  esperado 1440x1000
+-      extra-desktop-foco-teclado.png             1440x1000  (fora do conjunto padronizado)
+OK     mobile-390x844-carregando.png              390x844  esperado 390x844
+OK     mobile-390x844-dados-com-detalhe.png       390x844  esperado 390x844
+OK     mobile-390x844-dados.png                   390x844  esperado 390x844
+OK     mobile-390x844-erro.png                    390x844  esperado 390x844
+OK     mobile-390x844-pagina-inteira.png          390x1923  esperado 390xnatural
+OK     mobile-390x844-vazio.png                   390x844  esperado 390x844
+
+12 imagens do conjunto padronizado conferidas, 0 fora da dimensão.
+```
+
+Identidade do que foi servido, conferida antes de capturar (servidor próprio na porta 8201,
+PID 49160, dono do socket confirmado por `Get-NetTCPConnection`):
+
+| Arquivo | SHA-256 por HTTP | SHA-256 em disco | No commit `d76120c` |
+|---|---|---|---|
+| `index.html` | `b20128c8fca05b7a…` | `b20128c8fca05b7a…` | `b20128c8fca05b7a…` |
+| `estilo.css` | `046feea8853cf6a1…` | `046feea8853cf6a1…` | `046feea8853cf6a1…` |
+| `app.js` | `f9fef945b787f917…` | `f9fef945b787f917…` | `f9fef945b787f917…` |
+
+### Observação de variação do ambiente
+
+No diagnóstico de hoje, o cenário `dados` em 1440 px reporta `clientWidth` 1425 (barra de rolagem
+clássica presente); nas medições da primeira execução, guardadas em
+`evidencias/resultado/medicoes.json`, o mesmo cenário reportou 1440. A checagem de layout do
+verificador compara `scrollWidth` com `clientWidth`, e as duas encolhem juntas, então o resultado
+funcional é o mesmo nos dois estados — por isso a suíte não foi repetida. Registro a variação
+como fato observado, sem alterar nenhum número já medido.
+
+### Arquivos novos desta correção
+
+- `evidencias/resultado/recapturar.mjs` — recaptura com verificação de cabeçalho.
+- `evidencias/resultado/conferir-dimensoes.mjs` — conferidor independente, lê o IHDR do arquivo.
+- `evidencias/resultado/diagnostico-captura.mjs` e `diagnostico-captura.json` — medição do
+  mecanismo de viewport que explica a causa.
+- `evidencias/resultado/captura-verificacao.json` — o que cada captura produziu, com tentativas.
+- `evidencias/resultado/dimensoes-conferidas.json` — conferência do conjunto válido.
+- `evidencias/resultado/dimensoes-capturas-invalidas.json` — conferência do conjunto descartado.
+- `evidencias/resultado/capturas-invalidas-2026-12-06/` — as doze imagens antigas e o `LEIA-ME.md`.
+
+Nenhum desses arquivos é da suíte comum: `scripts/capturar.mjs`, `scripts/verificar.mjs`,
+`scripts/verificacoes.js`, `scripts/servir.mjs`, `scripts/orca.mjs`, `base/`, `BRIEFING.md` e
+`PROTOCOLO.md` continuam intocados.
