@@ -1,0 +1,38 @@
+==== MODO CLARO
+OK    17.06:1 (min 4.5)  texto principal / fundo  #0F172A sobre #F8FAFC
+OK    17.85:1 (min 4.5)  texto principal / cartao  #0F172A sobre #FFFFFF
+OK     7.24:1 (min 4.5)  texto secundario / fundo  #475569 sobre #F8FAFC
+OK     7.58:1 (min 4.5)  texto secundario / cartao  #475569 sobre #FFFFFF
+OK     6.81:1 (min 4.5)  texto secundario / muted  #475569 sobre #F1F3F5
+OK    11.50:1 (min 4.5)  on-primary / primary  #FFFFFF sobre #1E3A5F
+OK     5.57:1 (min 4.5)  on-accent PRETO / accent  #000000 sobre #059669
+FALHA  3.77:1 (min 4.5)  branco / accent  #FFFFFF sobre #059669
+OK     4.83:1 (min 4.5)  on-destructive / destructive  #FFFFFF sobre #DC2626
+OK     4.83:1 (min 4.5)  destructive / cartao  #DC2626 sobre #FFFFFF
+OK     5.17:1 (min 4.5)  secondary / cartao  #2563EB sobre #FFFFFF
+OK    11.50:1 (min 4.5)  primary / cartao  #1E3A5F sobre #FFFFFF
+FALHA  1.24:1 (min 3.0)  borda token / cartao (nao-texto)  #E4E7EB sobre #FFFFFF
+FALHA  1.19:1 (min 3.0)  borda token / fundo (nao-texto)  #E4E7EB sobre #F8FAFC
+OK    10.99:1 (min 3.0)  ring / fundo (foco)  #1E3A5F sobre #F8FAFC
+OK     7.58:1 (min 3.0)  muted-fg como borda de controle  #475569 sobre #FFFFFF
+==== MODO ESCURO
+OK    17.06:1 (min 4.5)  texto principal / fundo  #F8FAFC sobre #0F172A
+OK    14.98:1 (min 4.5)  texto principal / cartao  #F8FAFC sobre #1B2336
+OK     6.11:1 (min 4.5)  texto secundario / cartao  #94A3B8 sobre #1B2336
+OK     6.96:1 (min 4.5)  texto secundario / fundo  #94A3B8 sobre #0F172A
+OK     5.21:1 (min 4.5)  texto secundario / muted  #94A3B8 sobre #272F42
+OK    14.63:1 (min 4.5)  on-primary / primary  #FFFFFF sobre #1E293B
+OK     7.83:1 (min 4.5)  on-accent / accent  #0F172A sobre #22C55E
+OK     6.88:1 (min 4.5)  accent como texto / cartao  #22C55E sobre #1B2336
+FALHA  4.16:1 (min 4.5)  destructive como texto / cartao  #EF4444 sobre #1B2336
+OK     5.58:1 (min 4.5)  on-destructive PRETO / destructive  #000000 sobre #EF4444
+FALHA  2.07:1 (min 3.0)  borda / cartao (nao-texto)  #475569 sobre #1B2336
+OK    17.85:1 (min 3.0)  ring / fundo (foco)  #FFFFFF sobre #0F172A
+==== REALCES (3:1 de contraste nao-textual)
+FALHA  1.09:1 (min 3.0)  ESCURO realce antigo (--cor-primaria) sobre superficie de aviso  #1E293B sobre #272F42
+FALHA  1.07:1 (min 3.0)  ESCURO realce antigo (--cor-primaria) sobre cartao  #1E293B sobre #1B2336
+OK     5.21:1 (min 3.0)  ESCURO realce novo (#94A3B8) sobre superficie de aviso  #94A3B8 sobre #272F42
+OK     6.11:1 (min 3.0)  ESCURO realce novo (#94A3B8) sobre cartao  #94A3B8 sobre #1B2336
+OK     4.05:1 (min 3.0)  ESCURO icone de erro #EF4444 sobre #3A1D21  #EF4444 sobre #3A1D21
+OK    10.34:1 (min 3.0)  CLARO realce #1E3A5F sobre superficie de aviso #F1F3F5  #1E3A5F sobre #F1F3F5
+OK     4.41:1 (min 3.0)  CLARO icone de erro #DC2626 sobre #FEF2F2  #DC2626 sobre #FEF2F2
