@@ -1,0 +1,9 @@
+OK     desktop 1440x1000: 105/105 checagens
+OK     mobile 390x844: 105/105 checagens
+OK     ?cenario=carregando abre no estado certo
+OK     ?cenario=vazio abre no estado certo
+OK     ?cenario=erro abre no estado certo
+OK     ?cenario=dados abre no estado certo
+
+Total: 214/214 checagens passaram, 0 falharam.
+Relatório salvo em C:\Users\victo\orca\workspaces\obd-livre\ensaio-ui-impeccable\experiments\ui-skills-benchmark\evidencias\H\verificacao.json

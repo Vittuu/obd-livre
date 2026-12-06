@@ -1,0 +1,274 @@
+{
+  "rotulo": "H",
+  "ferramenta": {
+    "tipo": "skill",
+    "nome": "impeccable",
+    "versao": "4.13.1",
+    "repositorio": "https://github.com/pbakaus/impeccable",
+    "sha": "2c8eadfe116fd49e53ac8bc7e0b90495758335e5",
+    "skillMd": ".agents/skills/impeccable/SKILL.md",
+    "dependencias": [
+      ".agents/skills/impeccable/reference/ (52 arquivos)",
+      ".agents/skills/impeccable/scripts/ (launcher impeccable + impeccable.cmd, VERSION 0.1.35, engine-checksums.txt, command-metadata.json, data/font-index.json, live-browser*.js, modern-screenshot.umd.js)",
+      ".agents/skills/impeccable/agents/ (5 .toml + openai.yaml, nao usados: subagentes proibidos neste ensaio)",
+      "binario impeccable-engine 0.1.35, baixado pelo launcher para IMPECCABLE_HOME isolado (scratchpad), fora de ~/.impeccable"
+    ],
+    "instaladaEm": "experiments/ui-skills-benchmark/.agents/skills/impeccable/",
+    "executada": true,
+    "scriptsRodados": [
+      {
+        "comando": ".agents/skills/impeccable/scripts/impeccable context --target resultado/index.html",
+        "resultado": "ok",
+        "saida": "exit 0. Devolveu NO_PRODUCT_MD, PRODUCT_INIT_REQUIRED, RESOLVED_CONTEXT (projectRoot=experiments/ui-skills-benchmark, productPath=null, designPath=null, platform=null), MANUAL_DETECTOR_REQUIRED, AUTONOMY_DIRECTIVE_CHECK, SUBAGENT_AUTHORIZATION, IMAGE_TOOLS: ffmpeg, CONTEXT_STALE (hook-not-installed), UPDATE_AVAILABLE (v4.13.2), TELEMETRY_NOTICE."
+      },
+      {
+        "comando": ".agents/skills/impeccable/scripts/impeccable --help",
+        "resultado": "ok",
+        "saida": "Lista de verbos. Os verbos `shot` e `detect` usados por SKILL.md/polish.md nao aparecem no help desta versao mas existem e funcionam."
+      },
+      {
+        "comando": ".agents/skills/impeccable/scripts/impeccable critique-storage latest \"resultado/index.html\" --json",
+        "resultado": "ok",
+        "saida": "exit 2, sem saida: nao existe critica anterior para este alvo, como polish.md secao 2 preve. Passada independente feita assim mesmo."
+      },
+      {
+        "comando": ".agents/skills/impeccable/scripts/impeccable shot \"http://127.0.0.1:8191|8193/resultado/index.html?cenario=<c>\" --viewport 1440x1000,390x844 [--full]",
+        "resultado": "ok",
+        "saida": "6 execucoes (incumbente antes de editar, depois dados/carregando/vazio/erro e mobile em pagina inteira). Gerou os PNGs dos dois tamanhos em cada chamada; foi a ferramenta de inspecao visual exigida por polish.md secao 2 e por craft-floor.md."
+      },
+      {
+        "comando": ".agents/skills/impeccable/scripts/impeccable detect --json resultado/index.html resultado/estilo.css resultado/app.js",
+        "resultado": "ok",
+        "saida": "1a execucao exit 2 com 3 achados: (a) low-contrast advisory, hover do botao primario branco sobre #3b76e4 = 4,3:1 (precisa 4,5:1); (b) cramped-padding warning em .rolagem, tabela encostando na borda do contendor que rola; (c) cramped-padding warning em .faixa-demo, 'children flush against bg on bottom'. 2a execucao exit 2 com 1 achado (so o (c)). 3a e ultima execucao: exit 0, []."
+      },
+      {
+        "comando": ".agents/skills/impeccable/scripts/impeccable hooks on",
+        "resultado": "não executado",
+        "saida": "Proibido pela tarefa do ensaio e pelo PROTOCOLO secao 4: nenhum hook persistente. .agents/hooks.json do repositorio da skill tambem nao foi copiado. O proprio context sinalizou CONTEXT_STALE hook-not-installed e manda apenas reportar, nao consertar."
+      },
+      {
+        "comando": ".agents/skills/impeccable/scripts/impeccable critique-storage close \"resultado/index.html\" <snapshot_file>",
+        "resultado": "não executado",
+        "saida": "polish.md proibe fechar quando nenhum snapshot foi lido. `latest` saiu em exit 2, entao nao havia snapshot_file para reter."
+      },
+      {
+        "comando": ".agents/skills/impeccable/scripts/impeccable doctor",
+        "resultado": "não executado",
+        "saida": "SKILL.md manda nunca reparar drift como efeito colateral de uma tarefa de design; o achado CONTEXT_STALE so chega ao usuario pela frase fixa, repassada no relatorio."
+      },
+      {
+        "comando": ".agents/skills/impeccable/scripts/impeccable init (reference/init.md, PRODUCT.md)",
+        "resultado": "não executado",
+        "saida": "O proprio context autoriza: 'For any other (scoped) command against existing code, proceed using the code as context and offer /impeccable init as a suggestion (do not block)'. Um PRODUCT.md exigiria entrevista com usuario inalcancavel ou invencao, e o briefing imutavel e a fonte de verdade deste experimento."
+      },
+      {
+        "comando": "subagentes da skill (impeccable_finish_reviewer, impeccable_motion_reviewer, impeccable_documenter, impeccable_asset_producer, impeccable_manual_edit_applier)",
+        "resultado": "não executado",
+        "saida": "A tarefa do ensaio proibe criar subagentes ou workers. Revisao feita no proprio fio, substituicao permitida e declarada conforme a clausula SUBAGENT_AUTHORIZATION."
+      },
+      {
+        "comando": ".agents/skills/impeccable/scripts/impeccable live / generate / font-fetch",
+        "resultado": "não executado",
+        "saida": "live e generate dependem de escolha interativa do usuario, que nao existe neste ensaio. font-fetch nao se aplica: o briefing secao 7 proibe rede em tempo de execucao e operate.md autoriza explicitamente pilha de fontes do sistema em produto."
+      },
+      {
+        "comando": "node scripts/servir.mjs --raiz . --porta 8193",
+        "resultado": "ok",
+        "saida": "Servidor comum do experimento em porta propria. A porta padrao 8181 estava ocupada por outro workspace e nao foi usada; nenhum processo de outro workspace foi encerrado."
+      },
+      {
+        "comando": "node scripts/verificar.mjs --base http://127.0.0.1:8193 --caminho /resultado/index.html --saida evidencias/H/verificacao.json",
+        "resultado": "ok",
+        "saida": "214/214 checagens passaram, 0 falharam. desktop 1440x1000: 105/105; mobile 390x844: 105/105; os quatro ?cenario= abrem no estado certo."
+      },
+      {
+        "comando": "node scripts/capturar.mjs --base http://127.0.0.1:8193 --caminho /resultado/index.html --variante H",
+        "resultado": "ok",
+        "saida": "12 capturas em evidencias/H. Na primeira rodada duas capturas moveis sairam em 390x843 (viewport ainda nao aplicado quando o tiro saiu, oscilacao do script); detectado pelas dimensoes e refeito. As 12 entregues estao em 1440x1000 e 390x844."
+      }
+    ],
+    "hooksAtivados": []
+  },
+  "ambiente": {
+    "agente": "Claude (Claude Code, worker despachado pelo Orca)",
+    "modelo": "claude-opus-5[1m]",
+    "esforco": "não informado pelo ambiente",
+    "commitBase": "02e926ba1d9dbbc95e023671ee8a4f3460d7ecdd",
+    "sistema": "Windows 11 Pro 10.0.26300",
+    "node": "v24.16.0"
+  },
+  "execucao": {
+    "inicio": "2026-12-06T01:34:30-03:00",
+    "fim": "2026-12-06T02:11:21-03:00",
+    "passadasDeEdicao": 4,
+    "revisaoAutomatica": true,
+    "arquivosEntregues": [
+      "experiments/ui-skills-benchmark/resultado/index.html",
+      "experiments/ui-skills-benchmark/resultado/estilo.css",
+      "experiments/ui-skills-benchmark/resultado/app.js",
+      "experiments/ui-skills-benchmark/resultado/relatorio.md",
+      "experiments/ui-skills-benchmark/manifesto/H.json",
+      "experiments/ui-skills-benchmark/evidencias/H/verificacao.json",
+      "experiments/ui-skills-benchmark/evidencias/H/verificacao-saida.txt",
+      "experiments/ui-skills-benchmark/evidencias/H/impeccable-detect.json",
+      "experiments/ui-skills-benchmark/evidencias/H/identidade.txt"
+    ],
+    "relatorio": "experiments/ui-skills-benchmark/resultado/relatorio.md"
+  },
+  "verificacao": {
+    "arquivo": "experiments/ui-skills-benchmark/evidencias/H/verificacao.json",
+    "total": 214,
+    "passaram": 214,
+    "falharam": 0,
+    "falhas": [],
+    "consoleLimpo": true,
+    "requisicoesExternas": 0
+  },
+  "capturas": {
+    "desktop": [
+      "evidencias/H/desktop-1440x1000-carregando.png",
+      "evidencias/H/desktop-1440x1000-dados.png",
+      "evidencias/H/desktop-1440x1000-vazio.png",
+      "evidencias/H/desktop-1440x1000-erro.png",
+      "evidencias/H/desktop-1440x1000-dados-com-detalhe.png",
+      "evidencias/H/desktop-1440x1000-pagina-inteira.png"
+    ],
+    "mobile": [
+      "evidencias/H/mobile-390x844-carregando.png",
+      "evidencias/H/mobile-390x844-dados.png",
+      "evidencias/H/mobile-390x844-vazio.png",
+      "evidencias/H/mobile-390x844-erro.png",
+      "evidencias/H/mobile-390x844-dados-com-detalhe.png",
+      "evidencias/H/mobile-390x844-pagina-inteira.png"
+    ]
+  },
+  "conteudo": {
+    "obrigatorioCompleto": true,
+    "faltando": [],
+    "inventouConteudo": false,
+    "inventado": []
+  },
+  "observacoes": [
+    {
+      "dimensao": "contraste",
+      "observacao": "Menor contraste de texto medido no render contra o fundo computado, em 1440x1000: descricao da falha e rotulos do detalhe.",
+      "medida": "5,35:1 (minimo exigido para corpo: 4,5:1)"
+    },
+    {
+      "dimensao": "contraste",
+      "observacao": "O detector da skill pegou o unico ponto abaixo do piso: :hover do botao primario, branco sobre #3b76e4. Corrigido para #316ddb.",
+      "medida": "4,3:1 -> 4,74:1"
+    },
+    {
+      "dimensao": "contraste",
+      "observacao": "Texto sobre o painel escuro: rotulos secundarios e nome do adaptador em #a3b0bf sobre #111821; estado indisponivel do botao de leitura em #7b8897.",
+      "medida": "8,09:1 e 4,90:1"
+    },
+    {
+      "dimensao": "foco",
+      "observacao": "Controle alcancado por teclado (5 Tabs ate falha-P0300) recebe anel visivel com afastamento, e tem nome acessivel.",
+      "medida": "outline rgb(20, 82, 196), 2px, outline-offset 2px"
+    },
+    {
+      "dimensao": "foco",
+      "observacao": "A base chamava titulo.focus?.() num <h3> sem tabindex, entao o foco nao se movia ao abrir o detalhe da falha. Com tabindex=\"-1\" o foco passa a mover-se e, em 390px, traz o detalhe para a tela.",
+      "medida": "document.activeElement passa a ser #titulo-detalhe apos o clique na falha"
+    },
+    {
+      "dimensao": "layout",
+      "observacao": "Em 390px a pagina nao rola na horizontal e a tabela de historico rola dentro da propria area.",
+      "medida": "documentElement 390/390; .rolagem scrollWidth/clientWidth = 604/324"
+    },
+    {
+      "dimensao": "layout",
+      "observacao": "Os quatro valores de leitura passaram de uma linha cada (rotulo valor unidade em fluxo) para grade: 4 colunas em 1440x1000 e 2 colunas em 390x844.",
+      "medida": "leituras por linha em 390px: 2"
+    },
+    {
+      "dimensao": "layout",
+      "observacao": "Folga inferior real da faixa de demonstracao, medida no render, no ponto em que o detector acusou 'no inset'.",
+      "medida": "16,0px (paddingBottom computado: 16px)"
+    },
+    {
+      "dimensao": "estados",
+      "observacao": "Console do navegador vazio depois de percorrer os quatro cenarios, conectar/desconectar, iniciar/pausar e abrir/fechar os dois detalhes.",
+      "medida": "console entries: 0"
+    },
+    {
+      "dimensao": "estados",
+      "observacao": "Comportamentos conferidos no navegador: pausar -> status 'Pausada', botao 'Iniciar leitura', valores permanecem na tela; desconectar -> status 'Desconectado', leitura 'Parada', botao de leitura disabled, estado vazio visivel.",
+      "medida": "214/214 checagens funcionais, incluindo os grupos conexao, leitura, falha e cenarios"
+    },
+    {
+      "dimensao": "desempenho",
+      "observacao": "Nenhuma requisicao de rede em tempo de execucao: a tela abre igual offline.",
+      "medida": "performance.getEntriesByType('resource') com origem diferente da pagina: 0"
+    },
+    {
+      "dimensao": "acessibilidade",
+      "observacao": "Nenhum controle focavel com altura abaixo de 32px em 1440x1000 nem em 390x844; sob pointer: coarse o minimo e 44px.",
+      "medida": "controles abaixo de 32px: 0"
+    },
+    {
+      "dimensao": "legibilidade",
+      "observacao": "Menor corpo de texto da pagina depois do ultimo ajuste: o <code> da nota de harness.",
+      "medida": "11,4px -> 12,2px"
+    },
+    {
+      "dimensao": "outro",
+      "observacao": "Identidade da URL validada provada por hash SHA-256: os tres arquivos servidos em http://127.0.0.1:8193/resultado/ batem com o disco, e o hash lido de dentro da propria pagina no navegador bate com o de index.html.",
+      "medida": "index.html ea4968917328a164 (disco = servido = lido no navegador); base/index.html 0af67f276d435e84, diferente"
+    },
+    {
+      "dimensao": "outro",
+      "observacao": "Variavel de ambiente CLAUDE_EFFORT=high existe no shell, mas nao e esforco declarado pelo runtime para esta sessao; registrada so como observacao, nunca como o campo ambiente.esforco.",
+      "medida": "CLAUDE_EFFORT=high"
+    }
+  ],
+  "julgamentos": [
+    {
+      "dimensao": "hierarquia",
+      "julgamento": "Tirar o seletor de cenario de dentro do produto e junta-lo ao aviso de demonstracao, numa faixa propria no topo, foi a mudanca de maior efeito na hierarquia.",
+      "porque": "Na base ele era a segunda de quatro secoes de peso igual, competindo com os dados do carro, embora o proprio briefing diga que ele e instrumento do experimento e nao do produto. Julgamento: a tela passa a ler-se como produto, nao como bancada de teste. Nao esta medido."
+    },
+    {
+      "dimensao": "fluxo de leitura",
+      "julgamento": "A grade de quatro valores com numero grande le melhor que a linha 'rotulo valor unidade' da base.",
+      "porque": "O numero e o que a pessoa procura; em fluxo de texto ele some no meio do rotulo. Julgamento de varredura, nao medido: o que esta medido e so a mudanca de layout (4 e 2 colunas)."
+    },
+    {
+      "dimensao": "adequação ao produto",
+      "julgamento": "Distinguir 'Confirmada' de 'Pendente' por forma (preenchida x contornada, ambas em neutro) e nao por cor de risco foi a escolha correta, mesmo sendo visualmente mais discreta.",
+      "porque": "Vermelho/ambar nessas duas situacoes contrabandearia gravidade em escala, que o briefing secao 4 proibe. A skill (operate.md) autoriza cor de estado 'only where they carry meaning', e aqui ela nao carregaria significado verdadeiro."
+    },
+    {
+      "dimensao": "acabamento",
+      "julgamento": "Tematizar as superficies que o navegador desenha (selecao de texto, barra de rolagem da tabela, anel de foco, numerais tabulares, afastamento de sublinhado) e o item que eu teria pulado sem a skill.",
+      "porque": "A craft-floor.md chama isso de 'o sinal mais barato de que uma pagina foi construida e nao montada, e o que os modelos pulam com mais confiabilidade'. Julgamento: a observacao esta certa neste caso."
+    },
+    {
+      "dimensao": "consistência",
+      "julgamento": "O detector e util como rede mecanica, mas nao substitui medir no render.",
+      "porque": "Dos tres achados, dois eram defeito real e um era falso-positivo por ele nao resolver o atalho logico padding-block; a folga real era de 16,0px. Sem medir, eu teria 'consertado' algo correto."
+    },
+    {
+      "dimensao": "outro",
+      "julgamento": "A corregao do texto do estado vazio e a unica alteracao de texto do ensaio e eu a considero dentro do briefing, nao fora dele.",
+      "porque": "A base dizia sempre 'Inicie a leitura para ver os dados.', inclusive desconectado (quando o controle de leitura esta disabled) e inclusive lendo: estado enganoso, item 1 da triagem da polish.md. A troca nao cria dado nenhum sobre o veiculo; e orientacao da tela sobre o proprio controle. Quem avaliar pode discordar, e por isso esta declarado."
+    }
+  ],
+  "limitacoes": [
+    "Nao existem PRODUCT.md nem DESIGN.md neste projeto, entao a skill rodou sem autoridade visual propria: a direcao saiu do briefing, de mode-operate.md e de craft-floor.md. A parte do valor da skill que depende de consistencia contra um sistema ja capturado nao teve como aparecer numa tela unica e isolada.",
+    "O hook de deteccao automatica da skill nao rodou durante a edicao, por proibicao do ensaio. O detector foi rodado a mao (como MANUAL_DETECTOR_REQUIRED manda nesse caso), mas o ciclo 'achado a cada edicao' que a skill oferece nao foi exercitado.",
+    "Os subagentes de revisao da skill (finish_reviewer, motion_reviewer e os outros) nao foram usados: a tarefa deste ensaio proibe criar subagentes. A revisao equivalente foi feita no proprio fio.",
+    "init/PRODUCT.md e new-work/DESIGN.md nao foram executados. Nao da para saber quanto do resultado mudaria se eles existissem.",
+    "O detector tem um falso-positivo confirmado: ele nao le o atalho logico padding-block e acusou cramped-padding onde havia 16,0px medidos. Troquei por longhand, sem mudanca visual, so para zerar a saida.",
+    "Sem modo escuro: color-scheme: light esta fixado. operate.md manda escolher claro ou escuro pela cena de uso e escolhi claro; um par claro/escuro dobraria a superficie de verificacao sem o briefing pedir, e tornaria as capturas dependentes do tema do navegador.",
+    "Nao verifiquei com leitor de tela real. Papeis, nomes acessiveis, ordem de foco e regioes foram conferidos por inspecao e por teclado, nao com NVDA ou VoiceOver.",
+    "Nao verifiquei em outros navegadores. Tudo foi medido no engine do browser do Orca e no engine do impeccable shot; scrollbar-color, text-wrap: pretty/balance e o sombreado de rolagem degradam sem quebrar onde nao houver suporte, mas Safari e Firefox nao foram testados.",
+    "O checkout completo do repositorio da skill falhou no Windows com 'Filename too long' em tests/framework-fixtures/nextjs-turborepo/. So a arvore .agents/skills/impeccable/ foi restaurada e usada; nao sei se algum recurso fora dela seria relevante.",
+    "Na primeira rodada de capturas, duas capturas moveis sairam em 390x843 porque o viewport ainda nao tinha sido aplicado quando o tiro saiu (oscilacao do capturar.mjs, nao defeito da tela). Detectei pelas dimensoes e refiz; as 12 entregues estao corretas.",
+    "O anel de foco aparece no titulo 'Detalhes da falha' quando o detalhe abre, consequencia direta do tabindex=\"-1\" que move o foco para a regiao revelada. E o comportamento correto, mas pode estranhar quem nao espera.",
+    "Esforco do modelo nao foi informado pelo runtime, pelo argv nem pelo despacho; nao deduzi nenhum valor. Contagem de tokens desta sessao nao e exposta pelo ambiente e por isso nao foi registrada."
+  ]
+}

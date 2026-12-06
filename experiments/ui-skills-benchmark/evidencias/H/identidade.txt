@@ -1,0 +1,17 @@
+Identidade da URL validada — ensaio H (Impeccable)
+Gerado em: 2026-12-06T02:10:58-03:00
+
+Servidor: node scripts/servir.mjs --raiz . --porta 8193
+URL validada e capturada: http://127.0.0.1:8193/resultado/index.html
+A porta padrao 8181 estava ocupada por outro workspace e NAO foi usada.
+
+SHA-256 (16 primeiros digitos) — disco x URL servida:
+  index.html   disco=ea4968917328a164 servido=ea4968917328a164 IGUAL
+  estilo.css   disco=0fc9650ff91953a7 servido=0fc9650ff91953a7 IGUAL
+  app.js       disco=364535d11b40e4c7 servido=364535d11b40e4c7 IGUAL
+
+Controle negativo (base/index.html, deve diferir):
+  base/index.html 0af67f276d435e84
+
+Lido de dentro do navegador que validou e capturou:
+  {"url":"http://127.0.0.1:8193/resultado/index.html?cenario=dados","sha256_16":"ea4968917328a164","titulo":"Diagnóstico do veículo — OBD Livre (demonstração)"}
