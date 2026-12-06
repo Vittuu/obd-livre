@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Comparação cega A–H — experimento de skills de UI</title>
+  <style>
+    body { margin: 0; padding: 16px; font-family: system-ui, sans-serif; line-height: 1.5; color: #111; background: #fff; }
+    h1 { font-size: 1.5rem; margin: 0 0 4px; }
+    .sub { color: #444; margin: 0 0 16px; }
+    .controles { position: sticky; top: 0; padding: 12px 0; background: #fff; border-bottom: 1px solid #ccc; margin-bottom: 16px; }
+    .controles label { margin-right: 8px; }
+    .controles select, .controles button { font: inherit; padding: 6px 10px; border: 1px solid #666; background: #f2f2f2; cursor: pointer; }
+    .grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+    .cartao { border: 1px solid #ccc; padding: 12px; }
+    .cartao h2 { font-size: 1.125rem; margin: 0 0 4px; }
+    .ferramenta { font-size: .875rem; color: #444; margin: 0 0 8px; min-height: 1.5em; }
+    .ferramenta[hidden] { display: none; }
+    .cartao img { display: block; width: 100%; height: auto; border: 1px solid #ddd; background: #fafafa; }
+    .falta { padding: 24px 8px; text-align: center; color: #666; border: 1px dashed #bbb; font-size: .875rem; }
+    textarea { width: 100%; min-height: 90px; font: inherit; margin-top: 8px; padding: 6px; border: 1px solid #999; }
+    .aviso { padding: 8px; border: 1px solid #666; background: #f7f7f7; }
+    pre { overflow-x: auto; padding: 8px; border: 1px solid #ccc; background: #fafafa; font-size: .8125rem; }
+    :focus-visible { outline: 2px solid #0b57d0; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <h1>Comparação cega A–H</h1>
+  <p class="sub">
+    Oito variantes da mesma tela, com rótulos sorteados. Avalie antes de revelar quem é quem.
+  </p>
+
+  <p class="aviso">
+    Anote observação (o que dá para medir) separada de julgamento (o que é opinião). Não dê nota
+    e não classifique: o objetivo é um quadro de diferenças, não um vencedor.
+  </p>
+
+  <div class="controles">
+    <label for="cenario">Cenário</label>
+    <select id="cenario">
+      <option value="dados" selected>Dados disponíveis</option>
+      <option value="carregando">Carregando</option>
+      <option value="vazio">Vazio</option>
+      <option value="erro">Erro</option>
+      <option value="dados-com-detalhe">Detalhe da falha aberto</option>
+      <option value="pagina-inteira">Página inteira</option>
+    </select>
+
+    <label for="tamanho">Tamanho</label>
+    <select id="tamanho">
+      <option value="desktop-1440x1000" selected>Desktop 1440x1000</option>
+      <option value="mobile-390x844">Mobile 390x844</option>
+    </select>
+
+    <button type="button" id="revelar">Revelar as ferramentas</button>
+    <button type="button" id="exportar">Montar JSON das anotações</button>
+  </div>
+
+  <div class="grade" id="grade"></div>
+
+  <h2>Anotações em JSON</h2>
+  <pre id="saida">Clique em "Montar JSON das anotações".</pre>
+
+  <script>
+    const ROTULOS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+    const grade = document.getElementById('grade');
+    const campoCenario = document.getElementById('cenario');
+    const campoTamanho = document.getElementById('tamanho');
+
+    for (const rotulo of ROTULOS) {
+      const cartao = document.createElement('section');
+      cartao.className = 'cartao';
+      cartao.innerHTML = `
+        <h2>Variante ${rotulo}</h2>
+        <p class="ferramenta" data-ferramenta="${rotulo}" hidden></p>
+        <img alt="Captura da variante ${rotulo}" data-imagem="${rotulo}">
+        <p class="falta" data-falta="${rotulo}" hidden>Captura ainda não gerada.</p>
+        <label for="obs-${rotulo}">Observação (medida, citação)</label>
+        <textarea id="obs-${rotulo}" data-obs="${rotulo}"></textarea>
+        <label for="jul-${rotulo}">Julgamento (opinião, com o porquê)</label>
+        <textarea id="jul-${rotulo}" data-jul="${rotulo}"></textarea>
+      `;
+      grade.appendChild(cartao);
+    }
+
+    function atualizarImagens() {
+      const cenario = campoCenario.value;
+      const tamanho = campoTamanho.value;
+      for (const rotulo of ROTULOS) {
+        const img = document.querySelector(`[data-imagem="${rotulo}"]`);
+        const falta = document.querySelector(`[data-falta="${rotulo}"]`);
+        img.hidden = false;
+        falta.hidden = true;
+        img.onerror = () => { img.hidden = true; falta.hidden = false; };
+        img.src = `../evidencias/${rotulo}/${tamanho}-${cenario}.png?v=${Date.now()}`;
+      }
+    }
+
+    campoCenario.addEventListener('change', atualizarImagens);
+    campoTamanho.addEventListener('change', atualizarImagens);
+    atualizarImagens();
+
+    document.getElementById('revelar').addEventListener('click', async () => {
+      try {
+        const resposta = await fetch('mapa-cego.json', { cache: 'no-store' });
+        if (!resposta.ok) throw new Error('mapa-cego.json não encontrado');
+        const mapa = await resposta.json();
+        for (const rotulo of ROTULOS) {
+          const alvo = document.querySelector(`[data-ferramenta="${rotulo}"]`);
+          const ferramenta = mapa.atribuicao?.[rotulo];
+          alvo.textContent = ferramenta ? ferramenta.nome : 'não atribuída';
+          alvo.hidden = false;
+        }
+      } catch (erro) {
+        alert(`Não deu para revelar: ${erro.message}.\nGere o mapa com: node scripts/sortear-rotulos.mjs`);
+      }
+    });
+
+    document.getElementById('exportar').addEventListener('click', () => {
+      const anotacoes = ROTULOS.map((rotulo) => ({
+        rotulo,
+        observacao: document.querySelector(`[data-obs="${rotulo}"]`).value.trim(),
+        julgamento: document.querySelector(`[data-jul="${rotulo}"]`).value.trim(),
+      })).filter((item) => item.observacao || item.julgamento);
+      document.getElementById('saida').textContent = JSON.stringify(
+        { avaliadoEm: new Date().toISOString(), anotacoes },
+        null,
+        2,
+      );
+    });
+  </script>
+</body>
+</html>

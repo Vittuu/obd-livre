@@ -1,0 +1,85 @@
+{
+  "rotulo": "A",
+  "ferramenta": {
+    "tipo": "skill",
+    "nome": "EXEMPLO — este arquivo não é o resultado de nenhum ensaio",
+    "versao": "0.0.0",
+    "repositorio": "https://github.com/exemplo/exemplo",
+    "sha": "0000000000000000000000000000000000000000",
+    "skillMd": "skills/exemplo/SKILL.md",
+    "dependencias": ["skills/exemplo/references/regras.md"],
+    "instaladaEm": ".claude/skills/exemplo/",
+    "executada": true,
+    "scriptsRodados": [
+      { "comando": "python scripts/search.py --domain Accessibility", "resultado": "ok", "saida": "12 regras retornadas" },
+      { "comando": "node scripts/gate.mjs", "resultado": "falhou", "saida": "Error: Cannot find module 'playwright'" }
+    ],
+    "hooksAtivados": ["Stop (apenas no workspace da variante)"]
+  },
+  "ambiente": {
+    "agente": "Claude",
+    "modelo": "preencher com o nome verdadeiro informado pelo ambiente",
+    "esforco": "preencher, ou 'não informado pelo ambiente'",
+    "commitBase": "preencher com o SHA do commit que congelou a base",
+    "sistema": "Windows 11",
+    "node": "v24.16.0"
+  },
+  "execucao": {
+    "inicio": "2026-12-06T12:00:00Z",
+    "fim": "2026-12-06T12:48:00Z",
+    "passadasDeEdicao": 3,
+    "revisaoAutomatica": true,
+    "arquivosEntregues": ["variantes/A/index.html", "variantes/A/estilo.css", "variantes/A/app.js"],
+    "relatorio": "variantes/A/relatorio.md"
+  },
+  "verificacao": {
+    "arquivo": "evidencias/A/verificacao.json",
+    "total": 214,
+    "passaram": 213,
+    "falharam": 1,
+    "falhas": [
+      { "grupo": "cenários", "nome": "em \"vazio\", falhas-vazio aparece", "detalhe": "o bloco ficou com opacity 0" }
+    ],
+    "consoleLimpo": true,
+    "requisicoesExternas": 0
+  },
+  "capturas": {
+    "desktop": [
+      "evidencias/A/desktop-1440x1000-carregando.png",
+      "evidencias/A/desktop-1440x1000-dados.png",
+      "evidencias/A/desktop-1440x1000-vazio.png",
+      "evidencias/A/desktop-1440x1000-erro.png",
+      "evidencias/A/desktop-1440x1000-dados-com-detalhe.png",
+      "evidencias/A/desktop-1440x1000-pagina-inteira.png"
+    ],
+    "mobile": [
+      "evidencias/A/mobile-390x844-carregando.png",
+      "evidencias/A/mobile-390x844-dados.png",
+      "evidencias/A/mobile-390x844-vazio.png",
+      "evidencias/A/mobile-390x844-erro.png",
+      "evidencias/A/mobile-390x844-dados-com-detalhe.png",
+      "evidencias/A/mobile-390x844-pagina-inteira.png"
+    ]
+  },
+  "conteudo": {
+    "obrigatorioCompleto": true,
+    "faltando": [],
+    "inventouConteudo": false,
+    "inventado": []
+  },
+  "observacoes": [
+    { "dimensao": "contraste", "observacao": "o rótulo das leituras passou de cinza claro para cinza escuro", "medida": "3,1:1 → 7,4:1" },
+    { "dimensao": "layout", "observacao": "nenhum elemento estoura a borda direita em 390 px fora da tabela rolável", "medida": "scrollWidth 390 = clientWidth 390" }
+  ],
+  "julgamentos": [
+    {
+      "dimensao": "hierarquia",
+      "julgamento": "os quatro valores da leitura ficaram mais fáceis de achar que as falhas",
+      "porque": "os valores ganharam peso tipográfico e as falhas continuaram em texto corrido"
+    }
+  ],
+  "limitacoes": [
+    "o gate da skill não rodou porque faltou dependência de navegador",
+    "a skill não tem regra para tabela de histórico; essa parte ficou por julgamento do agente"
+  ]
+}

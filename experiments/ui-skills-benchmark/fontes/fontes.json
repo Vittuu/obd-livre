@@ -1,0 +1,178 @@
+{
+  "descricao": "Metadados das sete fontes candidatas, fixadas por SHA. Coletado em 2026-12-06 direto da API do GitHub de cada repositório oficial; nenhuma informação veio de blog, ranking ou cópia de terceiros.",
+  "coletadoEm": "2026-12-06",
+  "observacao": "Número de estrelas do GitHub foi deliberadamente omitido: popularidade não é critério deste experimento.",
+  "fontes": [
+    {
+      "rotuloInterno": "impeccable",
+      "nome": "Impeccable",
+      "repositorio": "https://github.com/pbakaus/impeccable",
+      "branch": "main",
+      "sha": "2c8eadfe116fd49e53ac8bc7e0b90495758335e5",
+      "commitData": "2026-12-06T00:46:20Z",
+      "licenca": "Apache-2.0",
+      "skill": { "nome": "impeccable", "versao": "4.13.1" },
+      "skillMd": ".claude/skills/impeccable/SKILL.md",
+      "recursosObrigatorios": [
+        ".claude/skills/impeccable/reference/ (56 arquivos de referência, carregados sob demanda)",
+        ".claude/skills/impeccable/scripts/impeccable e impeccable.cmd (launcher)",
+        ".claude/skills/impeccable/scripts/command-metadata.json",
+        ".claude/skills/impeccable/scripts/data/font-index.json",
+        ".claude/skills/impeccable/scripts/live-browser*.js e modern-screenshot.umd.js",
+        ".claude/agents/impeccable-*.md (5 subagentes; há fallback em reference/degraded/)"
+      ],
+      "blobsNaPastaDaSkill": 63,
+      "tipo": "orientação + scripts",
+      "runtime": "binário autocontido lançado por scripts/impeccable (sh) ou scripts/impeccable.cmd (Windows). Baixa o motor na primeira execução se ele não vier junto. Não exige Node.",
+      "hooksProprios": ".claude/settings.json declara SessionStart, PostToolUse (Edit|Write) e Stop chamando `impeccable hook`.",
+      "distribuicaoAlternativa": "plugin Claude Code (.claude-plugin/plugin.json e marketplace.json); cópias idênticas da skill existem para outros agentes (.agents/, .codex/, .cursor/, etc.)",
+      "riscos": [
+        "O launcher baixa um binário na primeira execução: exige rede e aprovação de execução.",
+        "Os hooks só devem ser habilitados no escopo do workspace da variante, nunca no perfil global."
+      ]
+    },
+    {
+      "rotuloInterno": "jakub-krehel",
+      "nome": "Jakub Krehel — better-interface",
+      "repositorio": "https://github.com/jakubkrehel/skills",
+      "branch": "main",
+      "sha": "672ae44ace6aaed65b86cbb1e2fd6fbea0e79578",
+      "commitData": "2026-11-19T04:11:30Z",
+      "licenca": "MIT",
+      "skill": { "nome": "better-interface", "versao": "não declarada no frontmatter" },
+      "skillMd": "skills/better-interface/SKILL.md",
+      "recursosObrigatorios": [
+        "skills/better-interface/review-format.md",
+        "skills/better-layout/ (5 arquivos)",
+        "skills/better-typography/ (9 arquivos)",
+        "skills/better-colors/ (9 arquivos)",
+        "skills/better-accessibility/ (9 arquivos)",
+        "skills/better-ui/ (5 arquivos)",
+        "skills/better-writing/ (4 arquivos)",
+        "skills/better-motion/ (10 arquivos)"
+      ],
+      "tipo": "revisora (orientação, sem script)",
+      "runtime": "nenhum; só Markdown",
+      "hooksProprios": "nenhum",
+      "riscos": [
+        "A skill de entrada orquestra e consolida um relatório ranqueado; ela não implementa as correções por conta própria, então a implementação fica com o agente."
+      ]
+    },
+    {
+      "rotuloInterno": "taste-skill",
+      "nome": "Taste Skill (tasteskill)",
+      "repositorio": "https://github.com/Leonxlnx/taste-skill",
+      "branch": "main",
+      "sha": "952435f63acece7d2fcb4b4d3c1786c1c43603e0",
+      "commitData": "2026-11-26T23:58:09Z",
+      "licenca": "MIT",
+      "skill": { "nome": "design-taste-frontend", "versao": "2.5.1" },
+      "skillMd": "skills/taste-skill/SKILL.md",
+      "recursosObrigatorios": [
+        "skills/taste-skill/references/ (22 arquivos)",
+        "skills/taste-skill/scripts/ (12 arquivos: gate.mjs, start.mjs, shoot.mjs, consistency.mjs, copy-lint.mjs, effects.mjs, icons.mjs, moments.mjs, perf.mjs, photos.mjs e dois templates HTML)",
+        "skills/taste-skill/assets/ (1594 arquivos: fundos, componentes, fontes e demos)",
+        "skills/taste-skill/library/ (2 arquivos)"
+      ],
+      "blobsNoRepositorio": 1665,
+      "tipo": "orientação + scripts + gate automático",
+      "runtime": "Node (os scripts são .mjs). O gate roda um navegador real.",
+      "hooksProprios": "o frontmatter do SKILL.md declara um hook Stop que executa scripts/gate.mjs com timeout de 600 s.",
+      "riscos": [
+        "O nome real da skill é design-taste-frontend, não taste-skill: a pasta e o nome não coincidem.",
+        "Instalar a skill ativa o hook Stop. Ele só deve existir no escopo do workspace da variante.",
+        "O SKILL.md se descreve para páginas de empresa e landing pages; a tela deste experimento é uma tela de operação. Pode haver desencaixe de escopo — se houver, registrar, não trocar de skill.",
+        "A instalação completa é pesada (quase 1600 arquivos de assets)."
+      ]
+    },
+    {
+      "rotuloInterno": "ui-ux-pro-max",
+      "nome": "UI UX Pro Max",
+      "repositorio": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill",
+      "branch": "main",
+      "sha": "d13dcbe5d2ebc8c31b9bc140614fe3ca55e2634f",
+      "commitData": "2026-12-05T13:06:20Z",
+      "licenca": "MIT",
+      "skill": { "nome": "ui-ux-pro-max", "versao": "não declarada no frontmatter" },
+      "skillMd": ".claude/skills/ui-ux-pro-max/SKILL.md",
+      "recursosObrigatorios": [
+        ".claude/skills/ui-ux-pro-max/data/ (CSVs de estilos, paletas, tipografia, ícones, motion, charts, guidelines e 23 stacks)",
+        ".claude/skills/ui-ux-pro-max/references/quick-reference.md e pro-rules.md",
+        ".claude/skills/ui-ux-pro-max/scripts/search.py, core.py, design_system.py, preview.py, reasoning_contract.py"
+      ],
+      "blobsNaPastaDaSkill": 89,
+      "tipo": "orientação + base de dados pesquisável + scripts",
+      "runtime": "Python 3 (verificado na máquina: 3.13.14)",
+      "hooksProprios": "nenhum declarado na skill",
+      "skillsIrmasNoMesmoRepo": ["design", "design-system", "ui-styling", "brand", "banner-design", "slides"],
+      "riscos": [
+        "As skills irmãs não são dependências obrigatórias da ui-ux-pro-max; o ensaio usa só ui-ux-pro-max e seus próprios data/, references/ e scripts/.",
+        "Copiar apenas o SKILL.md deixa a skill sem os dados que ela pesquisa, e foi explicitamente proibido."
+      ]
+    },
+    {
+      "rotuloInterno": "anthropic-frontend-design",
+      "nome": "Anthropic frontend-design",
+      "repositorio": "https://github.com/anthropics/skills",
+      "branch": "main",
+      "sha": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "commitData": "2026-12-04T17:28:56Z",
+      "licenca": "não declarada no repositório; a skill traz LICENSE.txt própria",
+      "skill": { "nome": "frontend-design", "versao": "não declarada no frontmatter" },
+      "skillMd": "skills/frontend-design/SKILL.md",
+      "recursosObrigatorios": ["skills/frontend-design/LICENSE.txt"],
+      "blobsNaPastaDaSkill": 2,
+      "tipo": "orientação pura",
+      "runtime": "nenhum",
+      "hooksProprios": "nenhum",
+      "riscos": [
+        "O texto fala em identidade visual distintiva e risco estético; numa tela de operação isso pode entrar em tensão com a restrição de não inventar conteúdo. Registrar o conflito, não resolver inventando."
+      ]
+    },
+    {
+      "rotuloInterno": "vercel-web-design-guidelines",
+      "nome": "Vercel web-design-guidelines",
+      "repositorio": "https://github.com/vercel-labs/agent-skills",
+      "branch": "main",
+      "sha": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+      "commitData": "2026-11-20T19:19:46Z",
+      "licenca": "não declarada pela API do repositório",
+      "skill": { "nome": "web-design-guidelines", "versao": "1.1.0", "autor": "vercel" },
+      "skillMd": "skills/web-design-guidelines/SKILL.md",
+      "recursosObrigatorios": [
+        "skills/web-design-guidelines/references/command.md (referência local obrigatória: o SKILL.md manda lê-la antes de revisar)"
+      ],
+      "blobsNaPastaDaSkill": 2,
+      "tipo": "revisora (checklist de conformidade)",
+      "runtime": "nenhum",
+      "hooksProprios": "nenhum",
+      "riscos": [
+        "É uma revisão de conformidade, não um gerador de design: a implementação das correções fica com o agente.",
+        "O SKILL.md sozinho é quase vazio (2 KB); sem references/command.md o ensaio não tem conteúdo."
+      ]
+    },
+    {
+      "rotuloInterno": "emil-kowalski",
+      "nome": "Emil Kowalski — emil-design-eng",
+      "repositorio": "https://github.com/emilkowalski/skills",
+      "branch": "main",
+      "sha": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
+      "commitData": "2026-12-02T15:34:16Z",
+      "licenca": "MIT",
+      "skill": { "nome": "emil-design-eng", "versao": "não declarada no frontmatter" },
+      "skillMd": "skills/emil-design-eng/SKILL.md",
+      "recursosObrigatorios": [],
+      "recursosCondicionais": [
+        "skills/review-animations/SKILL.md e skills/review-animations/STANDARDS.md — só se a variante introduzir animação"
+      ],
+      "blobsNaPastaDaSkill": 1,
+      "tipo": "orientação pura",
+      "runtime": "nenhum",
+      "hooksProprios": "nenhum",
+      "riscos": [
+        "O SKILL.md instrui a responder apenas uma frase de apresentação quando a skill é invocada sem pergunta. O executor precisa invocar a skill já com a tarefa, senão perde uma rodada.",
+        "O foco é polimento de componente e interação; parte do repertório (drag, popover, toast) não se aplica a esta tela. Registrar a cobertura efetiva."
+      ]
+    }
+  ]
+}

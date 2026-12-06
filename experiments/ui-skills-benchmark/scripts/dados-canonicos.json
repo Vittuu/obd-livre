@@ -1,0 +1,25 @@
+{
+  "descricao": "Conteudo obrigatorio da tela-base. O verificador confere a presenca destes textos e valores no DOM renderizado de qualquer variante. Nao editar: e a fonte de verdade da comparacao.",
+  "veiculo": "Chevrolet Onix 2020",
+  "motor": "1.0 Turbo Flex",
+  "adaptador": "ELM327 Bluetooth",
+  "leituraAtual": [
+    { "testid": "valor-rpm", "valor": "850", "unidade": "rpm" },
+    { "testid": "valor-velocidade", "valor": "0", "unidade": "km/h" },
+    { "testid": "valor-temperatura", "valor": "88", "unidade": "°C" },
+    { "testid": "valor-tensao", "valor": "13,8", "unidade": "V" }
+  ],
+  "historico": [
+    { "hora": "10:32:00", "rpm": "862", "velocidade": "0", "temperatura": "86", "tensao": "13,9" },
+    { "hora": "10:32:05", "rpm": "857", "velocidade": "0", "temperatura": "87", "tensao": "13,9" },
+    { "hora": "10:32:10", "rpm": "853", "velocidade": "0", "temperatura": "87", "tensao": "13,8" },
+    { "hora": "10:32:15", "rpm": "848", "velocidade": "0", "temperatura": "88", "tensao": "13,8" },
+    { "hora": "10:32:20", "rpm": "851", "velocidade": "0", "temperatura": "88", "tensao": "13,8" },
+    { "hora": "10:32:25", "rpm": "850", "velocidade": "0", "temperatura": "88", "tensao": "13,8" }
+  ],
+  "falhas": [
+    { "codigo": "P0171", "titulo": "Mistura muito pobre no banco 1", "situacao": "Confirmada" },
+    { "codigo": "P0300", "titulo": "Falha de combustão em cilindro não identificado", "situacao": "Pendente" }
+  ],
+  "cenarios": ["carregando", "dados", "vazio", "erro"]
+}

@@ -1,0 +1,5 @@
+# Segredo da comparação cega: nunca versionar.
+comparacao-cega/mapa-cego.json
+
+# Anotações de avaliação, que são pessoais de quem avalia.
+comparacao-cega/anotacoes-*.json

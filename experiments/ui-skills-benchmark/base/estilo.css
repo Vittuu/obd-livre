@@ -1,0 +1,162 @@
+/*
+ * Estilo da tela-base: o mínimo para a tela ficar correta, legível e sem overflow.
+ * Sem refinamento visual de propósito — é esse acabamento que cada variante vai propor.
+ * Nenhuma escolha aqui pretende favorecer uma skill específica.
+ */
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 16px;
+  font-family: system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  color: #111111;
+  background-color: #ffffff;
+}
+
+#app {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+h1 {
+  font-size: 1.5rem;
+  margin: 0 0 8px;
+}
+
+h2 {
+  font-size: 1.125rem;
+  margin: 0 0 8px;
+}
+
+h3 {
+  font-size: 1rem;
+  margin: 0 0 8px;
+}
+
+section {
+  margin: 0 0 24px;
+  padding: 12px;
+  border: 1px solid #cccccc;
+}
+
+p {
+  margin: 0 0 8px;
+}
+
+dl {
+  margin: 0 0 12px;
+}
+
+dt {
+  font-weight: 700;
+}
+
+dd {
+  margin: 0 0 8px;
+}
+
+ul {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  margin: 0 0 8px;
+}
+
+button,
+select {
+  font: inherit;
+  padding: 6px 10px;
+  color: inherit;
+  background-color: #f2f2f2;
+  border: 1px solid #666666;
+  cursor: pointer;
+}
+
+button[disabled] {
+  color: #666666;
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 2px solid #0b57d0;
+  outline-offset: 2px;
+}
+
+label {
+  display: inline-block;
+  margin-right: 8px;
+}
+
+code {
+  font-family: ui-monospace, monospace;
+  font-size: 0.9375rem;
+}
+
+.aviso {
+  padding: 6px 8px;
+  border: 1px solid #666666;
+  background-color: #f7f7f7;
+}
+
+.nota {
+  font-size: 0.875rem;
+  color: #444444;
+}
+
+[data-testid="regiao-leituras"] li,
+[data-testid="lista-falhas"] li {
+  padding: 8px;
+  border: 1px solid #dddddd;
+}
+
+[data-testid="falha-P0171"],
+[data-testid="falha-P0300"] {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+
+[data-testid="detalhe-falha"] {
+  padding: 12px;
+  border: 1px solid #666666;
+}
+
+/* A tabela rola dentro de si mesma para a página nunca rolar na horizontal. */
+table {
+  display: block;
+  overflow-x: auto;
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+caption {
+  margin-bottom: 8px;
+  font-size: 0.875rem;
+  color: #444444;
+  text-align: left;
+}
+
+th,
+td {
+  padding: 6px 8px;
+  border: 1px solid #dddddd;
+  white-space: nowrap;
+}
+
+footer {
+  font-size: 0.875rem;
+  color: #444444;
+}
+
+[hidden] {
+  display: none !important;
+}
