@@ -1,7 +1,8 @@
 // Native Android transport. Inside the OBD Livre APK the Java side exposes
 // window.AndroidBluetooth (Bluetooth Classic SPP) and sends events back through
 // window.__obdNative(type, payload): "open" {session, ok, code, message, name},
-// "data" {s: session, d: "<text>"}, "close" {session, message}, "permission" {granted}.
+// "data" {s: session, d: "<text>"}, "close" {session, message}, "permission" {granted},
+// "notifications" {granted}, "app-state" {visible}.
 // AndroidBluetooth.connect(address) returns the session number of the new link; events of other
 // sessions (a connection given up or replaced) are ignored. Payloads without a session (a bare
 // string for "data") are still accepted. Implements the Transport contract (ARCHITECTURE 4.1),
@@ -106,8 +107,44 @@ function hasPermissionNow() {
   }
 }
 
-/** @type {Promise<boolean>|null} the permission request in flight, shared by concurrent callers */
-let permissionRequest = null;
+/** @type {Map<string, Promise<boolean>>} the system request in flight, per permission */
+const permissionRequests = new Map();
+
+/**
+ * Runs one system permission request at a time per permission, shared by concurrent callers
+ * (Android answers an overlapping request at once with an empty result). Resolves with the state
+ * after the answer and never rejects; `timeoutMs` of the call that started it applies.
+ * @param {string} key
+ * @param {{ event: string, isGranted: () => boolean, ask: () => void, timeoutMs: number }} options
+ *   `event`: the native event carrying {granted}
+ * @returns {Promise<boolean>}
+ */
+function requestPermissionOnce(key, { event, isGranted, ask, timeoutMs }) {
+  if (isGranted()) return Promise.resolve(true);
+  const inFlight = permissionRequests.get(key);
+  if (inFlight) return inFlight;
+  /** @type {(granted: boolean) => void} */
+  let settle = () => {};
+  const request = new Promise((resolve) => { settle = resolve; });
+  permissionRequests.set(key, request);
+  let timer = null;
+  let off = null;
+  const finish = (granted) => {
+    clearTimeout(timer);
+    off?.();
+    if (permissionRequests.get(key) === request) permissionRequests.delete(key);
+    // An interrupted request may be reported as "not granted": the current state decides too.
+    settle(granted || isGranted());
+  };
+  off = on(event, (p) => finish(!!p?.granted));
+  timer = setTimeout(() => finish(false), timeoutMs);
+  try {
+    ask();
+  } catch {
+    finish(false);
+  }
+  return request;
+}
 
 /**
  * Asks for BLUETOOTH_CONNECT (Android 12+) when needed. Resolves true when granted, never rejects.
@@ -119,29 +156,9 @@ let permissionRequest = null;
 export function ensurePermission({ timeoutMs = 120000 } = {}) {
   const b = bridge();
   if (!b) return Promise.resolve(false);
-  if (hasPermissionNow()) return Promise.resolve(true);
-  if (permissionRequest) return permissionRequest;
-  /** @type {(granted: boolean) => void} */
-  let settle = () => {};
-  const request = new Promise((resolve) => { settle = resolve; });
-  permissionRequest = request;
-  let timer = null;
-  let off = null;
-  const finish = (granted) => {
-    clearTimeout(timer);
-    off?.();
-    if (permissionRequest === request) permissionRequest = null;
-    // An interrupted request may be reported as "not granted": the current state decides too.
-    settle(granted || hasPermissionNow());
-  };
-  off = on('permission', (p) => finish(!!p?.granted));
-  timer = setTimeout(() => finish(false), timeoutMs);
-  try {
-    b.requestPermission();
-  } catch {
-    finish(false);
-  }
-  return request;
+  return requestPermissionOnce('bluetooth', {
+    event: 'permission', isGranted: hasPermissionNow, ask: () => b.requestPermission(), timeoutMs,
+  });
 }
 
 /**
@@ -171,6 +188,88 @@ export function openBluetoothSettings() {
 
 export function openAppSettings() {
   try { window.AndroidApp?.openAppSettings?.(); } catch { /* ignore */ }
+}
+
+/** pt-BR messages for the background recording bridge (window.AndroidBackground). */
+const BACKGROUND_MESSAGES = {
+  UNSUPPORTED: 'Esta versão do app não grava com a tela apagada.',
+  SERVICE_DENIED: 'O Android não deixou o app seguir gravando com a tela apagada.',
+};
+
+function backgroundBridge() {
+  const b = typeof window !== 'undefined' ? window.AndroidBackground : undefined;
+  return b && typeof b.start === 'function' ? b : undefined;
+}
+
+/**
+ * State of the native background recording.
+ * `notifications`: the "Gravando a viagem" notification can be shown (Android 13+: the permission).
+ * @returns {{ supported: boolean, running: boolean, notifications: boolean, sdk?: number }}
+ */
+export function backgroundStatus() {
+  const b = backgroundBridge();
+  if (!b) return { supported: false, running: false, notifications: false };
+  const s = parse(b.status(), { supported: false, running: false, notifications: false });
+  return {
+    supported: !!s.supported,
+    running: !!s.running,
+    notifications: !!s.notifications,
+    sdk: Number(s.sdk) || undefined,
+  };
+}
+
+/**
+ * Keeps reading with the screen off: a foreground service with a partial wake lock, and a page
+ * that goes on counting as visible to the WebView engine (which would otherwise throttle the
+ * reading loop to one cycle a minute). Never throws.
+ * @returns {{ ok: boolean, code: string|null, message: string|null }}
+ */
+export function startBackgroundRecording() {
+  const b = backgroundBridge();
+  if (!b) return { ok: false, code: 'UNSUPPORTED', message: BACKGROUND_MESSAGES.UNSUPPORTED };
+  let r;
+  try {
+    r = parse(b.start(), { ok: false, code: 'SERVICE_DENIED' });
+  } catch (err) {
+    return { ok: false, code: 'SERVICE_DENIED', message: String(err?.message || err) };
+  }
+  if (r.ok) return { ok: true, code: null, message: null };
+  const code = hasKey(BACKGROUND_MESSAGES, r.code) ? r.code : 'SERVICE_DENIED';
+  return { ok: false, code, message: BACKGROUND_MESSAGES[code] };
+}
+
+/** Gives up the background recording (no-op when it was never started). */
+export function stopBackgroundRecording() {
+  try { backgroundBridge()?.stop(); } catch { /* ignore */ }
+}
+
+/**
+ * Asks for POST_NOTIFICATIONS (Android 13+) when needed, so the drive being recorded can say so
+ * in the notification shade. Resolves true when allowed, never rejects; concurrent calls share one
+ * system request. Denied, the recording still works: only the notification is left out.
+ * @param {{ timeoutMs?: number }} [options]
+ * @returns {Promise<boolean>}
+ */
+export function ensureNotificationPermission({ timeoutMs = 120000 } = {}) {
+  const b = backgroundBridge();
+  if (!b) return Promise.resolve(false);
+  return requestPermissionOnce('notifications', {
+    event: 'notifications',
+    isGranted: () => backgroundStatus().notifications,
+    ask: () => b.requestNotifications(),
+    timeoutMs,
+  });
+}
+
+/**
+ * The app going to the background and coming back, as the Java side reports it ("app-state").
+ * While a drive is recorded with the screen off the page keeps counting as visible, so its own
+ * visibilitychange never fires and this is the only cue left.
+ * @param {(visible: boolean) => void} handler
+ * @returns {() => void} unsubscribe
+ */
+export function onAppVisibility(handler) {
+  return on('app-state', (p) => handler(p?.visible !== false));
 }
 
 export function rememberDevice(device) {

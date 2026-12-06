@@ -1,6 +1,7 @@
 // OBD Livre — application controller and shell.
 // Owns the connection lifecycle (transport → ELM327 → OBD → LivePoller), the latest values and
-// short history used by the views, the trip computer, recording, navigation and the wake lock.
+// short history used by the views, the trip computer, recording, navigation, the wake lock and the
+// background recording that keeps the reading going with the screen off.
 
 import { el, icon, clear, toast, fmtClock, fmtNum } from './ui/dom.js';
 import { loadSettings, updateSettings } from './data/settings.js';
@@ -13,7 +14,10 @@ import { queueTrip, syncNow, loadSyncConfig, isConfigured, pendingTrips } from '
 import { requestSerialTransport, getGrantedSerialTransports } from './transport/serial.js';
 import { requestBleTransport } from './transport/ble.js';
 import { createSimTransport } from './transport/sim.js';
-import { isAndroidApp, createAndroidTransport, lastDevice, bluetoothStatus } from './transport/android.js';
+import {
+  isAndroidApp, createAndroidTransport, lastDevice, bluetoothStatus, backgroundStatus,
+  startBackgroundRecording, stopBackgroundRecording, ensureNotificationPermission, onAppVisibility,
+} from './transport/android.js';
 import { friendlyError } from './transport/util.js';
 import { pickPairedDevice } from './ui/device-picker.js';
 import { registerServiceWorker, applyUpdate, listenInstallPrompt } from './pwa.js';
@@ -249,6 +253,11 @@ export class App extends Emitter {
     this.recorder = null;
     this.recColumns = [];
     this.wakeLock = null;
+    /** True while the native background recording is wanted (see updateBackgroundRecording). */
+    this._bgWanted = false;
+    /** Generation of the background recording: a drive that ends makes an older start give up. */
+    this._bgGen = 0;
+    this._bgWarned = false;
     this.installPrompt = null;
     this.updateReady = false;
     this.views = new Map();
@@ -841,6 +850,7 @@ export class App extends Emitter {
     };
     this.captureCounters(this.drive, true);
     this.saveTrip(); // saves the drive too: from now on it survives the app being killed
+    this.updateBackgroundRecording(); // from now on the screen may be turned off
   }
 
   /**
@@ -911,6 +921,7 @@ export class App extends Emitter {
     if (!d) return null;
     this.captureCounters(d);
     this.drive = null;
+    this.updateBackgroundRecording();
     const trip = buildTripRecord(d, {
       totals: this.tripSnapshot(),
       endedAt: Date.now(),
@@ -1054,6 +1065,7 @@ export class App extends Emitter {
       return;
     }
     this.emit('recording', { recording: true, startedAt: rec.startedAt });
+    this.updateBackgroundRecording();
     toast('Gravando. Os dados ficam só neste aparelho.', { type: 'ok' });
   }
 
@@ -1070,6 +1082,7 @@ export class App extends Emitter {
     }
     this.clearNeeds('recorder');
     this.emit('recording', { recording: false, meta });
+    this.updateBackgroundRecording();
     this.emit('sessions-changed');
     const dropped = rec.droppedFrames || 0;
     if (!failed && !dropped) toast(`Gravação salva: ${fmtNum(rec.frameCount, 0)} amostras.`, { type: 'ok' });
@@ -1108,6 +1121,60 @@ export class App extends Emitter {
         await lock.release();
       }
     } catch { /* not allowed now; try again on the next change */ }
+  }
+
+  // -------------------------------------------------------------------------
+  // Recording with the screen off (Android app)
+
+  /**
+   * Keeps the native background recording up exactly while there is something to collect: a drive
+   * or a recording in progress. Inside the Android app that is a foreground service with a partial
+   * wake lock plus a page that goes on counting as visible to the WebView engine; without it the
+   * engine throttles the reading loop to one cycle a minute as soon as the screen goes off, the
+   * trip computer stops adding distance (it never integrates across gaps over 5 s) and the
+   * kilometres of the rest of the route come back from the API as kmWithoutApp. Outside the app
+   * (browser, tests) there is no bridge and this does nothing.
+   */
+  updateBackgroundRecording() {
+    const want = !!(this.drive || this.recording);
+    if (want === this._bgWanted) return;
+    this._bgWanted = want;
+    const gen = ++this._bgGen;
+    if (!want) {
+      stopBackgroundRecording();
+      return;
+    }
+    this.enableBackgroundRecording(gen);
+  }
+
+  /**
+   * Asks for the notification permission at the moment it is needed (the first drive, never when
+   * the app opens) and puts the service up. Nothing here can stop the drive: refused, the app goes
+   * on exactly as before (screen on) and says so once.
+   * @param {number} gen generation of updateBackgroundRecording that asked for it
+   */
+  async enableBackgroundRecording(gen) {
+    if (!backgroundStatus().supported) return;
+    const notifications = await ensureNotificationPermission();
+    if (gen !== this._bgGen) return; // the drive ended while the request was on screen
+    const r = startBackgroundRecording();
+    if (!r.ok) {
+      this.log('error', `Gravação com a tela apagada: ${r.message}`);
+      this.warnBackgroundOnce('Não foi possível seguir gravando com a tela apagada. Deixe a tela ligada até o fim da viagem (Ajustes → Manter a tela ligada), senão os quilômetros rodados não entram no cálculo do consumo.');
+      return;
+    }
+    this.log('info', 'Gravando com a tela apagada: pode guardar o celular.');
+    if (!notifications) {
+      this.log('error', 'Gravação com a tela apagada: sem permissão para mostrar a notificação.');
+      this.warnBackgroundOnce('O app vai gravar com a tela apagada, mas sem o aviso na barra de notificações: a permissão foi negada. Para ver o aviso, libere as notificações nas configurações do app.');
+    }
+  }
+
+  /** One warning per app run: being told again does not give the user anything new to do. */
+  warnBackgroundOnce(message) {
+    if (this._bgWarned) return;
+    this._bgWarned = true;
+    toast(message, { type: 'warn', ms: 10000 });
   }
 
   // -------------------------------------------------------------------------
@@ -1223,12 +1290,21 @@ function boot() {
   if (isAndroidApp()) {
     document.documentElement.classList.add('native-app');
     // A reload of the page leaves the native Bluetooth link of the previous page open, with nobody
-    // reading it: close it so the next connection starts clean.
+    // reading it: close it so the next connection starts clean. Same for the background recording
+    // of the page that is gone (its service would be holding a wake lock for nothing).
     try {
       if (bluetoothStatus().connected) window.AndroidBluetooth.disconnect();
+      stopBackgroundRecording();
     } catch (err) {
       console.error(err);
     }
+    // While a drive is recorded with the screen off the page keeps counting as visible, so
+    // visibilitychange above never fires: this is the only cue that the app went to the background.
+    onAppVisibility((visible) => {
+      app.updateWakeLock();
+      if (visible) app.autoSync();
+      else app.saveTrip(); // the system may kill the app while it is in the background
+    });
     return;
   }
   try {
