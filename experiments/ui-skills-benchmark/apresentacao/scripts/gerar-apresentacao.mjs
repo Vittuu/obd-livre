@@ -48,7 +48,11 @@ function linhaNeutra(relato) {
   if (!relato || relato.pendente) {
     return { letra: relato?.letra, estado: 'pendente', motivo: 'o ensaio ainda está em execução' };
   }
-  const auxiliares = (relato.evidenciasExtras || []).filter((nome) => nome.endsWith('.png'));
+  const pngsExtras = (relato.evidenciasExtras || []).filter((nome) => nome.endsWith('.png'));
+  // Capturas que o próprio ensaio descartou e guardou só para auditoria. Não são auxiliares
+  // de comparação e não entram em lugar nenhum da apresentação.
+  const substituidas = pngsExtras.filter((nome) => /capturas-invalidas/i.test(nome));
+  const auxiliares = pngsExtras.filter((nome) => !/capturas-invalidas/i.test(nome));
   return {
     letra: relato.letra,
     estado: 'coletado',
@@ -61,6 +65,7 @@ function linhaNeutra(relato) {
     },
     capturasPadronizadas: relato.capturasCanonicas ?? 0,
     capturasAuxiliares: auxiliares,
+    capturasSubstituidas: substituidas.length,
     tema: relato.respondeAoTemaDoSistema
       ? 'responde ao modo escuro do sistema'
       : 'fixa o tema claro',
@@ -106,10 +111,12 @@ const NOTA_MODELO = [
 ].join(' ');
 
 const NOTA_DIMENSOES = [
-  'As capturas saem em pixels CSS: os cenários de viewport têm 1440x1000 no desktop e 390x844 no',
-  'mobile, e a página inteira fica com 1425 de largura por causa da barra de rolagem. Uma variante',
-  'tem tamanhos mistos (1440x1000 e 1425x1000 no desktop, 390x843 no mobile, e página inteira mais',
-  'larga). As capturas não foram refeitas nem reescaladas; a diferença está registrada.',
+  'As capturas saem em pixels CSS e as oito letras estão no mesmo tamanho: 1440x1000 nos cenários',
+  'de desktop e 390x844 nos de mobile, conferido arquivo a arquivo pelo cabeçalho PNG. A página',
+  'inteira tem a largura do viewport e a altura natural da página, que muda de variante para',
+  'variante. Uma letra tinha tamanhos mistos na primeira entrega; o próprio ensaio recapturou e',
+  'guardou as antigas à parte, sem mudar uma linha da implementação, que continua byte a byte a',
+  'mesma. As capturas descartadas não entram na comparação nem no pacote.',
 ].join(' ');
 
 const NOTA_TEMPO = [
@@ -201,6 +208,7 @@ function main() {
             capturasPadronizadas: v.capturasPadronizadas,
             tema: v.tema,
             dimensoesViewport: v.dimensoesViewport,
+            capturasSubstituidas: v.capturasSubstituidas,
             avisosDeCaptura: v.avisosDeCaptura,
             conteudoObrigatorioCompleto: v.conteudoObrigatorioCompleto,
             inventouConteudo: v.inventouConteudo,

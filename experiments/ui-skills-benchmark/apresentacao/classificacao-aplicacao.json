@@ -72,7 +72,7 @@
       "revisaoAutomatica": false,
       "esforcoRegistrado": "high (CLAUDE_EFFORT)",
       "evidencia": "Controle. O manifesto traz ferramenta.tipo 'controle' e ferramenta.executada false, com zero scripts.",
-      "ressalva": "Único ensaio cujas capturas de viewport não têm tamanho único: desktop em 1440x1000 e 1425x1000, mobile em 390x843, e página inteira em largura maior que a das outras letras (1779 e 488). As cinco capturas de cenário continuam comparáveis; a diferença está registrada e nada foi recapturado."
+      "ressalva": "Único ensaio com dois commits. O segundo (e86aa56) recapturou as doze evidências nas dimensões combinadas e corrigiu os metadados; index.html, estilo.css e app.js têm o mesmo blob nos dois commits, então a tela avaliada não mudou. As capturas da primeira entrega ficaram em evidencias/resultado/capturas-invalidas-2026-12-06/, fora do conjunto principal e fora do pacote cego. A divergência de dimensões está encerrada: as oito letras agora medem 1440x1000 no desktop e 390x844 no mobile. Resta uma diferença sem efeito: a página inteira de G tem 1440 de largura e as outras sete têm 1425, por causa da barra de rolagem na foto."
     },
     "H": {
       "nivel": "runtime-da-skill-executado",

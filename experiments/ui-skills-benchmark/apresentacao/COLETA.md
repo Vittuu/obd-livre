@@ -22,7 +22,7 @@ em outro contexto, com o pacote cego.
 | D | `ensaio-ui-emil` | `55ab194` | 214/214 | 12/12 | 7 |
 | E | `ensaio-ui-uiux` | `ae324d6` | 214/214 | 12/12 | 5 |
 | F | `ensaio-ui-anthropic` | `b259314` | 214/214 | 12/12 | 6 |
-| G | `ensaio-ui-controle` | `d76120c` | 214/214 | 12/12 | 4 |
+| G | `ensaio-ui-controle` | `e86aa56` | 214/214 | 12/12 | 4 |
 | H | `ensaio-ui-impeccable` | `29d1295` | 214/214 | 12/12 | 4 |
 
 ## Integridade
@@ -30,7 +30,8 @@ em outro contexto, com o pacote cego.
 Confirmado com `git` contra o commit base `02e926ba1d9dbbc95e023671ee8a4f3460d7ecdd`, para os
 oito:
 
-- **Ancestralidade:** todos descendem do commit base, cada um com exatamente 1 commit à frente.
+- **Ancestralidade:** todos descendem do commit base. Sete têm 1 commit à frente; G tem 2, o
+  segundo só de evidências e metadados (ver abaixo).
 - **Arquivos comuns intactos:** nenhum ensaio tocou `base/`, `BRIEFING.md`, `PROTOCOLO.md`,
   `scripts/`, `FONTES.md`, `fontes/` ou `manifesto/manifesto.schema.json`.
 - **Escopo:** nenhum arquivo alterado fora de `experiments/ui-skills-benchmark/`.
@@ -38,7 +39,13 @@ oito:
   da base; `limitacoes` nunca vazio; os números declarados batem com o `verificacao.json`
   entregue.
 - **Evidências:** as doze capturas padronizadas presentes nas oito letras.
-- **Dimensões:** medidas arquivo a arquivo, do cabeçalho PNG. Uma divergência, em G (abaixo).
+- **Dimensões:** medidas arquivo a arquivo, do cabeçalho PNG. **As oito letras estão no mesmo
+  tamanho**: 1440x1000 nos cinco cenários de desktop e 390x844 nos cinco de mobile. A página
+  inteira tem a largura do viewport e a altura natural da página.
+- **Commits extras:** quando um ensaio tem mais de um commit, a coleta lista a cadeia inteira,
+  separa o que mudou depois do primeiro commit em implementação versus evidências/metadados, e
+  compara os blobs de `index.html`, `estilo.css` e `app.js` entre o primeiro commit e o coletado.
+  Mudança de implementação num commit posterior é **erro**, não aviso.
 
 Os números de verificação **não foram reproduzidos**: cada ensaio entregou o `verificacao.json`
 gerado pela suíte comum (105 desktop + 105 mobile + 4 cenários por URL = 214), com data e divisão
@@ -81,10 +88,24 @@ registrado na criação e conferido contra o `CommandLine` antes de qualquer aç
 5. **Capturas auxiliares de E.** `modo-claro/desktop-1440x1000-dados-pagina-inteira.png` e
    `modo-claro/mobile-390x844-dados-pagina-inteira.png` são identificadas como **modificadas**,
    ficam fora da comparação principal e não substituem as padronizadas. Não entram no pacote cego.
-6. **Dimensões de G.** É a única letra cujas capturas de viewport não têm tamanho único: desktop
-   em `1440x1000` e `1425x1000`, mobile em `390x843`, e página inteira em largura maior que a das
-   outras (1779 e 488). As cinco capturas de cenário continuam comparáveis. **Nada foi recapturado
-   nem reescalado.**
+6. **Dimensões de G — resolvido pelo próprio ensaio.** Na primeira entrega, G era a única letra
+   com capturas de viewport em tamanhos mistos (desktop em `1440x1000` e `1425x1000`, mobile em
+   `390x843`, página inteira mais larga). O ensaio recapturou as doze e entregou um **segundo
+   commit, `e86aa56`, só de evidências e metadados**. Conferido na coleta:
+
+   - `index.html`, `estilo.css` e `app.js` têm **o mesmo blob** nos dois commits
+     (`dbd1a27`, `5276ec7`, `48422d1`): a tela avaliada não mudou uma linha;
+   - o diff entre `d76120c` e `e86aa56` toca apenas `evidencias/resultado/`, `manifesto/G.json`
+     e `resultado/relatorio.md`;
+   - as doze capturas novas medem 1440x1000 e 390x844 pelo cabeçalho PNG, como as outras sete;
+   - as antigas ficaram preservadas em
+     `evidencias/resultado/capturas-invalidas-2026-12-06/`, **fora do conjunto principal e fora
+     do pacote cego**, só para auditoria.
+
+   **Esta limitação está encerrada.** Não há mais divergência de dimensões entre as letras, e
+   nenhuma implementação foi alterada para chegar lá. Resta só uma diferença menor e sem efeito:
+   a página inteira de G tem 1440 de largura e as outras sete têm 1425, porque a recaptura não
+   teve barra de rolagem na foto.
 7. **Pastas de evidência com nome diferente.** A e G gravaram em `evidencias/resultado/`; as
    demais em `evidencias/<letra>/`. A coleta normaliza em `coleta/<letra>/evidencias/`; o
    original de cada ensaio não foi tocado.

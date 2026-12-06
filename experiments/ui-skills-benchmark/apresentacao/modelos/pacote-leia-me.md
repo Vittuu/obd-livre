@@ -83,9 +83,10 @@ As notas em `dados-funcionais.json` valem como parte das instruções:
 - **Modelo e esforço.** O modelo foi o mesmo nas oito, e o agente foi Claude em todas. O
   esforço só foi confirmado em três ensaios; nos outros cinco o ambiente não informou. Não se
   pode afirmar que o esforço foi uniforme.
-- **Dimensões.** As capturas saem em pixels CSS. Uma das letras tem tamanhos mistos
-  (1440x1000 e 1425x1000 no desktop, 390x843 no mobile, e página inteira mais larga). As
-  capturas não foram refeitas nem reescaladas; veja `dados-funcionais.json`.
+- **Dimensões.** As oito letras estão no mesmo tamanho: **1440x1000** nos cenários de desktop e
+  **390x844** nos de mobile, conferido arquivo a arquivo pelo cabeçalho PNG. A página inteira tem
+  a largura do viewport e a altura natural da página, que varia de uma letra para outra porque as
+  telas têm comprimentos diferentes — isso é resultado, não defeito de captura.
 - **Testes.** Todas as variantes coletadas passaram na mesma suíte funcional. A contagem está em
   `dados-funcionais.json`. Passar na suíte não diz nada sobre qualidade visual.
 

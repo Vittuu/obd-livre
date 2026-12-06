@@ -1,5 +1,5 @@
 {
-  "gerado": "2026-12-06T06:10:03.722Z",
+  "gerado": "2026-12-06T06:33:51.616Z",
   "commitBase": "02e926ba1d9dbbc95e023671ee8a4f3460d7ecdd",
   "coletados": [
     "A",
@@ -21,6 +21,13 @@
       "erros": [],
       "descendeDaBase": true,
       "commitsDesdeABase": 1,
+      "cadeiaDeCommits": [
+        {
+          "sha": "8f7acd5386ea0ab116f7e3ec98c02f6939fe1e43",
+          "data": "2026-12-06T02:33:08-03:00",
+          "assunto": "Ensaio A de interface: tela de diagnóstico com a Taste Skill"
+        }
+      ],
       "assunto": "Ensaio A de interface: tela de diagnóstico com a Taste Skill",
       "dataCommit": "2026-12-06T02:33:08-03:00",
       "imutaveisIntactos": true,
@@ -116,6 +123,13 @@
       "erros": [],
       "descendeDaBase": true,
       "commitsDesdeABase": 1,
+      "cadeiaDeCommits": [
+        {
+          "sha": "3e1ae0224e48ca93a2c3e1bd30ef6254a8f32580",
+          "data": "2026-12-06T02:28:36-03:00",
+          "assunto": "Variante B do ensaio de UI: better-interface de Jakub Krehel"
+        }
+      ],
       "assunto": "Variante B do ensaio de UI: better-interface de Jakub Krehel",
       "dataCommit": "2026-12-06T02:28:36-03:00",
       "imutaveisIntactos": true,
@@ -223,6 +237,13 @@
       "erros": [],
       "descendeDaBase": true,
       "commitsDesdeABase": 1,
+      "cadeiaDeCommits": [
+        {
+          "sha": "31082fb3f01d8bec76f62ceb08d55dc59b556e47",
+          "data": "2026-12-06T03:05:39-03:00",
+          "assunto": "Ensaio de interface C: tela de diagnostico revisada com a skill da Vercel"
+        }
+      ],
       "assunto": "Ensaio de interface C: tela de diagnostico revisada com a skill da Vercel",
       "dataCommit": "2026-12-06T03:05:39-03:00",
       "imutaveisIntactos": true,
@@ -311,6 +332,13 @@
       "erros": [],
       "descendeDaBase": true,
       "commitsDesdeABase": 1,
+      "cadeiaDeCommits": [
+        {
+          "sha": "55ab194aafa8a17ada110e30e1fda241ef8af870",
+          "data": "2026-12-06T03:06:08-03:00",
+          "assunto": "Ensaio de UI D: tela de diagnostico com a skill emil-design-eng"
+        }
+      ],
       "assunto": "Ensaio de UI D: tela de diagnostico com a skill emil-design-eng",
       "dataCommit": "2026-12-06T03:06:08-03:00",
       "imutaveisIntactos": true,
@@ -396,6 +424,13 @@
       "erros": [],
       "descendeDaBase": true,
       "commitsDesdeABase": 1,
+      "cadeiaDeCommits": [
+        {
+          "sha": "ae324d6898069e2a34b30873c7f9e73b967d1857",
+          "data": "2026-12-06T02:38:19-03:00",
+          "assunto": "Ensaio E: tela de diagnóstico refeita com o UI/UX Pro Max"
+        }
+      ],
       "assunto": "Ensaio E: tela de diagnóstico refeita com o UI/UX Pro Max",
       "dataCommit": "2026-12-06T02:38:19-03:00",
       "imutaveisIntactos": true,
@@ -490,6 +525,13 @@
       "erros": [],
       "descendeDaBase": true,
       "commitsDesdeABase": 1,
+      "cadeiaDeCommits": [
+        {
+          "sha": "b259314ef8fd0bc77bed3463fb74c69ef0a16204",
+          "data": "2026-12-06T02:44:57-03:00",
+          "assunto": "Ensaio de UI F: tela de diagnostico com a skill frontend-design"
+        }
+      ],
       "assunto": "Ensaio de UI F: tela de diagnostico com a skill frontend-design",
       "dataCommit": "2026-12-06T02:44:57-03:00",
       "imutaveisIntactos": true,
@@ -570,47 +612,83 @@
     {
       "letra": "G",
       "workspace": "ensaio-ui-controle",
-      "commit": "d76120c8c40703444df6d2671938e027a7478ff2",
-      "avisos": [
-        "as capturas de viewport não têm um tamanho único: desktop 1440x1000 e 1425x1000, mobile 390x843"
-      ],
+      "commit": "e86aa56985c1e9f6436d04f45cb39083cb39426a",
+      "avisos": [],
       "erros": [],
       "descendeDaBase": true,
-      "commitsDesdeABase": 1,
-      "assunto": "Ensaio de interface G (controle): tela de diagnostico refinada sem skill",
-      "dataCommit": "2026-12-06T02:01:06-03:00",
+      "commitsDesdeABase": 2,
+      "cadeiaDeCommits": [
+        {
+          "sha": "d76120c8c40703444df6d2671938e027a7478ff2",
+          "data": "2026-12-06T02:01:06-03:00",
+          "assunto": "Ensaio de interface G (controle): tela de diagnostico refinada sem skill"
+        },
+        {
+          "sha": "e86aa56985c1e9f6436d04f45cb39083cb39426a",
+          "data": "2026-12-06T03:30:41-03:00",
+          "assunto": "Ensaio G: recaptura das evidencias nas dimensoes combinadas"
+        }
+      ],
+      "commitsExtras": {
+        "depoisDe": "d76120c8c40703444df6d2671938e027a7478ff2",
+        "arquivosAlterados": 34,
+        "implementacaoTocada": [],
+        "somenteEvidenciasEMetadados": true,
+        "implementacaoIdenticaAoPrimeiroCommit": true
+      },
+      "assunto": "Ensaio G: recaptura das evidencias nas dimensoes combinadas",
+      "dataCommit": "2026-12-06T03:30:41-03:00",
       "imutaveisIntactos": true,
-      "arquivosAlterados": 21,
+      "arquivosAlterados": 41,
       "foraDoEscopo": [],
       "capturasCanonicas": 12,
       "capturasFaltando": [],
       "evidenciasExtras": [
+        "captura-verificacao.json",
+        "capturas-invalidas-2026-12-06/desktop-1440x1000-carregando.png",
+        "capturas-invalidas-2026-12-06/desktop-1440x1000-dados-com-detalhe.png",
+        "capturas-invalidas-2026-12-06/desktop-1440x1000-dados.png",
+        "capturas-invalidas-2026-12-06/desktop-1440x1000-erro.png",
+        "capturas-invalidas-2026-12-06/desktop-1440x1000-pagina-inteira.png",
+        "capturas-invalidas-2026-12-06/desktop-1440x1000-vazio.png",
+        "capturas-invalidas-2026-12-06/LEIA-ME.md",
+        "capturas-invalidas-2026-12-06/mobile-390x844-carregando.png",
+        "capturas-invalidas-2026-12-06/mobile-390x844-dados-com-detalhe.png",
+        "capturas-invalidas-2026-12-06/mobile-390x844-dados.png",
+        "capturas-invalidas-2026-12-06/mobile-390x844-erro.png",
+        "capturas-invalidas-2026-12-06/mobile-390x844-pagina-inteira.png",
+        "capturas-invalidas-2026-12-06/mobile-390x844-vazio.png",
+        "conferir-dimensoes.mjs",
+        "diagnostico-captura.json",
+        "diagnostico-captura.mjs",
+        "dimensoes-capturas-invalidas.json",
+        "dimensoes-conferidas.json",
         "extra-desktop-foco-teclado.png",
         "medicao.mjs",
         "medicoes.json",
+        "recapturar.mjs",
         "verificacao.json"
       ],
       "dimensoes": {
         "desktop-1440x1000-carregando.png": "1440x1000",
-        "desktop-1440x1000-dados.png": "1425x1000",
+        "desktop-1440x1000-dados.png": "1440x1000",
         "desktop-1440x1000-vazio.png": "1440x1000",
         "desktop-1440x1000-erro.png": "1440x1000",
-        "desktop-1440x1000-dados-com-detalhe.png": "1425x1000",
-        "desktop-1440x1000-pagina-inteira.png": "1779x1664",
-        "mobile-390x844-carregando.png": "390x843",
-        "mobile-390x844-dados.png": "390x843",
-        "mobile-390x844-vazio.png": "390x843",
-        "mobile-390x844-erro.png": "390x843",
-        "mobile-390x844-dados-com-detalhe.png": "390x843",
-        "mobile-390x844-pagina-inteira.png": "488x2393"
+        "desktop-1440x1000-dados-com-detalhe.png": "1440x1000",
+        "desktop-1440x1000-pagina-inteira.png": "1440x1339",
+        "mobile-390x844-carregando.png": "390x844",
+        "mobile-390x844-dados.png": "390x844",
+        "mobile-390x844-vazio.png": "390x844",
+        "mobile-390x844-erro.png": "390x844",
+        "mobile-390x844-dados-com-detalhe.png": "390x844",
+        "mobile-390x844-pagina-inteira.png": "390x1923"
       },
       "dimensoesViewport": {
         "desktop": [
-          "1440x1000",
-          "1425x1000"
+          "1440x1000"
         ],
         "mobile": [
-          "390x843"
+          "390x844"
         ]
       },
       "verificacao": {
@@ -645,9 +723,9 @@
         "requisicoesExternas": 0,
         "obrigatorioCompleto": true,
         "inventouConteudo": false,
-        "observacoes": 12,
+        "observacoes": 15,
         "julgamentos": 4,
-        "limitacoes": 10
+        "limitacoes": 13
       },
       "respondeAoTemaDoSistema": false,
       "declaraColorScheme": false,
@@ -656,7 +734,7 @@
         "estilo.css",
         "index.html"
       ],
-      "totalEvidencias": 16
+      "totalEvidencias": 36
     },
     {
       "letra": "H",
@@ -666,6 +744,13 @@
       "erros": [],
       "descendeDaBase": true,
       "commitsDesdeABase": 1,
+      "cadeiaDeCommits": [
+        {
+          "sha": "29d12955b2600fdd6dc16f54300b301a081ff9f2",
+          "data": "2026-12-06T02:12:03-03:00",
+          "assunto": "Ensaio H de interface: tela de diagnostico refinada com a skill Impeccable"
+        }
+      ],
       "assunto": "Ensaio H de interface: tela de diagnostico refinada com a skill Impeccable",
       "dataCommit": "2026-12-06T02:12:03-03:00",
       "imutaveisIntactos": true,

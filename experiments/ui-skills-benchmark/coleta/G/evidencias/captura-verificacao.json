@@ -1,0 +1,261 @@
+{
+  "gerado": "2026-12-06T06:26:17.411Z",
+  "base": "http://127.0.0.1:8201",
+  "caminho": "/resultado/index.html",
+  "itens": [
+    {
+      "arquivo": "desktop-1440x1000-carregando.png",
+      "esperado": {
+        "largura": 1440,
+        "altura": 1000
+      },
+      "obtido": {
+        "largura": 1440,
+        "altura": 1000
+      },
+      "ok": true,
+      "tentativas": 1,
+      "medidasDaPagina": {
+        "innerW": 1440,
+        "innerH": 1000,
+        "clientW": 1440,
+        "clientH": 1000,
+        "scrollH": 1000,
+        "dpr": 1
+      }
+    },
+    {
+      "arquivo": "desktop-1440x1000-dados.png",
+      "esperado": {
+        "largura": 1440,
+        "altura": 1000
+      },
+      "obtido": {
+        "largura": 1440,
+        "altura": 1000
+      },
+      "ok": true,
+      "tentativas": 1,
+      "medidasDaPagina": {
+        "innerW": 1440,
+        "innerH": 1000,
+        "clientW": 1425,
+        "clientH": 1000,
+        "scrollH": 1339,
+        "dpr": 1
+      }
+    },
+    {
+      "arquivo": "desktop-1440x1000-vazio.png",
+      "esperado": {
+        "largura": 1440,
+        "altura": 1000
+      },
+      "obtido": {
+        "largura": 1440,
+        "altura": 1000
+      },
+      "ok": true,
+      "tentativas": 1,
+      "medidasDaPagina": {
+        "innerW": 1440,
+        "innerH": 1000,
+        "clientW": 1440,
+        "clientH": 1000,
+        "scrollH": 1000,
+        "dpr": 1
+      }
+    },
+    {
+      "arquivo": "desktop-1440x1000-erro.png",
+      "esperado": {
+        "largura": 1440,
+        "altura": 1000
+      },
+      "obtido": {
+        "largura": 1440,
+        "altura": 1000
+      },
+      "ok": true,
+      "tentativas": 1,
+      "medidasDaPagina": {
+        "innerW": 1440,
+        "innerH": 1000,
+        "clientW": 1440,
+        "clientH": 1000,
+        "scrollH": 1000,
+        "dpr": 1
+      }
+    },
+    {
+      "arquivo": "desktop-1440x1000-dados-com-detalhe.png",
+      "esperado": {
+        "largura": 1440,
+        "altura": 1000
+      },
+      "obtido": {
+        "largura": 1440,
+        "altura": 1000
+      },
+      "ok": true,
+      "tentativas": 1,
+      "medidasDaPagina": {
+        "innerW": 1440,
+        "innerH": 1000,
+        "clientW": 1425,
+        "clientH": 1000,
+        "scrollH": 1431,
+        "dpr": 1
+      }
+    },
+    {
+      "arquivo": "desktop-1440x1000-pagina-inteira.png",
+      "esperado": {
+        "largura": 1440,
+        "altura": 1339
+      },
+      "obtido": {
+        "largura": 1440,
+        "altura": 1339
+      },
+      "ok": true,
+      "tentativas": 1,
+      "medidasDaPagina": {
+        "innerW": 1440,
+        "innerH": 1339,
+        "clientW": 1440,
+        "clientH": 1339,
+        "scrollH": 1339,
+        "dpr": 1
+      }
+    },
+    {
+      "arquivo": "mobile-390x844-carregando.png",
+      "esperado": {
+        "largura": 390,
+        "altura": 844
+      },
+      "obtido": {
+        "largura": 390,
+        "altura": 844
+      },
+      "ok": true,
+      "tentativas": 1,
+      "medidasDaPagina": {
+        "innerW": 390,
+        "innerH": 844,
+        "clientW": 390,
+        "clientH": 844,
+        "scrollH": 1346,
+        "dpr": 3
+      }
+    },
+    {
+      "arquivo": "mobile-390x844-dados.png",
+      "esperado": {
+        "largura": 390,
+        "altura": 844
+      },
+      "obtido": {
+        "largura": 390,
+        "altura": 844
+      },
+      "ok": true,
+      "tentativas": 1,
+      "medidasDaPagina": {
+        "innerW": 390,
+        "innerH": 844,
+        "clientW": 390,
+        "clientH": 844,
+        "scrollH": 1923,
+        "dpr": 3
+      }
+    },
+    {
+      "arquivo": "mobile-390x844-vazio.png",
+      "esperado": {
+        "largura": 390,
+        "altura": 844
+      },
+      "obtido": {
+        "largura": 390,
+        "altura": 844
+      },
+      "ok": true,
+      "tentativas": 1,
+      "medidasDaPagina": {
+        "innerW": 390,
+        "innerH": 844,
+        "clientW": 390,
+        "clientH": 844,
+        "scrollH": 1260,
+        "dpr": 3
+      }
+    },
+    {
+      "arquivo": "mobile-390x844-erro.png",
+      "esperado": {
+        "largura": 390,
+        "altura": 844
+      },
+      "obtido": {
+        "largura": 390,
+        "altura": 844
+      },
+      "ok": true,
+      "tentativas": 1,
+      "medidasDaPagina": {
+        "innerW": 390,
+        "innerH": 844,
+        "clientW": 390,
+        "clientH": 844,
+        "scrollH": 1317,
+        "dpr": 3
+      }
+    },
+    {
+      "arquivo": "mobile-390x844-dados-com-detalhe.png",
+      "esperado": {
+        "largura": 390,
+        "altura": 844
+      },
+      "obtido": {
+        "largura": 390,
+        "altura": 844
+      },
+      "ok": true,
+      "tentativas": 1,
+      "medidasDaPagina": {
+        "innerW": 390,
+        "innerH": 844,
+        "clientW": 390,
+        "clientH": 844,
+        "scrollH": 2591,
+        "dpr": 3
+      }
+    },
+    {
+      "arquivo": "mobile-390x844-pagina-inteira.png",
+      "esperado": {
+        "largura": 390,
+        "altura": 1923
+      },
+      "obtido": {
+        "largura": 390,
+        "altura": 1923
+      },
+      "ok": true,
+      "tentativas": 1,
+      "medidasDaPagina": {
+        "innerW": 390,
+        "innerH": 1923,
+        "clientW": 390,
+        "clientH": 1923,
+        "scrollH": 1923,
+        "dpr": 3
+      }
+    }
+  ],
+  "alturaNatural_desktop": 1339,
+  "alturaNatural_mobile": 1923
+}

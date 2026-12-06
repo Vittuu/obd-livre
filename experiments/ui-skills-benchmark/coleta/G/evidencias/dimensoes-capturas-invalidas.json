@@ -1,0 +1,151 @@
+{
+  "gerado": "2026-12-06T06:28:07.488Z",
+  "pasta": "capturas-invalidas-2026-12-06",
+  "foraDaDimensao": 9,
+  "imagens": [
+    {
+      "arquivo": "desktop-1440x1000-carregando.png",
+      "conjunto": "desktop-1440x1000",
+      "esperado": {
+        "largura": 1440,
+        "altura": 1000
+      },
+      "largura": 1440,
+      "altura": 1000,
+      "bytes": 198695,
+      "ok": true
+    },
+    {
+      "arquivo": "desktop-1440x1000-dados-com-detalhe.png",
+      "conjunto": "desktop-1440x1000",
+      "esperado": {
+        "largura": 1440,
+        "altura": 1000
+      },
+      "largura": 1425,
+      "altura": 1000,
+      "bytes": 296996,
+      "ok": false
+    },
+    {
+      "arquivo": "desktop-1440x1000-dados.png",
+      "conjunto": "desktop-1440x1000",
+      "esperado": {
+        "largura": 1440,
+        "altura": 1000
+      },
+      "largura": 1425,
+      "altura": 1000,
+      "bytes": 221152,
+      "ok": false
+    },
+    {
+      "arquivo": "desktop-1440x1000-erro.png",
+      "conjunto": "desktop-1440x1000",
+      "esperado": {
+        "largura": 1440,
+        "altura": 1000
+      },
+      "largura": 1440,
+      "altura": 1000,
+      "bytes": 199445,
+      "ok": true
+    },
+    {
+      "arquivo": "desktop-1440x1000-pagina-inteira.png",
+      "conjunto": "desktop-1440x1000",
+      "esperado": {
+        "largura": 1440,
+        "altura": "natural (> 1000)"
+      },
+      "largura": 1779,
+      "altura": 1664,
+      "bytes": 140568,
+      "ok": false
+    },
+    {
+      "arquivo": "desktop-1440x1000-vazio.png",
+      "conjunto": "desktop-1440x1000",
+      "esperado": {
+        "largura": 1440,
+        "altura": 1000
+      },
+      "largura": 1440,
+      "altura": 1000,
+      "bytes": 191557,
+      "ok": true
+    },
+    {
+      "arquivo": "mobile-390x844-carregando.png",
+      "conjunto": "mobile-390x844",
+      "esperado": {
+        "largura": 390,
+        "altura": 844
+      },
+      "largura": 390,
+      "altura": 843,
+      "bytes": 104121,
+      "ok": false
+    },
+    {
+      "arquivo": "mobile-390x844-dados-com-detalhe.png",
+      "conjunto": "mobile-390x844",
+      "esperado": {
+        "largura": 390,
+        "altura": 844
+      },
+      "largura": 390,
+      "altura": 843,
+      "bytes": 115656,
+      "ok": false
+    },
+    {
+      "arquivo": "mobile-390x844-dados.png",
+      "conjunto": "mobile-390x844",
+      "esperado": {
+        "largura": 390,
+        "altura": 844
+      },
+      "largura": 390,
+      "altura": 843,
+      "bytes": 114921,
+      "ok": false
+    },
+    {
+      "arquivo": "mobile-390x844-erro.png",
+      "conjunto": "mobile-390x844",
+      "esperado": {
+        "largura": 390,
+        "altura": 844
+      },
+      "largura": 390,
+      "altura": 843,
+      "bytes": 113784,
+      "ok": false
+    },
+    {
+      "arquivo": "mobile-390x844-pagina-inteira.png",
+      "conjunto": "mobile-390x844",
+      "esperado": {
+        "largura": 390,
+        "altura": "natural (> 844)"
+      },
+      "largura": 488,
+      "altura": 2393,
+      "bytes": 130294,
+      "ok": false
+    },
+    {
+      "arquivo": "mobile-390x844-vazio.png",
+      "conjunto": "mobile-390x844",
+      "esperado": {
+        "largura": 390,
+        "altura": 844
+      },
+      "largura": 390,
+      "altura": 843,
+      "bytes": 117870,
+      "ok": false
+    }
+  ]
+}

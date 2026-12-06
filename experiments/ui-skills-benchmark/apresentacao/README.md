@@ -76,8 +76,11 @@ pacote-cego/
 ```
 
 Não entram no pacote: nome de ferramenta, relatório de execução, manifesto, mapa de rótulos,
-`FONTES.md`, `classificacao-aplicacao.json`, `COLETA.md`, as capturas auxiliares de modo claro
-nem conversa de ninguém.
+`FONTES.md`, `classificacao-aplicacao.json`, `COLETA.md`, as capturas auxiliares de modo claro,
+as capturas que um ensaio descartou e guardou para auditoria, nem conversa de ninguém.
+
+As oito letras estão no mesmo tamanho: **1440x1000** no desktop e **390x844** no mobile,
+conferido pelo cabeçalho PNG de cada arquivo.
 
 ### Folhas de contato
 
@@ -100,11 +103,12 @@ desktop/mobile, clique para ampliar e botão de revelar que só mostra os nomes 
 | Arquivo em `chat-scratch/17fc4bd1c1fc65c1ddd06646b2e6194f/` | O que é |
 |---|---|
 | `previa-comparacao-telas.html` | a prévia antiga, com seis letras, marcada como incompleta |
-| `comparacao-telas-final-a-h.html` | **o final**, com as oito letras, 338 KB |
+| `comparacao-telas-final-a-h.html` | o primeiro final, com as capturas antigas de G |
+| `comparacao-telas-final-a-h-v2.html` | **o atual**, com as capturas recapturadas de G, 338,7 KB |
 
-Os dois são autocontidos, sem nenhuma requisição de rede, com as imagens embutidas em `data:`,
-tokens do Orca com valor de reserva, sem `100vh` e sem cartão externo envolvendo tudo. A prévia
-não foi sobrescrita.
+Os três são autocontidos, sem nenhuma requisição de rede, com as imagens embutidas em `data:`,
+tokens do Orca com valor de reserva, sem `100vh` e sem cartão externo envolvendo tudo. Nenhum
+arquivo anterior foi sobrescrito: cada geração sai com nome novo.
 
 ## Os quatro scripts
 

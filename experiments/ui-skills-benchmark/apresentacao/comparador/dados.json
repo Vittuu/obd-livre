@@ -1,5 +1,5 @@
 {
-  "gerado": "2026-12-06T06:14:04.517Z",
+  "gerado": "2026-12-06T06:34:37.169Z",
   "commitBase": "02e926ba1d9dbbc95e023671ee8a4f3460d7ecdd",
   "cenarios": [
     {
@@ -43,7 +43,7 @@
     "tempo": "Tempo total de execução não compara velocidade: a máquina rodou vários ensaios em paralelo.",
     "orcamento": "As passadas de edição e de revisão variaram por fluxo, de 4 a 8, e não foram niveladas. Isto não é um benchmark científico com orçamento idêntico: é um teste comparativo único, com uma execução por ferramenta.",
     "modelo": "O modelo observado foi o mesmo nas oito variantes (claude-opus-5[1m]), e o agente foi Claude em todas. O esforço, porém, só foi confirmado em três ensaios, que leram CLAUDE_EFFORT=high; os outros cinco registram \"não informado pelo ambiente\". Não dá para afirmar que o esforço foi uniforme, apenas que não há evidência de que tenha sido diferente.",
-    "dimensoes": "As capturas saem em pixels CSS: os cenários de viewport têm 1440x1000 no desktop e 390x844 no mobile, e a página inteira fica com 1425 de largura por causa da barra de rolagem. Uma variante tem tamanhos mistos (1440x1000 e 1425x1000 no desktop, 390x843 no mobile, e página inteira mais larga). As capturas não foram refeitas nem reescaladas; a diferença está registrada."
+    "dimensoes": "As capturas saem em pixels CSS e as oito letras estão no mesmo tamanho: 1440x1000 nos cenários de desktop e 390x844 nos de mobile, conferido arquivo a arquivo pelo cabeçalho PNG. A página inteira tem a largura do viewport e a altura natural da página, que muda de variante para variante. Uma letra tinha tamanhos mistos na primeira entrega; o próprio ensaio recapturou e guardou as antigas à parte, sem mudar uma linha da implementação, que continua byte a byte a mesma. As capturas descartadas não entram na comparação nem no pacote."
   },
   "base": {
     "letra": "Base",
@@ -76,6 +76,7 @@
       },
       "capturasPadronizadas": 12,
       "capturasAuxiliares": [],
+      "capturasSubstituidas": 0,
       "tema": "fixa o tema claro",
       "dimensoesViewport": {
         "desktop": [
@@ -117,6 +118,7 @@
       },
       "capturasPadronizadas": 12,
       "capturasAuxiliares": [],
+      "capturasSubstituidas": 0,
       "tema": "responde ao modo escuro do sistema",
       "dimensoesViewport": {
         "desktop": [
@@ -158,6 +160,7 @@
       },
       "capturasPadronizadas": 12,
       "capturasAuxiliares": [],
+      "capturasSubstituidas": 0,
       "tema": "fixa o tema claro",
       "dimensoesViewport": {
         "desktop": [
@@ -199,6 +202,7 @@
       },
       "capturasPadronizadas": 12,
       "capturasAuxiliares": [],
+      "capturasSubstituidas": 0,
       "tema": "fixa o tema claro",
       "dimensoesViewport": {
         "desktop": [
@@ -243,6 +247,7 @@
         "modo-claro/desktop-1440x1000-dados-pagina-inteira.png",
         "modo-claro/mobile-390x844-dados-pagina-inteira.png"
       ],
+      "capturasSubstituidas": 0,
       "tema": "responde ao modo escuro do sistema",
       "dimensoesViewport": {
         "desktop": [
@@ -284,6 +289,7 @@
       },
       "capturasPadronizadas": 12,
       "capturasAuxiliares": [],
+      "capturasSubstituidas": 0,
       "tema": "fixa o tema claro",
       "dimensoesViewport": {
         "desktop": [
@@ -327,19 +333,17 @@
       "capturasAuxiliares": [
         "extra-desktop-foco-teclado.png"
       ],
+      "capturasSubstituidas": 12,
       "tema": "fixa o tema claro",
       "dimensoesViewport": {
         "desktop": [
-          "1440x1000",
-          "1425x1000"
+          "1440x1000"
         ],
         "mobile": [
-          "390x843"
+          "390x844"
         ]
       },
-      "avisosDeCaptura": [
-        "as capturas de viewport não têm um tamanho único: desktop 1440x1000 e 1425x1000, mobile 390x843"
-      ],
+      "avisosDeCaptura": [],
       "declaraColorScheme": false,
       "conteudoObrigatorioCompleto": true,
       "inventouConteudo": false,
@@ -371,6 +375,7 @@
       },
       "capturasPadronizadas": 12,
       "capturasAuxiliares": [],
+      "capturasSubstituidas": 0,
       "tema": "fixa o tema claro",
       "dimensoesViewport": {
         "desktop": [

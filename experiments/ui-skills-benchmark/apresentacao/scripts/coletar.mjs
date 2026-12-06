@@ -53,7 +53,7 @@ export const ENSAIOS = [
   { letra: 'D', workspace: 'ensaio-ui-emil', commit: '55ab194aafa8a17ada110e30e1fda241ef8af870', evidencias: 'evidencias/D' },
   { letra: 'E', workspace: 'ensaio-ui-uiux', commit: 'ae324d6898069e2a34b30873c7f9e73b967d1857', evidencias: 'evidencias/E' },
   { letra: 'F', workspace: 'ensaio-ui-anthropic', commit: 'b259314ef8fd0bc77bed3463fb74c69ef0a16204', evidencias: 'evidencias/F' },
-  { letra: 'G', workspace: 'ensaio-ui-controle', commit: 'd76120c8c40703444df6d2671938e027a7478ff2', evidencias: 'evidencias/resultado' },
+  { letra: 'G', workspace: 'ensaio-ui-controle', commit: 'e86aa56985c1e9f6436d04f45cb39083cb39426a', evidencias: 'evidencias/resultado' },
   { letra: 'H', workspace: 'ensaio-ui-impeccable', commit: '29d12955b2600fdd6dc16f54300b301a081ff9f2', evidencias: 'evidencias/H' },
 ];
 
@@ -189,6 +189,54 @@ function coletarUm(ensaio) {
   if (!ancestral) relato.erros.push('o commit do ensaio não descende do commit base');
 
   relato.commitsDesdeABase = Number(gitSilencioso(dir, ['rev-list', '--count', `${COMMIT_BASE}..${commit}`]) || 0);
+
+  // Um ensaio pode ter mais de um commit. Isso não relaxa a integridade: cada commit extra é
+  // listado e classificado, e tocar a implementação depois do primeiro vira aviso explícito.
+  const cadeia = (gitSilencioso(dir, ['log', '--reverse', '--format=%H %cI %s', `${COMMIT_BASE}..${commit}`]) || '')
+    .split('\n')
+    .filter(Boolean)
+    .map((linha) => {
+      const [sha, data, ...resto] = linha.split(' ');
+      return { sha, data, assunto: resto.join(' ') };
+    });
+  relato.cadeiaDeCommits = cadeia;
+
+  if (cadeia.length > 1) {
+    const primeiro = cadeia[0].sha;
+    const alteradosDepois = (gitSilencioso(dir, ['diff', '--name-only', primeiro, commit]) || '')
+      .split('\n')
+      .filter(Boolean)
+      .map((a) => a.replace(`${CAMINHO_NO_REPO}/`, ''));
+
+    // relatorio.md fica em resultado/, mas é metadado do ensaio, não implementação.
+    const implementacaoTocada = alteradosDepois.filter(
+      (a) => a.startsWith('resultado/') && !a.endsWith('relatorio.md'),
+    );
+    relato.commitsExtras = {
+      depoisDe: primeiro,
+      arquivosAlterados: alteradosDepois.length,
+      implementacaoTocada,
+      somenteEvidenciasEMetadados: implementacaoTocada.length === 0,
+    };
+    if (implementacaoTocada.length) {
+      relato.avisos.push(
+        `commits posteriores ao primeiro alteraram a implementação: ${implementacaoTocada.join(', ')}`,
+      );
+    }
+
+    // Prova byte a byte de que a tela avaliada não mudou entre o primeiro commit e este.
+    const diferentes = [];
+    for (const arquivo of ['index.html', 'estilo.css', 'app.js']) {
+      const caminho = `${CAMINHO_NO_REPO}/resultado/${arquivo}`;
+      const antes = gitSilencioso(dir, ['rev-parse', `${primeiro}:${caminho}`]);
+      const agora = gitSilencioso(dir, ['rev-parse', `${commit}:${caminho}`]);
+      if (antes && agora && antes !== agora) diferentes.push(arquivo);
+    }
+    relato.commitsExtras.implementacaoIdenticaAoPrimeiroCommit = diferentes.length === 0;
+    if (diferentes.length) {
+      relato.erros.push(`a implementação mudou entre os commits do ensaio: ${diferentes.join(', ')}`);
+    }
+  }
   relato.assunto = gitSilencioso(dir, ['log', '-1', '--format=%s', commit]);
   relato.dataCommit = gitSilencioso(dir, ['log', '-1', '--format=%cI', commit]);
 
