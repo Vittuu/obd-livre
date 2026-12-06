@@ -442,6 +442,10 @@ async function saveTrip({ store, body, now }) {
   const { created, record } = await store.upsert('trips', id, (existing) => ({
     id,
     ...mergeTrip(fields, existing),
+    // Written once, when the record first arrives: a correction moves receivedAt and never this one,
+    // which is what lets briefingCompleteness tell a delivery from the phone apart from a later
+    // rewrite (docs/API.md). Trips stored before the field get it from the store, on load.
+    firstReceivedAt: existing ? (existing.firstReceivedAt ?? null) : receivedAt,
     receivedAt,
   }));
   return ok(record, created ? 201 : 200);

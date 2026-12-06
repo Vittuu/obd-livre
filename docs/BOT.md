@@ -139,7 +139,10 @@ POST /fillups
 - Corrigir só os litros mantém o total pago e recalcula o preço por litro.
 - Em abastecimentos, `fullTank` não aceita `null` (fica como está). Em viagens, `startedAt`, `endedAt`
   e `distanceKm` não podem ser apagados, e `fuelUnit` e `correction` ignoram `null`.
-- Normalmente você não mexe em viagens: elas são do app. Se precisar, vale a mesma regra.
+- Normalmente você não mexe em viagens: elas são do app. Se precisar, vale a mesma regra. Corrigir uma
+  viagem **não** muda o `dataCompleteness` do `/briefing`: o servidor guarda a primeira chegada de cada
+  registro (`firstReceivedAt`) separada da última escrita (`receivedAt`), e o aviso de viagem que pode
+  ter ficado no celular olha só a primeira. Ou seja, a sua correção nunca apaga esse aviso.
 
 Para **conferir** o que ficou gravado, sem listar e filtrar:
 

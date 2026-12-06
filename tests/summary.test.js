@@ -51,6 +51,7 @@ function trip(endedAt, distanceKm, fuelUsed, extra = {}) {
     correction: 1,
     vehicle: null,
     appVersion: '0.2.5',
+    firstReceivedAt: new Date(end).toISOString(),
     receivedAt: new Date(end).toISOString(),
     ...extra,
   };
@@ -812,7 +813,7 @@ test('computeBriefing says whether the phone already sent everything, instead of
 
   // No trip after the window, but the phone delivered later: a sync sends the whole queue, oldest
   // first, so everything that had ended was already in.
-  const late = trips.slice(0, 2).map((t) => ({ ...t, receivedAt: nov(9) }));
+  const late = trips.slice(0, 2).map((t) => ({ ...t, firstReceivedAt: nov(9), receivedAt: nov(9) }));
   const synced = computeBriefing({ trips: late, fillups, ...window, now: Date.parse(nov(10)) });
   assert.equal(synced.dataCompleteness.mayBeMissingTrips, false);
   assert.equal(synced.dataCompleteness.lastTripReceivedAt, nov(9));
@@ -833,6 +834,38 @@ test('computeBriefing says whether the phone already sent everything, instead of
   assert.equal(empty.dataCompleteness.lastTripReceivedAt, null);
   assert.equal(empty.dataCompleteness.minutesSinceLastTripReceived, null);
   assert.match(empty.calibration.text, /^Ainda não há fator de calibração: ainda não há abastecimentos registrados/);
+});
+
+// Issue #7: the phone was offline for the whole window and, after it closed, the bot corrected an old
+// trip (resending one field, as docs/BOT.md teaches). The correction rewrites that trip's receivedAt,
+// and must not pass for a delivery from the phone — otherwise the one warning that exists for this
+// case is exactly the one that disappears.
+test('computeBriefing: a correction of an old trip is not a delivery from the phone', () => {
+  const { trips, fillups } = scenarioTwoFullTanks();
+  const window = { from: nov(6), to: nov(8) }; // the two trips of this scenario ended on Nov 2 and Nov 4
+  const now = Date.parse(nov(10));
+
+  // The bot corrects both old trips on Nov 9: receivedAt moves, firstReceivedAt does not.
+  const corrected = trips.slice(0, 2).map((t) => ({ ...t, receivedAt: nov(9) }));
+  const b = computeBriefing({ trips: corrected, fillups, ...window, now });
+  assert.equal(b.dataCompleteness.mayBeMissingTrips, true, 'the phone may still be holding the trips of the window');
+  assert.equal(b.dataCompleteness.lastTripReceivedAt, nov(4), 'the last delivery, not the last write');
+  assert.equal(b.dataCompleteness.minutesSinceLastTripReceived, 6 * 24 * 60);
+  assert.match(b.dataCompleteness.text, /Ajustes → Integração → Enviar agora/);
+  assert.ok(b.warnings.includes(b.dataCompleteness.text), 'the bot still repeats the warning');
+
+  // A trip that arrived for the first time after the window still closes it: the queue goes out
+  // oldest first, so everything that had ended was already in.
+  const delivered = [...corrected, trip(nov(3), 40, 3.5, { firstReceivedAt: nov(9), receivedAt: nov(9) })];
+  const synced = computeBriefing({ trips: delivered, fillups, ...window, now });
+  assert.equal(synced.dataCompleteness.mayBeMissingTrips, false);
+  assert.equal(synced.dataCompleteness.lastTripReceivedAt, nov(9));
+
+  // A trip stored before firstReceivedAt existed falls back to its receivedAt: the only arrival that
+  // record ever kept (the server fills the field on load, so this is what reaches here).
+  const legacy = corrected.map(({ firstReceivedAt, ...t }) => t);
+  const old = computeBriefing({ trips: legacy, fillups, ...window, now });
+  assert.equal(old.dataCompleteness.lastTripReceivedAt, nov(9));
 });
 
 test('computeBriefing closing a route: the car km, what was driven without the app and what to ask', () => {

@@ -85,11 +85,11 @@ atualizar o OBD Livre, leve a pasta `server/data` junto.
 ## Endpoints
 
 ### `GET /` e `GET /api/v1` (sem token)
-Respondem `{ "ok": true, "service": "obd-livre-api", "version": "1.2.0", "message": "OBD Livre API no ar…" }`.
+Respondem `{ "ok": true, "service": "obd-livre-api", "version": "1.3.0", "message": "OBD Livre API no ar…" }`.
 Serve para conferir, no navegador do celular, que ele alcança o PC.
 
 ### `GET /health` (sem token)
-`200 { "ok": true, "service": "obd-livre-api", "version": "1.2.0" }`
+`200 { "ok": true, "service": "obd-livre-api", "version": "1.3.0" }`
 
 ### `GET /openapi.json` (sem token)
 Especificação OpenAPI 3.1 de toda a API, com a descrição de cada campo. Frameworks de bot que importam
@@ -125,9 +125,19 @@ a ignição ou desconectar.
   "appVersion": "0.3.0"
 }
 ```
-Resposta: `201` (nova) ou `200` (atualizada) com a viagem gravada, que inclui `receivedAt`. A viagem
-gravada sempre traz todos os campos: os que não vieram ficam `null`, exceto `fuelUnit` e `correction`,
-que recebem o padrão. Viagens gravadas antes dos contadores do carro voltam com eles em `null`.
+Resposta: `201` (nova) ou `200` (atualizada) com a viagem gravada, que inclui `firstReceivedAt` e
+`receivedAt`. A viagem gravada sempre traz todos os campos: os que não vieram ficam `null`, exceto
+`fuelUnit` e `correction`, que recebem o padrão. Viagens gravadas antes dos contadores do carro voltam
+com eles em `null`.
+
+- **Os dois carimbos de chegada:** `receivedAt` é quando o servidor recebeu **esta versão** do
+  registro — cada correção o desloca para o momento dela. `firstReceivedAt` é quando o registro
+  **chegou pela primeira vez** e é gravado uma única vez: nenhuma correção o move. Por isso ele é a
+  evidência de que o celular entregou viagem nova, e é o que o `dataCompleteness` do `/briefing` usa
+  (veja `mayBeMissingTrips`). Em viagens gravadas antes deste campo existir, o servidor o preenche com
+  o `receivedAt` que elas tinham — o único instante de chegada que esses registros guardaram — e, daí
+  em diante, ele também não se move mais; fica `null` apenas se a viagem também não tiver
+  `receivedAt`. Abastecimentos têm só o `receivedAt`: nenhum cálculo depende da primeira chegada deles.
 
 - **Correção:** vale a regra única (veja "Regras gerais"): reenviar o mesmo `id` muda **só os campos
   enviados**, e `null` apaga um campo opcional. `startedAt`, `endedAt` e `distanceKm` são obrigatórios
@@ -278,7 +288,8 @@ traz um `text` com a **frase pronta em português**.
   },
   "dataCompleteness": {            // o celular já mandou tudo dessa janela?
     "tripsInPeriod": 23,
-    "lastTripEndedAt": "…", "lastTripReceivedAt": "…", "minutesSinceLastTripReceived": 4,
+    "lastTripEndedAt": "…", "lastTripReceivedAt": "…",  // a última entrega do celular (primeira chegada)
+    "minutesSinceLastTripReceived": 4,
     "mayBeMissingTrips": false,
     "text": "23 viagens nessa janela; … O servidor já tem viagem que terminou depois do fim da janela: nada dessa janela ficou no celular."
   },
@@ -292,7 +303,9 @@ traz um `text` com a **frase pronta em português**.
 - `mayBeMissingTrips` é `false` quando alguma viagem terminou **depois** do fim da janela, ou quando o
   celular entregou alguma viagem depois disso: a fila é enviada da mais antiga para a mais nova, então
   uma entrega naquele momento significa que tudo o que já havia terminado estava lá. Nos outros casos é
-  `true`, e o texto diz o que pedir ao usuário.
+  `true`, e o texto diz o que pedir ao usuário. "Entregou" aqui é a **primeira** chegada de uma viagem
+  (`firstReceivedAt`): corrigir uma viagem antiga reescreve o `receivedAt` dela e **não** conta como
+  entrega, para o aviso não desaparecer por causa de uma escrita do próprio bot.
 - `lastFillup` e `lastClosedTank` olham **todo o histórico**, não só a janela (é o que o bot precisa
   para não duplicar um abastecimento e para falar do "último tanque").
 
