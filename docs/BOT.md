@@ -168,6 +168,9 @@ Por isso:
 - **A calibração é aplicada sozinha.** Não existe mais "Ajustes → Integração → Aplicar calibração":
   depois de cada tanque cheio o app pega o fator novo na sincronização seguinte. Você pode só contar
   ao usuário o que mudou, usando `calibration.text` do `/briefing`.
+- **Quando isso chega ao celular:** no fim de cada viagem, ao abrir o app e a cada 2 minutos com ele
+  aberto — mesmo sem viagem para enviar. Então, se o usuário abastecer e você registrar na hora, o
+  preço e a mistura novos já valem antes da viagem seguinte, desde que o celular alcance o servidor.
 - Se quiser conferir, `GET /vehicle-settings` mostra cada valor, o motivo dele em português
   (`reasons`) e o que faltou (`warnings`) — por exemplo um abastecimento sem `fuel` ou sem os litros,
   que é algo que **você** pode corrigir.

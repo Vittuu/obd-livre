@@ -349,6 +349,10 @@ Como cada valor sai:
 - **`version`** é um resumo (hash) só dos quatro valores de `vehicle`. Entre abastecimentos ela não
   muda, e o app não faz nada: silêncio total. O app guarda a última versão aplicada em
   `localStorage["obd-livre:server-settings"]`.
+- **Quando o app lê:** no ciclo de sincronização que ele já tem — no fim de cada viagem, ao abrir o app
+  e a cada 2 minutos com ele aberto —, mesmo sem viagem nenhuma para enviar. Assim um abastecimento
+  registrado pelo bot chega ao app antes da viagem seguinte. Sem endereço e token, ou com o envio
+  automático desligado em Ajustes → Integração, o app não faz requisição nenhuma.
 - **O servidor sempre ganha:** não há resolução de conflito. O usuário pode mudar esses valores na tela
   **Consumo** do app, e eles valem até o servidor publicar uma versão nova — aí a dele vale. A tela
   **Ajustes → Integração** mostra quais ajustes vieram do servidor, quando, por quê, e avisa que ele

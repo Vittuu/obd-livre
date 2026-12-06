@@ -528,10 +528,12 @@ colors from CSS custom properties on the container (`--chart-grid`, `--chart-tex
   `error.code` validation_error; webhook: 400/409/410/413/415/422) moves to `obd-livre:sync-rejected`
   (shown in Ajustes → Integração, to resend or discard); any other failure stops the run and keeps the
   queue. Triggers: end of a drive, 3 s after start, back to the foreground, every 2 min while open
-  (`App#startAutoSync`) and the `online` event; `App#autoSync` does nothing without pending trips or
-  configuration, and at most once a minute.
+  (`App#startAutoSync`) and the `online` event; `App#autoSync` does nothing without configuration or
+  with automatic sending off, and at most once a minute. It runs with an empty queue too, because that
+  is also how the server's settings come in (below).
 - **Settings decided by the server** (API mode): at the end of each `syncNow` run that was not stopped
-  by a failure, `pullServerSettings` reads `GET /vehicle-settings` and `applyServerSettings` writes
+  by a failure — including a run of the cycle with the queue already empty, so a new price reaches the
+  app without a trip to send — `pullServerSettings` reads `GET /vehicle-settings` and `applyServerSettings` writes
   `vehicle.fuel`, `ethanolShare`, `pricePerUnit` and `correction` with `updateSettings`, with no
   question asked — the server always wins, and there is no conflict resolution. The answer's `version`
   is a hash of those four values only: the applied one is kept in `obd-livre:server-settings` and

@@ -481,8 +481,11 @@ export function syncNow() {
     }
     if (last) saveState({ lastRejected: { count: dropped, message: last.message, at: last.at } });
     if (!error && !sent && dropped) error = rejectionReport(dropped, last.message);
+    // "Último envio" is about trips: a run of the cycle with the queue already empty (which only
+    // reads the settings) clears a previous error, but is not a send.
     if (error) saveState({ lastError: error });
-    else saveState({ lastError: null, lastSyncAt: Date.now(), lastSent: sent });
+    else if (sent) saveState({ lastError: null, lastSyncAt: Date.now(), lastSent: sent });
+    else saveState({ lastError: null });
     return { sent, dropped, pending: pendingTrips().length, rejected: rejectedTrips().length, error, vehicle };
   })().finally(() => { inFlight = null; });
   return inFlight;

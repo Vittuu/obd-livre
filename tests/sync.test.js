@@ -647,9 +647,18 @@ test('syncNow reads and applies the settings of the server after sending the que
   assert.match(describeSyncResult(r).text, /Ajustes do servidor aplicados — Combustível: .+ → Etanol hidratado; Preço por litro: R\$ 6,29 → R\$ 4,20; Fator de correção: 1,000 → 1,109\./);
 
   // Nothing new: the app stays silent, even running the cycle again with an empty queue.
+  const sentAt = syncState().lastSyncAt;
   const quiet = await syncNow();
   assert.deepEqual(quiet.vehicle, { applied: false, version: 'abc123', changes: [], patch: {} });
   assert.deepEqual(describeSyncResult(quiet), { text: 'Nada para enviar: todas as viagens já estão no servidor.', type: 'info' });
+  assert.equal(syncState().lastSyncAt, sentAt, 'a run with the queue already empty is not a send');
+  assert.equal(syncState().lastSent, 1);
+
+  // …and it does clear an error from before, because the server answered.
+  store.set(STATE_KEY, JSON.stringify({ ...syncState(), lastError: 'Não foi possível alcançar o servidor.' }));
+  assert.equal((await syncNow()).error, null);
+  assert.equal(syncState().lastError, null);
+  assert.equal(syncState().lastSyncAt, sentAt);
 });
 
 test('syncNow: a failure reading the settings never breaks the sending, and a stopped run does not ask', async () => {
