@@ -201,6 +201,9 @@
       }
 
       const c = v.checagens || {};
+      const avisos = (v.avisosDeCaptura || []).length
+        ? `<p class="aux">Observação de captura: ${v.avisosDeCaptura.join('; ')}</p>`
+        : '';
       const aux = (v.capturasAuxiliares || []).length
         ? `<p class="aux">Capturas auxiliares, marcadas como modificadas e fora da comparação
              principal: ${v.capturasAuxiliares.join(', ')}</p>`
@@ -217,12 +220,13 @@
           <dl>
             <dt>Checagens</dt><dd>${c.passaram ?? '?'}/${c.total ?? '?'} (${c.falharam ?? '?'} falharam)</dd>
             <dt>Tema</dt><dd>${v.tema}</dd>
+            <dt>Tamanho das capturas</dt><dd>${(v.dimensoesViewport?.desktop || []).join(' e ') || '?'} · ${(v.dimensoesViewport?.mobile || []).join(' e ') || '?'}</dd>
             <dt>Conteúdo obrigatório</dt><dd>${v.conteudoObrigatorioCompleto ? 'completo' : 'incompleto'}${v.inventouConteudo ? ' · inventou conteúdo' : ''}</dd>
             <dt>Console / rede</dt><dd>${v.consoleLimpo ? 'limpo' : 'com erro'} · ${v.requisicoesExternas ?? '?'} requisições externas</dd>
           </dl>
           <a href="${v.implementacao}" target="_blank" rel="noopener">abrir a implementação</a>
           <a href="${v.evidencias}/" target="_blank" rel="noopener">evidências</a>
-          ${aux}
+          ${aux}${avisos}
         </div>
       `;
       const img = cartao.querySelector('img');
@@ -298,7 +302,8 @@
         document.getElementById('rodape').textContent =
           `${coletadas} de 8 variantes coletadas` +
           (pendentes.length ? `; pendentes: ${pendentes.join(', ')}. ` : '. ') +
-          `${d.notas.medicoes} ${d.notas.tempo}`;
+          `${d.notas.orcamento} ${d.notas.modelo} ${d.notas.medicoes} ${d.notas.tempo} ` +
+          `${d.notas.dimensoes}`;
 
         desenhar();
       })

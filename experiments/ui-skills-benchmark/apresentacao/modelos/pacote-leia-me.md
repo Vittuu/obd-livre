@@ -7,15 +7,33 @@ relatório de execução, mapa de rótulos, lista de fontes nem conversa de ning
 
 | Arquivo | O que é |
 |---|---|
+| `ARQUIVOS-DO-PACOTE.txt` | a **lista fechada**: estes arquivos, e apenas estes |
 | `BRIEFING.md` | o briefing único que todas as variantes receberam |
-| `capturas/<letra>/` | as doze capturas nativas daquela variante |
+| `capturas/<letra>/` | as doze capturas nativas daquela variante, em tamanho original |
 | `capturas/referencia-base/` | a tela de partida, igual para todas — **referência, não variante** |
-| `dados-funcionais.json` | contagem de testes, tema e limitações de captura, por letra |
+| `folhas-contato/` | as mesmas capturas montadas lado a lado, para comparar |
+| `dados-funcionais.json` | contagem de testes, tema, dimensões e limitações de captura, por letra |
 
 Cada pasta de letra traz, em desktop 1440x1000 e mobile 390x844, os cenários
 `dados`, `carregando`, `vazio`, `erro`, `dados-com-detalhe` e `pagina-inteira`.
 
-Letras ausentes são ensaios que ainda não chegaram. Não invente o que elas teriam feito.
+As oito letras **A a H** estão aqui. Nenhuma falta.
+
+### Folhas de contato
+
+Montadas a partir das mesmas capturas, reduzidas proporcionalmente e **nunca cortadas**. As
+originais continuam em `capturas/<letra>/` e são a fonte para qualquer detalhe.
+
+| Folha | O que mostra |
+|---|---|
+| `<letra>-desktop-estados.png` | os cinco cenários daquela letra, em desktop |
+| `<letra>-mobile-estados.png` | os mesmos cinco, em mobile |
+| `<letra>-pagina-inteira.png` | a página inteira, desktop e mobile |
+| `estado-<cenario>-desktop.png` | **o mesmo cenário nas oito letras**, mesma escala |
+| `estado-<cenario>-mobile.png` | idem, em mobile |
+
+Para comparar as letras entre si, comece pelas folhas `estado-*`. Para examinar uma letra a
+fundo, use a folha dela e depois a captura original.
 
 ## O produto
 
@@ -59,6 +77,15 @@ As notas em `dados-funcionais.json` valem como parte das instruções:
   executou, com cobertura diferente entre elas. Não forme ranking numérico a partir delas.
 - **Tempo.** Tempo de execução não compara velocidade: a máquina rodou vários ensaios em
   paralelo.
+- **Orçamento.** As passadas de edição e de revisão variaram por fluxo, de 4 a 8, e não foram
+  niveladas. **Isto não é um benchmark científico com orçamento idêntico**: é um teste
+  comparativo único, uma execução por ferramenta.
+- **Modelo e esforço.** O modelo foi o mesmo nas oito, e o agente foi Claude em todas. O
+  esforço só foi confirmado em três ensaios; nos outros cinco o ambiente não informou. Não se
+  pode afirmar que o esforço foi uniforme.
+- **Dimensões.** As capturas saem em pixels CSS. Uma das letras tem tamanhos mistos
+  (1440x1000 e 1425x1000 no desktop, 390x843 no mobile, e página inteira mais larga). As
+  capturas não foram refeitas nem reescaladas; veja `dados-funcionais.json`.
 - **Testes.** Todas as variantes coletadas passaram na mesma suíte funcional. A contagem está em
   `dados-funcionais.json`. Passar na suíte não diz nada sobre qualidade visual.
 

@@ -89,7 +89,10 @@ def html(cartoes: list[dict], dados: dict, mapa_codificado: str, completo: bool)
     pendentes = [c["letra"] for c in cartoes if c["estado"] == "pendente"]
 
     aviso = (
-        ""
+        """<p class="cv-aviso">
+      <strong>Oito de oito.</strong> Sete ferramentas e um controle sem ferramenta, na mesma tela,
+      com o mesmo briefing. Nenhuma avaliação, nota ou vencedor aqui: a revisão vem depois.
+    </p>"""
         if completo
         else f"""<p class="cv-aviso">
       <strong>Prévia incompleta.</strong> {len(coletadas)} de 8 variantes coletadas.
@@ -221,9 +224,11 @@ def html(cartoes: list[dict], dados: dict, mapa_codificado: str, completo: bool)
   <p class="cv-rodape">
     Capturas nativas, desktop 1440x1000 e mobile 390x844, no mesmo ambiente. O ambiente estava em
     modo escuro: as variantes que respeitam o tema do sistema aparecem escuras e as que fixam claro
-    aparecem claras — decisão de cada resultado, não diferença de ambiente. Os seis cenários
-    completos, as implementações navegáveis e as evidências estão no comparador local.
-    Gerado em {gerado}.
+    aparecem claras — decisão de cada resultado, não diferença de ambiente. As passadas de edição
+    variaram por fluxo, de 4 a 8, e não foram niveladas: isto não é um benchmark com orçamento
+    idêntico. O modelo foi o mesmo nas oito e o agente foi Claude em todas, mas o esforço só foi
+    confirmado em três ensaios. Os seis cenários completos, as implementações navegáveis e as
+    evidências estão no comparador local. Gerado em {gerado}.
   </p>
 </div>
 <script>

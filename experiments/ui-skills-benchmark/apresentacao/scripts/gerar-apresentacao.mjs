@@ -64,6 +64,8 @@ function linhaNeutra(relato) {
     tema: relato.respondeAoTemaDoSistema
       ? 'responde ao modo escuro do sistema'
       : 'fixa o tema claro',
+    dimensoesViewport: relato.dimensoesViewport || null,
+    avisosDeCaptura: relato.avisos || [],
     declaraColorScheme: Boolean(relato.declaraColorScheme),
     conteudoObrigatorioCompleto: relato.manifesto?.obrigatorioCompleto ?? null,
     inventouConteudo: relato.manifesto?.inventouConteudo ?? null,
@@ -90,6 +92,26 @@ const NOTA_MEDICOES = [
   'numérico: as amostras não são as mesmas.',
 ].join(' ');
 
+const NOTA_ORCAMENTO = [
+  'As passadas de edição e de revisão variaram por fluxo, de 4 a 8, e não foram niveladas.',
+  'Isto não é um benchmark científico com orçamento idêntico: é um teste comparativo único,',
+  'com uma execução por ferramenta.',
+].join(' ');
+
+const NOTA_MODELO = [
+  'O modelo observado foi o mesmo nas oito variantes (claude-opus-5[1m]), e o agente foi Claude',
+  'em todas. O esforço, porém, só foi confirmado em três ensaios, que leram CLAUDE_EFFORT=high;',
+  'os outros cinco registram "não informado pelo ambiente". Não dá para afirmar que o esforço foi',
+  'uniforme, apenas que não há evidência de que tenha sido diferente.',
+].join(' ');
+
+const NOTA_DIMENSOES = [
+  'As capturas saem em pixels CSS: os cenários de viewport têm 1440x1000 no desktop e 390x844 no',
+  'mobile, e a página inteira fica com 1425 de largura por causa da barra de rolagem. Uma variante',
+  'tem tamanhos mistos (1440x1000 e 1425x1000 no desktop, 390x843 no mobile, e página inteira mais',
+  'larga). As capturas não foram refeitas nem reescaladas; a diferença está registrada.',
+].join(' ');
+
 const NOTA_TEMPO = [
   'Tempo total de execução não compara velocidade: a máquina rodou vários ensaios em paralelo.',
 ].join(' ');
@@ -108,7 +130,14 @@ function main() {
     commitBase: coleta.commitBase,
     cenarios: CENARIOS,
     tamanhos: TAMANHOS,
-    notas: { ambiente: NOTA_AMBIENTE, medicoes: NOTA_MEDICOES, tempo: NOTA_TEMPO },
+    notas: {
+      ambiente: NOTA_AMBIENTE,
+      medicoes: NOTA_MEDICOES,
+      tempo: NOTA_TEMPO,
+      orcamento: NOTA_ORCAMENTO,
+      modelo: NOTA_MODELO,
+      dimensoes: NOTA_DIMENSOES,
+    },
     base: {
       letra: 'Base',
       estado: 'referência',
@@ -171,6 +200,8 @@ function main() {
             checagens: v.checagens,
             capturasPadronizadas: v.capturasPadronizadas,
             tema: v.tema,
+            dimensoesViewport: v.dimensoesViewport,
+            avisosDeCaptura: v.avisosDeCaptura,
             conteudoObrigatorioCompleto: v.conteudoObrigatorioCompleto,
             inventouConteudo: v.inventouConteudo,
             consoleLimpo: v.consoleLimpo,

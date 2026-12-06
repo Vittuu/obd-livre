@@ -1,0 +1,33 @@
+{
+  "letra": "D",
+  "origem": {
+    "workspace": "ensaio-ui-emil",
+    "caminho": "C:\\Users\\victo\\orca\\workspaces\\obd-livre\\ensaio-ui-emil",
+    "commit": "55ab194aafa8a17ada110e30e1fda241ef8af870",
+    "assunto": "Ensaio de UI D: tela de diagnostico com a skill emil-design-eng",
+    "dataCommit": "2026-12-06T03:06:08-03:00"
+  },
+  "commitBase": "02e926ba1d9dbbc95e023671ee8a4f3460d7ecdd",
+  "exportadoEm": "2026-12-06T06:09:57.953Z",
+  "aviso": "Cópia exportada só para apresentação. Não editar: a árvore do ensaio é a fonte de verdade.",
+  "implementacao": {
+    "app.js": "d781a644913a6a18af7b65b827bc41ec0555146925b76a2ffdf4f366b5f17a87",
+    "estilo.css": "e31dfac24eabad77c2584b4ed43eeb67531c8833e271caa1d4ea033fb53bc8fa",
+    "index.html": "2319bc19eb4008eeac6cdf1b4e421320509688fa67839dd4a36190a6b2395d96"
+  },
+  "evidencias": {
+    "desktop-1440x1000-carregando.png": "0fdacd9abde39386046f925d987f49b1eee2d9fab540ce0fb1bd14b2bfd5b873",
+    "desktop-1440x1000-dados-com-detalhe.png": "3b7514f9fb97e1b632d62801f58d07b2690a83283b0d5f6bd3787a8237f2e493",
+    "desktop-1440x1000-dados.png": "f2e211f65bf7fdb8d27b48c2f8b6fa79a036469f8c3d81fded6aae4db84d311f",
+    "desktop-1440x1000-erro.png": "7b3d2a146df27dc7a79fa8a96081f402e806a8a7fa9d79ddb702b64928c3979b",
+    "desktop-1440x1000-pagina-inteira.png": "a85a57294de53f7c31f5cd537b6dff3de82272080c0f8d4d6701cc2e286e2c99",
+    "desktop-1440x1000-vazio.png": "6f80208e644bba583c8ad8dabb50cea907ab5be1b4ee9a39c5b7eafa0325e4ae",
+    "mobile-390x844-carregando.png": "ec998f331f4048c2c714ac5f440f431693a8d9a46c45e77c16cff9a19b6bd8a4",
+    "mobile-390x844-dados-com-detalhe.png": "8bb2c0e5329008d73a81706f37a373fa6c3ebbb73f666bf99cfea31eec250609",
+    "mobile-390x844-dados.png": "51d7a85f2c2f97d2a1382309617b768503cb2dcbdb7769495d8d3a63a9284625",
+    "mobile-390x844-erro.png": "3ee549c170f1e17f1661391b48224db8d67484e7ae34689bcb6d6e74f343a2cc",
+    "mobile-390x844-pagina-inteira.png": "be306eb9ab296dfd80daec85821c39d1d0ad4dac4bcf4b9c2273b16ade78d7cd",
+    "mobile-390x844-vazio.png": "0827a3fd095ddf44db606c954cc91b4183fb044647c4e0af9bb84673db12a63c",
+    "verificacao.json": "f743aa5ac6770b2ef6622ad09e9f0cc3f6872acf52216e9609780ffb93c3ee88"
+  }
+}

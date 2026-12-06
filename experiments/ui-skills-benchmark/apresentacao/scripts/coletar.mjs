@@ -49,8 +49,8 @@ const CAPTURAS_CANONICAS = [
 export const ENSAIOS = [
   { letra: 'A', workspace: 'ensaio-ui-taste', commit: '8f7acd5386ea0ab116f7e3ec98c02f6939fe1e43', evidencias: 'evidencias/resultado' },
   { letra: 'B', workspace: 'ensaio-ui-jakub', commit: '3e1ae0224e48ca93a2c3e1bd30ef6254a8f32580', evidencias: 'evidencias/B' },
-  { letra: 'C', pendente: true },
-  { letra: 'D', pendente: true },
+  { letra: 'C', workspace: 'ensaio-ui-vercel', commit: '31082fb3f01d8bec76f62ceb08d55dc59b556e47', evidencias: 'evidencias/C' },
+  { letra: 'D', workspace: 'ensaio-ui-emil', commit: '55ab194aafa8a17ada110e30e1fda241ef8af870', evidencias: 'evidencias/D' },
   { letra: 'E', workspace: 'ensaio-ui-uiux', commit: 'ae324d6898069e2a34b30873c7f9e73b967d1857', evidencias: 'evidencias/E' },
   { letra: 'F', workspace: 'ensaio-ui-anthropic', commit: 'b259314ef8fd0bc77bed3463fb74c69ef0a16204', evidencias: 'evidencias/F' },
   { letra: 'G', workspace: 'ensaio-ui-controle', commit: 'd76120c8c40703444df6d2671938e027a7478ff2', evidencias: 'evidencias/resultado' },
@@ -75,6 +75,19 @@ function gitSilencioso(dir, args) {
   } catch {
     return null;
   }
+}
+
+/** Largura e altura de um PNG, lidas direto do cabeçalho IHDR. */
+function dimensoesPng(arquivo) {
+  const cabecalho = Buffer.alloc(24);
+  const descritor = fs.openSync(arquivo, 'r');
+  try {
+    fs.readSync(descritor, cabecalho, 0, 24, 0);
+  } finally {
+    fs.closeSync(descritor);
+  }
+  if (cabecalho.toString('ascii', 12, 16) !== 'IHDR') return null;
+  return { largura: cabecalho.readUInt32BE(16), altura: cabecalho.readUInt32BE(20) };
 }
 
 function sha256(arquivo) {
@@ -220,6 +233,33 @@ function coletarUm(ensaio) {
   relato.capturasFaltando = faltando;
   relato.evidenciasExtras = extras;
   if (faltando.length) relato.erros.push(`faltam capturas padronizadas: ${faltando.join(', ')}`);
+
+  // Dimensões das capturas padronizadas. O screenshot do Orca sai em pixels CSS, então
+  // a largura de desktop aparece como 1440 ou 1425 (com a barra de rolagem) e mobile como 390.
+  relato.dimensoes = {};
+  for (const nome of CAPTURAS_CANONICAS) {
+    const arquivo = path.join(destino, 'evidencias', nome);
+    if (!fs.existsSync(arquivo)) continue;
+    const d = dimensoesPng(arquivo);
+    if (d) relato.dimensoes[nome] = `${d.largura}x${d.altura}`;
+  }
+  const viewportDesktop = new Set(
+    CENARIOS.filter((c) => c !== 'pagina-inteira')
+      .map((c) => relato.dimensoes[`desktop-1440x1000-${c}.png`])
+      .filter(Boolean),
+  );
+  const viewportMobile = new Set(
+    CENARIOS.filter((c) => c !== 'pagina-inteira')
+      .map((c) => relato.dimensoes[`mobile-390x844-${c}.png`])
+      .filter(Boolean),
+  );
+  relato.dimensoesViewport = { desktop: [...viewportDesktop], mobile: [...viewportMobile] };
+  if (viewportDesktop.size > 1 || viewportMobile.size > 1) {
+    relato.avisos.push(
+      `as capturas de viewport não têm um tamanho único: desktop ${[...viewportDesktop].join(' e ')}, ` +
+        `mobile ${[...viewportMobile].join(' e ')}`,
+    );
+  }
 
   let verificacaoReal = null;
   const caminhoVerificacao = path.join(destino, 'evidencias', 'verificacao.json');

@@ -1,0 +1,36 @@
+{
+  "letra": "C",
+  "origem": {
+    "workspace": "ensaio-ui-vercel",
+    "caminho": "C:\\Users\\victo\\orca\\workspaces\\obd-livre\\ensaio-ui-vercel",
+    "commit": "31082fb3f01d8bec76f62ceb08d55dc59b556e47",
+    "assunto": "Ensaio de interface C: tela de diagnostico revisada com a skill da Vercel",
+    "dataCommit": "2026-12-06T03:05:39-03:00"
+  },
+  "commitBase": "02e926ba1d9dbbc95e023671ee8a4f3460d7ecdd",
+  "exportadoEm": "2026-12-06T06:09:56.529Z",
+  "aviso": "Cópia exportada só para apresentação. Não editar: a árvore do ensaio é a fonte de verdade.",
+  "implementacao": {
+    "app.js": "690b978f0a54c5f6f597c943fd5fee23c29fed8d58f498da792195cf2bf65b3f",
+    "estilo.css": "885cf0d8f3c62419f830e5a1eebd12ae5ca3970caec54ef71b735bf0c9e7a299",
+    "index.html": "d7928759a3df5a494ad1d508ab15ec594eefebe40f7d8b07a22a01d8ca9bfb14"
+  },
+  "evidencias": {
+    "desktop-1440x1000-carregando.png": "ca5f1c4c4491817116c24aaf70882d76363bd1cbac4395c02fc33559fd2e173f",
+    "desktop-1440x1000-dados-com-detalhe.png": "868473da50de449e5e769e0bd999f6bce4122be0ff0e7b0df93a984af3b359e8",
+    "desktop-1440x1000-dados.png": "3c538a5fd06847362966c9e720fb6b0cf645c7a9e99c05d06fd8bc59f22a7d24",
+    "desktop-1440x1000-erro.png": "921251524c11db17356f152cc45f50e0d3a2a24726816df9e4b56e2261a93b10",
+    "desktop-1440x1000-pagina-inteira.png": "d5c53c2306855d8a65cd7b2e2ee8061a4daed5c7f4de571577d718b8df4183b7",
+    "desktop-1440x1000-vazio.png": "3116d03c6cbc2edcca37b211baac596166d4c5804b693eb1963ebe5883f15526",
+    "mobile-390x844-carregando.png": "2b2b65059580fcabc10a2e045c77228a81d50e3f94c16db5ebc50688019f5b26",
+    "mobile-390x844-dados-com-detalhe.png": "8ab2233d43c851509c2605850578f95b6e8a4aa8bbfb53dd606a7510e0284296",
+    "mobile-390x844-dados.png": "e6d182bc2f6ed3e19abdc8f9e88542bdc304ed26a67a4f9174f3fd600ea5686b",
+    "mobile-390x844-erro.png": "e67acf89b23cfa47bdd60ae8be796add5369c5f0a314c0eb53de744f5335bbaf",
+    "mobile-390x844-pagina-inteira.png": "ff1659f23b4b2dff7496b0658b9db8f208cbb0a101baca2b36ecf8d99693855e",
+    "mobile-390x844-vazio.png": "0ba0eb7943e4fcd39a6b37b9323dbc687c16cfc706f2a50e8a5308e1a093e202",
+    "revisao-skill-passada-1.md": "1efb021948b8ecfb276ac1295e40a5f0d9f94a44d627880799879d965157c80b",
+    "revisao-skill-passada-2.md": "8b1d18cdd95085129c0d611f58e80f75af3375b07121e8246541fe7eaaddb38f",
+    "revisao-skill-passada-3.md": "dba2574e8486e111f12aba272b0d46c004a51f2eb3c795748a4c45f39385d552",
+    "verificacao.json": "fe0739003628354e02304d3ddfcb9c78381775f94716249ab5fa0259811af3f9"
+  }
+}

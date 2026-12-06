@@ -1,18 +1,17 @@
 {
-  "gerado": "2026-12-06T05:49:22.007Z",
+  "gerado": "2026-12-06T06:10:03.722Z",
   "commitBase": "02e926ba1d9dbbc95e023671ee8a4f3460d7ecdd",
   "coletados": [
     "A",
     "B",
+    "C",
+    "D",
     "E",
     "F",
     "G",
     "H"
   ],
-  "pendentes": [
-    "C",
-    "D"
-  ],
+  "pendentes": [],
   "relatos": [
     {
       "letra": "A",
@@ -40,6 +39,28 @@
         "taste-skill/perf.txt",
         "verificacao.json"
       ],
+      "dimensoes": {
+        "desktop-1440x1000-carregando.png": "1440x1000",
+        "desktop-1440x1000-dados.png": "1440x1000",
+        "desktop-1440x1000-vazio.png": "1440x1000",
+        "desktop-1440x1000-erro.png": "1440x1000",
+        "desktop-1440x1000-dados-com-detalhe.png": "1440x1000",
+        "desktop-1440x1000-pagina-inteira.png": "1425x1735",
+        "mobile-390x844-carregando.png": "390x844",
+        "mobile-390x844-dados.png": "390x844",
+        "mobile-390x844-vazio.png": "390x844",
+        "mobile-390x844-erro.png": "390x844",
+        "mobile-390x844-dados-com-detalhe.png": "390x844",
+        "mobile-390x844-pagina-inteira.png": "390x2784"
+      },
+      "dimensoesViewport": {
+        "desktop": [
+          "1440x1000"
+        ],
+        "mobile": [
+          "390x844"
+        ]
+      },
       "verificacao": {
         "total": 214,
         "passaram": 214,
@@ -127,6 +148,28 @@
         "medicoes-interface.txt",
         "verificacao.json"
       ],
+      "dimensoes": {
+        "desktop-1440x1000-carregando.png": "1440x1000",
+        "desktop-1440x1000-dados.png": "1440x1000",
+        "desktop-1440x1000-vazio.png": "1440x1000",
+        "desktop-1440x1000-erro.png": "1440x1000",
+        "desktop-1440x1000-dados-com-detalhe.png": "1440x1000",
+        "desktop-1440x1000-pagina-inteira.png": "1425x1507",
+        "mobile-390x844-carregando.png": "390x844",
+        "mobile-390x844-dados.png": "390x844",
+        "mobile-390x844-vazio.png": "390x844",
+        "mobile-390x844-erro.png": "390x844",
+        "mobile-390x844-dados-com-detalhe.png": "390x844",
+        "mobile-390x844-pagina-inteira.png": "390x1883"
+      },
+      "dimensoesViewport": {
+        "desktop": [
+          "1440x1000"
+        ],
+        "mobile": [
+          "390x844"
+        ]
+      },
       "verificacao": {
         "total": 214,
         "passaram": 214,
@@ -174,11 +217,176 @@
     },
     {
       "letra": "C",
-      "pendente": true
+      "workspace": "ensaio-ui-vercel",
+      "commit": "31082fb3f01d8bec76f62ceb08d55dc59b556e47",
+      "avisos": [],
+      "erros": [],
+      "descendeDaBase": true,
+      "commitsDesdeABase": 1,
+      "assunto": "Ensaio de interface C: tela de diagnostico revisada com a skill da Vercel",
+      "dataCommit": "2026-12-06T03:05:39-03:00",
+      "imutaveisIntactos": true,
+      "arquivosAlterados": 21,
+      "foraDoEscopo": [],
+      "capturasCanonicas": 12,
+      "capturasFaltando": [],
+      "evidenciasExtras": [
+        "revisao-skill-passada-1.md",
+        "revisao-skill-passada-2.md",
+        "revisao-skill-passada-3.md",
+        "verificacao.json"
+      ],
+      "dimensoes": {
+        "desktop-1440x1000-carregando.png": "1440x1000",
+        "desktop-1440x1000-dados.png": "1440x1000",
+        "desktop-1440x1000-vazio.png": "1440x1000",
+        "desktop-1440x1000-erro.png": "1440x1000",
+        "desktop-1440x1000-dados-com-detalhe.png": "1440x1000",
+        "desktop-1440x1000-pagina-inteira.png": "1425x1509",
+        "mobile-390x844-carregando.png": "390x844",
+        "mobile-390x844-dados.png": "390x844",
+        "mobile-390x844-vazio.png": "390x844",
+        "mobile-390x844-erro.png": "390x844",
+        "mobile-390x844-dados-com-detalhe.png": "390x844",
+        "mobile-390x844-pagina-inteira.png": "390x2299"
+      },
+      "dimensoesViewport": {
+        "desktop": [
+          "1440x1000"
+        ],
+        "mobile": [
+          "390x844"
+        ]
+      },
+      "verificacao": {
+        "total": 214,
+        "passaram": 214,
+        "falharam": 0,
+        "gerado": "2026-12-06T06:01:02.980Z",
+        "tamanhos": [
+          {
+            "tamanho": "desktop",
+            "passaram": 105,
+            "total": 105
+          },
+          {
+            "tamanho": "mobile",
+            "passaram": 105,
+            "total": 105
+          }
+        ]
+      },
+      "manifesto": {
+        "ferramenta": "web-design-guidelines",
+        "tipo": "skill",
+        "executada": true,
+        "scriptsRodados": 8,
+        "scriptsComFalha": 1,
+        "agente": "Claude Code 2.1.263, em chat do Orca 1.4.291 (AI_AGENT=claude-code_2-1-263_agent)",
+        "modelo": "claude-opus-5[1m] — \"Opus 5 (1M context)\", como o runtime informa",
+        "esforco": "high (variável de ambiente CLAUDE_EFFORT)",
+        "passadasDeEdicao": 4,
+        "consoleLimpo": true,
+        "requisicoesExternas": 0,
+        "obrigatorioCompleto": true,
+        "inventouConteudo": false,
+        "observacoes": 13,
+        "julgamentos": 5,
+        "limitacoes": 17
+      },
+      "respondeAoTemaDoSistema": false,
+      "declaraColorScheme": true,
+      "arquivosImplementacao": [
+        "app.js",
+        "estilo.css",
+        "index.html"
+      ],
+      "totalEvidencias": 16
     },
     {
       "letra": "D",
-      "pendente": true
+      "workspace": "ensaio-ui-emil",
+      "commit": "55ab194aafa8a17ada110e30e1fda241ef8af870",
+      "avisos": [],
+      "erros": [],
+      "descendeDaBase": true,
+      "commitsDesdeABase": 1,
+      "assunto": "Ensaio de UI D: tela de diagnostico com a skill emil-design-eng",
+      "dataCommit": "2026-12-06T03:06:08-03:00",
+      "imutaveisIntactos": true,
+      "arquivosAlterados": 18,
+      "foraDoEscopo": [],
+      "capturasCanonicas": 12,
+      "capturasFaltando": [],
+      "evidenciasExtras": [
+        "verificacao.json"
+      ],
+      "dimensoes": {
+        "desktop-1440x1000-carregando.png": "1440x1000",
+        "desktop-1440x1000-dados.png": "1440x1000",
+        "desktop-1440x1000-vazio.png": "1440x1000",
+        "desktop-1440x1000-erro.png": "1440x1000",
+        "desktop-1440x1000-dados-com-detalhe.png": "1440x1000",
+        "desktop-1440x1000-pagina-inteira.png": "1425x1199",
+        "mobile-390x844-carregando.png": "390x844",
+        "mobile-390x844-dados.png": "390x844",
+        "mobile-390x844-vazio.png": "390x844",
+        "mobile-390x844-erro.png": "390x844",
+        "mobile-390x844-dados-com-detalhe.png": "390x844",
+        "mobile-390x844-pagina-inteira.png": "390x1970"
+      },
+      "dimensoesViewport": {
+        "desktop": [
+          "1440x1000"
+        ],
+        "mobile": [
+          "390x844"
+        ]
+      },
+      "verificacao": {
+        "total": 214,
+        "passaram": 214,
+        "falharam": 0,
+        "gerado": "2026-12-06T06:02:08.006Z",
+        "tamanhos": [
+          {
+            "tamanho": "desktop",
+            "passaram": 105,
+            "total": 105
+          },
+          {
+            "tamanho": "mobile",
+            "passaram": 105,
+            "total": 105
+          }
+        ]
+      },
+      "manifesto": {
+        "ferramenta": "emil-design-eng",
+        "tipo": "skill",
+        "executada": true,
+        "scriptsRodados": 4,
+        "scriptsComFalha": 1,
+        "agente": "Claude Code 2.1.263 (Claude Agent SDK 0.3.330), dentro do Orca 1.4.291",
+        "modelo": "claude-opus-5[1m] (Opus 5, contexto de 1 M), como o runtime declara",
+        "esforco": "high (lido de CLAUDE_EFFORT=high no ambiente do processo)",
+        "passadasDeEdicao": 7,
+        "consoleLimpo": true,
+        "requisicoesExternas": 0,
+        "obrigatorioCompleto": true,
+        "inventouConteudo": false,
+        "observacoes": 12,
+        "julgamentos": 5,
+        "limitacoes": 10
+      },
+      "respondeAoTemaDoSistema": false,
+      "declaraColorScheme": true,
+      "arquivosImplementacao": [
+        "app.js",
+        "estilo.css",
+        "index.html"
+      ],
+      "totalEvidencias": 13
     },
     {
       "letra": "E",
@@ -207,6 +415,28 @@
         "ui-ux-pro-max/design-system/obd-livre-diagnostico/tokens.json",
         "verificacao.json"
       ],
+      "dimensoes": {
+        "desktop-1440x1000-carregando.png": "1440x1000",
+        "desktop-1440x1000-dados.png": "1440x1000",
+        "desktop-1440x1000-vazio.png": "1440x1000",
+        "desktop-1440x1000-erro.png": "1440x1000",
+        "desktop-1440x1000-dados-com-detalhe.png": "1440x1000",
+        "desktop-1440x1000-pagina-inteira.png": "1425x1163",
+        "mobile-390x844-carregando.png": "390x844",
+        "mobile-390x844-dados.png": "390x844",
+        "mobile-390x844-vazio.png": "390x844",
+        "mobile-390x844-erro.png": "390x844",
+        "mobile-390x844-dados-com-detalhe.png": "390x844",
+        "mobile-390x844-pagina-inteira.png": "390x2155"
+      },
+      "dimensoesViewport": {
+        "desktop": [
+          "1440x1000"
+        ],
+        "mobile": [
+          "390x844"
+        ]
+      },
       "verificacao": {
         "total": 214,
         "passaram": 214,
@@ -270,6 +500,28 @@
       "evidenciasExtras": [
         "verificacao.json"
       ],
+      "dimensoes": {
+        "desktop-1440x1000-carregando.png": "1440x1000",
+        "desktop-1440x1000-dados.png": "1440x1000",
+        "desktop-1440x1000-vazio.png": "1440x1000",
+        "desktop-1440x1000-erro.png": "1440x1000",
+        "desktop-1440x1000-dados-com-detalhe.png": "1440x1000",
+        "desktop-1440x1000-pagina-inteira.png": "1425x1658",
+        "mobile-390x844-carregando.png": "390x844",
+        "mobile-390x844-dados.png": "390x844",
+        "mobile-390x844-vazio.png": "390x844",
+        "mobile-390x844-erro.png": "390x844",
+        "mobile-390x844-dados-com-detalhe.png": "390x844",
+        "mobile-390x844-pagina-inteira.png": "390x1892"
+      },
+      "dimensoesViewport": {
+        "desktop": [
+          "1440x1000"
+        ],
+        "mobile": [
+          "390x844"
+        ]
+      },
       "verificacao": {
         "total": 214,
         "passaram": 214,
@@ -319,7 +571,9 @@
       "letra": "G",
       "workspace": "ensaio-ui-controle",
       "commit": "d76120c8c40703444df6d2671938e027a7478ff2",
-      "avisos": [],
+      "avisos": [
+        "as capturas de viewport não têm um tamanho único: desktop 1440x1000 e 1425x1000, mobile 390x843"
+      ],
       "erros": [],
       "descendeDaBase": true,
       "commitsDesdeABase": 1,
@@ -336,6 +590,29 @@
         "medicoes.json",
         "verificacao.json"
       ],
+      "dimensoes": {
+        "desktop-1440x1000-carregando.png": "1440x1000",
+        "desktop-1440x1000-dados.png": "1425x1000",
+        "desktop-1440x1000-vazio.png": "1440x1000",
+        "desktop-1440x1000-erro.png": "1440x1000",
+        "desktop-1440x1000-dados-com-detalhe.png": "1425x1000",
+        "desktop-1440x1000-pagina-inteira.png": "1779x1664",
+        "mobile-390x844-carregando.png": "390x843",
+        "mobile-390x844-dados.png": "390x843",
+        "mobile-390x844-vazio.png": "390x843",
+        "mobile-390x844-erro.png": "390x843",
+        "mobile-390x844-dados-com-detalhe.png": "390x843",
+        "mobile-390x844-pagina-inteira.png": "488x2393"
+      },
+      "dimensoesViewport": {
+        "desktop": [
+          "1440x1000",
+          "1425x1000"
+        ],
+        "mobile": [
+          "390x843"
+        ]
+      },
       "verificacao": {
         "total": 214,
         "passaram": 214,
@@ -402,6 +679,28 @@
         "verificacao-saida.txt",
         "verificacao.json"
       ],
+      "dimensoes": {
+        "desktop-1440x1000-carregando.png": "1440x1000",
+        "desktop-1440x1000-dados.png": "1440x1000",
+        "desktop-1440x1000-vazio.png": "1440x1000",
+        "desktop-1440x1000-erro.png": "1440x1000",
+        "desktop-1440x1000-dados-com-detalhe.png": "1440x1000",
+        "desktop-1440x1000-pagina-inteira.png": "1425x1316",
+        "mobile-390x844-carregando.png": "390x844",
+        "mobile-390x844-dados.png": "390x844",
+        "mobile-390x844-vazio.png": "390x844",
+        "mobile-390x844-erro.png": "390x844",
+        "mobile-390x844-dados-com-detalhe.png": "390x844",
+        "mobile-390x844-pagina-inteira.png": "390x1662"
+      },
+      "dimensoesViewport": {
+        "desktop": [
+          "1440x1000"
+        ],
+        "mobile": [
+          "390x844"
+        ]
+      },
       "verificacao": {
         "total": 214,
         "passaram": 214,

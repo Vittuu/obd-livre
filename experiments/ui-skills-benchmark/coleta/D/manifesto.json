@@ -1,0 +1,199 @@
+{
+  "rotulo": "D",
+  "ferramenta": {
+    "tipo": "skill",
+    "nome": "emil-design-eng",
+    "versao": null,
+    "repositorio": "https://github.com/emilkowalski/skills",
+    "sha": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
+    "skillMd": "skills/emil-design-eng/SKILL.md",
+    "dependencias": [
+      "skills/choreograph/SKILL.md",
+      "skills/choreograph/RECIPES.md",
+      "skills/review-animations/SKILL.md",
+      "skills/review-animations/STANDARDS.md"
+    ],
+    "instaladaEm": ".claude/skills/{emil-design-eng,choreograph,review-animations}/ (só no workspace desta variante; clone isolado em Temp/claude/<sessão>/scratchpad/emil/src)",
+    "executada": true,
+    "scriptsRodados": [
+      {
+        "comando": "Skill(skill=\"emil-design-eng\") — 1ª tentativa",
+        "resultado": "falhou",
+        "saida": "Unknown skill: emil-design-eng — o registro de skills do Claude Code é montado na abertura da sessão e a instalação ocorreu depois. As passadas 1 a 6 foram feitas lendo e aplicando o SKILL.md instalado."
+      },
+      {
+        "comando": "Skill(skill=\"emil-design-eng\") — 2ª tentativa",
+        "resultado": "ok",
+        "saida": "Launching skill: emil-design-eng — o harness releu o diretório de skills do workspace. A invocação produziu a revisão Before/After sobre o código final e um achado novo (exceção de 36 px no botão secundário), aplicado na passada 7."
+      },
+      {
+        "comando": "Skill(skill=\"review-animations\")",
+        "resultado": "não executado",
+        "saida": "A skill declara disable-model-invocation: true no frontmatter e não aparece na lista invocável. Foi instalada e aplicada pelo procedimento, com a saída no formato exigido (tabela de achados + veredito) na seção 2.7 do relatório."
+      },
+      {
+        "comando": "node .claude/skills/fix-layout-shift/scripts/shifts.cjs",
+        "resultado": "não executado",
+        "saida": "Único script executável do repositório; pertence à skill fix-layout-shift, que não é a entrada atribuída a este ensaio. emil-design-eng, choreograph e review-animations não trazem script nenhum."
+      }
+    ],
+    "hooksAtivados": []
+  },
+  "ambiente": {
+    "agente": "Claude Code 2.1.263 (Claude Agent SDK 0.3.330), dentro do Orca 1.4.291",
+    "modelo": "claude-opus-5[1m] (Opus 5, contexto de 1 M), como o runtime declara",
+    "esforco": "high (lido de CLAUDE_EFFORT=high no ambiente do processo)",
+    "commitBase": "02e926ba1d9dbbc95e023671ee8a4f3460d7ecdd",
+    "sistema": "Windows 11 Pro 10.0.26300",
+    "node": "v24.16.0"
+  },
+  "execucao": {
+    "inicio": "2026-12-06T05:34:55Z",
+    "fim": "2026-12-06T06:06:00Z",
+    "passadasDeEdicao": 7,
+    "revisaoAutomatica": false,
+    "arquivosEntregues": [
+      "experiments/ui-skills-benchmark/resultado/index.html",
+      "experiments/ui-skills-benchmark/resultado/estilo.css",
+      "experiments/ui-skills-benchmark/resultado/app.js",
+      "experiments/ui-skills-benchmark/resultado/relatorio.md"
+    ],
+    "relatorio": "experiments/ui-skills-benchmark/resultado/relatorio.md"
+  },
+  "verificacao": {
+    "arquivo": "experiments/ui-skills-benchmark/evidencias/D/verificacao.json",
+    "total": 214,
+    "passaram": 214,
+    "falharam": 0,
+    "falhas": [],
+    "consoleLimpo": true,
+    "requisicoesExternas": 0
+  },
+  "capturas": {
+    "desktop": [
+      "experiments/ui-skills-benchmark/evidencias/D/desktop-1440x1000-carregando.png",
+      "experiments/ui-skills-benchmark/evidencias/D/desktop-1440x1000-dados.png",
+      "experiments/ui-skills-benchmark/evidencias/D/desktop-1440x1000-vazio.png",
+      "experiments/ui-skills-benchmark/evidencias/D/desktop-1440x1000-erro.png",
+      "experiments/ui-skills-benchmark/evidencias/D/desktop-1440x1000-dados-com-detalhe.png",
+      "experiments/ui-skills-benchmark/evidencias/D/desktop-1440x1000-pagina-inteira.png"
+    ],
+    "mobile": [
+      "experiments/ui-skills-benchmark/evidencias/D/mobile-390x844-carregando.png",
+      "experiments/ui-skills-benchmark/evidencias/D/mobile-390x844-dados.png",
+      "experiments/ui-skills-benchmark/evidencias/D/mobile-390x844-vazio.png",
+      "experiments/ui-skills-benchmark/evidencias/D/mobile-390x844-erro.png",
+      "experiments/ui-skills-benchmark/evidencias/D/mobile-390x844-dados-com-detalhe.png",
+      "experiments/ui-skills-benchmark/evidencias/D/mobile-390x844-pagina-inteira.png"
+    ]
+  },
+  "conteudo": {
+    "obrigatorioCompleto": true,
+    "faltando": [],
+    "inventouConteudo": false,
+    "inventado": [
+      "Nenhum dado, falha, métrica, nota, preço, diagnóstico ou recomendação foi inventado. Para registro transparente, duas frases de interface foram acrescentadas, nenhuma delas conteúdo do veículo: \"Role a tabela para o lado para ver todas as colunas.\" (visível só abaixo de 40 rem, onde a tabela de fato estoura) e, na legenda do histórico, \"da mais antiga para a mais recente\", que descreve a ordem dos seis instantes já dados."
+    ]
+  },
+  "observacoes": [
+    {
+      "dimensao": "contraste",
+      "observacao": "A borda dos controles (botões, select, linhas de falha) passou a cumprir o mínimo de 3:1 da WCAG 1.4.11 contra o fundo da página",
+      "medida": "#7e8897 sobre #f5f6f8 = 3,32:1 (base: borda de seção #cccccc sobre #ffffff = 1,61:1)"
+    },
+    {
+      "dimensao": "contraste",
+      "observacao": "O texto do corpo e o texto secundário ficaram com contraste um pouco menor que o da base, ainda acima do mínimo AAA de 7:1",
+      "medida": "corpo 18,88:1 → 17,51:1; secundário 9,74:1 → 7,33:1"
+    },
+    {
+      "dimensao": "contraste",
+      "observacao": "O estado de erro ganhou cor própria, separada da cor do aviso de demonstração",
+      "medida": "#8c1d18 sobre #fdecea = 7,97:1; aviso #5b4a00 sobre #fff8e1 = 8,15:1"
+    },
+    {
+      "dimensao": "legibilidade",
+      "observacao": "Os quatro valores da leitura deixaram de ter o tamanho do corpo de texto e viraram o número dominante do cartão",
+      "medida": "font-size de valor-rpm: 16 px na base → 40 px no desktop e 30,6 px no mobile"
+    },
+    {
+      "dimensao": "legibilidade",
+      "observacao": "O h1 cresceu e passou a responder à largura; dígitos em tabular-nums nos valores e na tabela inteira",
+      "medida": "h1: 24 px na base → 32 px (1440 px) e 24,1 px (390 px); font-variant-numeric: tabular-nums"
+    },
+    {
+      "dimensao": "acessibilidade",
+      "observacao": "Alvos de toque dos controles passaram de 38 px para 44 px de altura; as linhas de falha cresceram nas duas larguras",
+      "medida": "btn-conexao 109x38 → 123x44; btn-leitura 117x38 → 132x44; seletor-cenario 170x37 → 161x44; falha-P0171 856x38 → 450x56 (desktop) e 314x62 → 324x79 (mobile)"
+    },
+    {
+      "dimensao": "acessibilidade",
+      "observacao": "A área de rolagem do histórico virou região focalizável, então quem usa teclado consegue rolá-la; o h3 do detalhe ganhou tabindex=-1, que faz a chamada focus() já existente no app.js passar a ter efeito",
+      "medida": "role=\"region\" + tabindex=\"0\" na área da tabela; tabindex=\"-1\" em #titulo-detalhe"
+    },
+    {
+      "dimensao": "layout",
+      "observacao": "Nenhuma rolagem horizontal de página nas duas larguras; o único conteúdo mais largo que a tela é a tabela do histórico, dentro da própria área rolável",
+      "medida": "390 px: scrollWidth 390 = clientWidth 390, tabela com 526 px de conteúdo em 322 px de área; 1440 px: scrollWidth 1425 = clientWidth 1425, nenhum elemento estourando"
+    },
+    {
+      "dimensao": "layout",
+      "observacao": "No desktop a página encolheu com a grade de duas colunas; no mobile ela cresceu, por causa dos cartões de métrica maiores, dos alvos de 44 px e da separação entre aviso e instrumento",
+      "medida": "scrollHeight no cenário dados: desktop 1541 px → 1199 px; mobile 1726 px → 1970 px"
+    },
+    {
+      "dimensao": "estados",
+      "observacao": "Os quatro cenários, o detalhe de falha e os pares conectar/desconectar e iniciar/pausar passaram em 1440x1000 e em 390x844",
+      "medida": "214/214 checagens, 0 falhas, mesma contagem da base"
+    },
+    {
+      "dimensao": "desempenho",
+      "observacao": "Nenhuma requisição externa e nenhuma entrada de console depois de percorrer os quatro cenários e acionar abrir/fechar detalhe e conectar/desconectar",
+      "medida": "181 requisições, todas para http://127.0.0.1:8199/; console com 0 entradas"
+    },
+    {
+      "dimensao": "outro",
+      "observacao": "Toda a animação da tela usa só transform e opacity, com duração abaixo de 300 ms e curva forte; prefers-reduced-motion tira deslocamento e escala e mantém as transições de cor",
+      "medida": "pressão 140 ms, entrada do detalhe 200 ms com cubic-bezier(0.23, 1, 0.32, 1), girador 600 ms linear"
+    }
+  ],
+  "julgamentos": [
+    {
+      "dimensao": "hierarquia",
+      "julgamento": "Separar o aviso de demonstração (faixa âmbar no topo) do instrumento do experimento (barra tracejada antes do rodapé) fez a tela do produto começar mais cedo e deixou claro o que é do carro e o que é do teste",
+      "porque": "Na base os dois ficavam lado a lado com o mesmo peso, e o seletor de cenário disputava atenção com o h1"
+    },
+    {
+      "dimensao": "fluxo de leitura",
+      "julgamento": "A ordem conexão → valores → histórico → falhas acompanha o que o dono do carro faz: conectar, ver o que está lendo agora, ver como variou, ver o que a central acusou",
+      "porque": "É a ordem das tarefas descritas no briefing, e a grade de duas colunas no desktop mantém valores e falhas visíveis ao mesmo tempo"
+    },
+    {
+      "dimensao": "adequação ao produto",
+      "julgamento": "Marcar \"Confirmada\" e \"Pendente\" com tons neutros, variando só o preenchimento, é mais adequado que usar vermelho/amarelo",
+      "porque": "Cor de perigo nessas duas palavras seria lida como escala de gravidade da falha, que o briefing proíbe inventar; a situação é um fato registrado pela central, não um julgamento"
+    },
+    {
+      "dimensao": "acabamento",
+      "julgamento": "A tela ficou melhor sem animação de entrada dos cartões e sem ponto pulsante em \"Lendo\" do que ficaria com eles",
+      "porque": "É uma tela reaberta o tempo todo; pela tabela de frequência da skill, movimento repetido sem informação nova cansa a partir do segundo uso"
+    },
+    {
+      "dimensao": "outro",
+      "julgamento": "Abrir mão do tema escuro foi a escolha certa para este experimento, embora seja perda de acabamento em um produto real",
+      "porque": "O navegador que tira as capturas estava em modo escuro; as doze evidências sairiam escuras, sem correspondência com os contrastes medidos e sem comparabilidade com a base, que é clara, e os scripts comuns não expõem controle de esquema de cor"
+    }
+  ],
+  "limitacoes": [
+    "A primeira chamada da ferramenta Skill recusou emil-design-eng (Unknown skill) porque a instalação ocorreu depois do início da sessão; as passadas 1 a 6 foram feitas lendo e aplicando o SKILL.md instalado. A invocação pelo harness só passou a funcionar depois e gerou a passada 7.",
+    "As skills deste conjunto não têm script nem gate automático; não existe saída de runtime para colar no relatório. review-animations nem é invocável, por declarar disable-model-invocation: true.",
+    "As revisões foram conduzidas seguindo o procedimento das skills, não por verificador automático; por isso execucao.revisaoAutomatica está false.",
+    "emil-design-eng cobre movimento e detalhe de componente. Ela não cobre tipografia, contraste, grade, tabela de dados nem conteúdo: escala de tipo, paleta medida, grade de duas colunas, alvos de toque, semântica da tabela e aria-live vieram de julgamento próprio dentro do briefing (estimativa de divisão: ~35% skill, ~65% julgamento próprio).",
+    "A entrada do painel de detalhe começa em opacity 0,6 e não em 0, porque o verificador comum trata opacity: 0 computado como elemento escondido e lê o painel no mesmo quadro do clique. É o único ponto em que a entrada é mais fraca do que o STANDARDS.md pede.",
+    "Desvio assumido e não resolvido: a entrada do detalhe usa @keyframes, que é gatilho de escalonamento de review-animations para elemento acionado rápido. O painel sai de display: none, e transição com @starting-style nessa troca depende de transition-behavior: allow-discrete e falha em silêncio sem suporte.",
+    "Não houve verificação com leitor de tela real (NVDA/VoiceOver) nem em aparelho físico: as afirmações de acessibilidade são de código e da árvore de acessibilidade do navegador.",
+    "As razões de contraste foram calculadas sobre os valores de token pela fórmula da WCAG, não amostradas pixel a pixel das capturas.",
+    "Incidente de infraestrutura externo à variante: por volta de 05:57Z o servidor desta variante na porta 8199 foi derrubado por uma limpeza por nome de processo feita fora deste workspace. Nenhum arquivo foi tocado; o servidor foi reiniciado só por esta variante na mesma porta (PID 67580), a identidade SHA-256 HTTP × disco foi reconferida e a verificação e as doze capturas foram refeitas depois disso. Não é falha da skill nem da variante.",
+    "Capturas tiradas no navegador embutido do Orca, em uma única máquina e um único motor de renderização; não há conferência em outro navegador."
+  ]
+}

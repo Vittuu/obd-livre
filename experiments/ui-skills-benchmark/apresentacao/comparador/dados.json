@@ -1,5 +1,5 @@
 {
-  "gerado": "2026-12-06T05:50:28.231Z",
+  "gerado": "2026-12-06T06:14:04.517Z",
   "commitBase": "02e926ba1d9dbbc95e023671ee8a4f3460d7ecdd",
   "cenarios": [
     {
@@ -40,7 +40,10 @@
   "notas": {
     "ambiente": "As capturas são nativas: cada variante foi fotografada como ela mesma se desenha, no mesmo ambiente (browser embutido do Orca, desktop 1440x1000 e mobile 390x844, nos mesmos cenários). O ambiente estava em modo escuro, então as variantes que respeitam o tema do sistema aparecem escuras e as que fixam claro aparecem claras. Isso é decisão de cada resultado, não diferença de ambiente: nenhum token foi injetado e nenhum estilo foi mudado para igualar o tema. Capturas auxiliares em modo claro, quando existem, estão marcadas como modificadas e não substituem as padronizadas.",
     "medicoes": "Medições de contraste e acessibilidade foram feitas por cada ensaio, com cobertura diferente entre eles. Elas valem como reportadas/medidas por quem executou, e não formam um ranking numérico: as amostras não são as mesmas.",
-    "tempo": "Tempo total de execução não compara velocidade: a máquina rodou vários ensaios em paralelo."
+    "tempo": "Tempo total de execução não compara velocidade: a máquina rodou vários ensaios em paralelo.",
+    "orcamento": "As passadas de edição e de revisão variaram por fluxo, de 4 a 8, e não foram niveladas. Isto não é um benchmark científico com orçamento idêntico: é um teste comparativo único, com uma execução por ferramenta.",
+    "modelo": "O modelo observado foi o mesmo nas oito variantes (claude-opus-5[1m]), e o agente foi Claude em todas. O esforço, porém, só foi confirmado em três ensaios, que leram CLAUDE_EFFORT=high; os outros cinco registram \"não informado pelo ambiente\". Não dá para afirmar que o esforço foi uniforme, apenas que não há evidência de que tenha sido diferente.",
+    "dimensoes": "As capturas saem em pixels CSS: os cenários de viewport têm 1440x1000 no desktop e 390x844 no mobile, e a página inteira fica com 1425 de largura por causa da barra de rolagem. Uma variante tem tamanhos mistos (1440x1000 e 1425x1000 no desktop, 390x843 no mobile, e página inteira mais larga). As capturas não foram refeitas nem reescaladas; a diferença está registrada."
   },
   "base": {
     "letra": "Base",
@@ -74,6 +77,15 @@
       "capturasPadronizadas": 12,
       "capturasAuxiliares": [],
       "tema": "fixa o tema claro",
+      "dimensoesViewport": {
+        "desktop": [
+          "1440x1000"
+        ],
+        "mobile": [
+          "390x844"
+        ]
+      },
+      "avisosDeCaptura": [],
       "declaraColorScheme": false,
       "conteudoObrigatorioCompleto": true,
       "inventouConteudo": false,
@@ -106,6 +118,15 @@
       "capturasPadronizadas": 12,
       "capturasAuxiliares": [],
       "tema": "responde ao modo escuro do sistema",
+      "dimensoesViewport": {
+        "desktop": [
+          "1440x1000"
+        ],
+        "mobile": [
+          "390x844"
+        ]
+      },
+      "avisosDeCaptura": [],
       "declaraColorScheme": true,
       "conteudoObrigatorioCompleto": true,
       "inventouConteudo": false,
@@ -116,13 +137,85 @@
     },
     {
       "letra": "C",
-      "estado": "pendente",
-      "motivo": "o ensaio ainda está em execução"
+      "estado": "coletado",
+      "checagens": {
+        "total": 214,
+        "passaram": 214,
+        "falharam": 0,
+        "porTamanho": [
+          {
+            "tamanho": "desktop",
+            "passaram": 105,
+            "total": 105
+          },
+          {
+            "tamanho": "mobile",
+            "passaram": 105,
+            "total": 105
+          }
+        ],
+        "geradoEm": "2026-12-06T06:01:02.980Z"
+      },
+      "capturasPadronizadas": 12,
+      "capturasAuxiliares": [],
+      "tema": "fixa o tema claro",
+      "dimensoesViewport": {
+        "desktop": [
+          "1440x1000"
+        ],
+        "mobile": [
+          "390x844"
+        ]
+      },
+      "avisosDeCaptura": [],
+      "declaraColorScheme": true,
+      "conteudoObrigatorioCompleto": true,
+      "inventouConteudo": false,
+      "consoleLimpo": true,
+      "requisicoesExternas": 0,
+      "implementacao": "../../coleta/C/implementacao/index.html",
+      "evidencias": "../../coleta/C/evidencias"
     },
     {
       "letra": "D",
-      "estado": "pendente",
-      "motivo": "o ensaio ainda está em execução"
+      "estado": "coletado",
+      "checagens": {
+        "total": 214,
+        "passaram": 214,
+        "falharam": 0,
+        "porTamanho": [
+          {
+            "tamanho": "desktop",
+            "passaram": 105,
+            "total": 105
+          },
+          {
+            "tamanho": "mobile",
+            "passaram": 105,
+            "total": 105
+          }
+        ],
+        "geradoEm": "2026-12-06T06:02:08.006Z"
+      },
+      "capturasPadronizadas": 12,
+      "capturasAuxiliares": [],
+      "tema": "fixa o tema claro",
+      "dimensoesViewport": {
+        "desktop": [
+          "1440x1000"
+        ],
+        "mobile": [
+          "390x844"
+        ]
+      },
+      "avisosDeCaptura": [],
+      "declaraColorScheme": true,
+      "conteudoObrigatorioCompleto": true,
+      "inventouConteudo": false,
+      "consoleLimpo": true,
+      "requisicoesExternas": 0,
+      "implementacao": "../../coleta/D/implementacao/index.html",
+      "evidencias": "../../coleta/D/evidencias"
     },
     {
       "letra": "E",
@@ -151,6 +244,15 @@
         "modo-claro/mobile-390x844-dados-pagina-inteira.png"
       ],
       "tema": "responde ao modo escuro do sistema",
+      "dimensoesViewport": {
+        "desktop": [
+          "1440x1000"
+        ],
+        "mobile": [
+          "390x844"
+        ]
+      },
+      "avisosDeCaptura": [],
       "declaraColorScheme": true,
       "conteudoObrigatorioCompleto": true,
       "inventouConteudo": false,
@@ -183,6 +285,15 @@
       "capturasPadronizadas": 12,
       "capturasAuxiliares": [],
       "tema": "fixa o tema claro",
+      "dimensoesViewport": {
+        "desktop": [
+          "1440x1000"
+        ],
+        "mobile": [
+          "390x844"
+        ]
+      },
+      "avisosDeCaptura": [],
       "declaraColorScheme": true,
       "conteudoObrigatorioCompleto": true,
       "inventouConteudo": false,
@@ -217,6 +328,18 @@
         "extra-desktop-foco-teclado.png"
       ],
       "tema": "fixa o tema claro",
+      "dimensoesViewport": {
+        "desktop": [
+          "1440x1000",
+          "1425x1000"
+        ],
+        "mobile": [
+          "390x843"
+        ]
+      },
+      "avisosDeCaptura": [
+        "as capturas de viewport não têm um tamanho único: desktop 1440x1000 e 1425x1000, mobile 390x843"
+      ],
       "declaraColorScheme": false,
       "conteudoObrigatorioCompleto": true,
       "inventouConteudo": false,
@@ -249,6 +372,15 @@
       "capturasPadronizadas": 12,
       "capturasAuxiliares": [],
       "tema": "fixa o tema claro",
+      "dimensoesViewport": {
+        "desktop": [
+          "1440x1000"
+        ],
+        "mobile": [
+          "390x844"
+        ]
+      },
+      "avisosDeCaptura": [],
       "declaraColorScheme": true,
       "conteudoObrigatorioCompleto": true,
       "inventouConteudo": false,
