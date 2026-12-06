@@ -22,6 +22,12 @@ import {
 } from '../server/summary.js';
 import { FUEL_CONSTANTS, blendGasEthanol, fuelFromEthanolPercent } from '../js/obd/fuel.js';
 
+// The ready-made sentences carry dates in the server's time zone, so the expected strings only
+// hold if the test declares the same zone the server runs in (TZ in docker-compose.yml, which
+// defaults to America/Sao_Paulo); without it the suite passes in Brazil and fails in UTC. It sits
+// after the imports because that is where it runs: in a module the imports are evaluated first.
+process.env.TZ = 'America/Sao_Paulo';
+
 let sequence = 0;
 
 /** A trip as stored by the API, ending at `endedAt` and lasting 30 minutes. */

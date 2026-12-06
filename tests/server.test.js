@@ -29,6 +29,12 @@ import {
 import { ROUTES, parseIsoDate } from '../server/api.js';
 import { createOpenApiDocument, API_VERSION, FUEL_CODES, TRIP_METHODS } from '../server/openapi.js';
 
+// The ready-made sentences carry dates in the server's time zone, so the expected strings only
+// hold if the test declares the same zone the server runs in (TZ in docker-compose.yml, which
+// defaults to America/Sao_Paulo); without it the suite passes in Brazil and fails in UTC. It sits
+// after the imports because that is where it runs: in a module the imports are evaluated first.
+process.env.TZ = 'America/Sao_Paulo';
+
 const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const TOKEN = 'token-de-teste-0123456789abcdef';
 const DAY_MS = 24 * 60 * 60 * 1000;
