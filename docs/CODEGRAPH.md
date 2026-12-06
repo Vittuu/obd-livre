@@ -95,3 +95,73 @@ concorrente com `npm run codegraph -- daemon`.
 
 Chamadas dinâmicas, eventos, WebView e Bluetooth exigem confirmação direta no código.
 A seleção de testes é uma ajuda, não substitui `npm test` nem a validação no aparelho.
+
+## No CI (GitHub Actions)
+
+O `.github/workflows/testes.yml` roda a **suíte inteira** (`npm test`) nos três
+eventos: `pull_request`, `push` em `main` e `workflow_dispatch`. Não há seleção de
+testes no CI, e não há `continue-on-error` em passo nenhum: falha de teste reprova o
+check. O job de PR roda `npm ci` antes (a suíte em si não tem dependências; o `npm ci`
+está ali para o dia em que tiver).
+
+O `.github/workflows/android.yml` continua como estava: ele roda `npm test` inteiro
+antes de compilar o APK no push para `main`.
+
+### Por que a seleção pelo diff não está no CI
+
+A seleção com `codegraph affected` foi montada, medida no runner e descartada. Medido
+no mesmo runner `ubuntu-latest`, na mesma corrida:
+
+| | Testes | Passo dos testes | Job inteiro |
+| --- | --- | --- | --- |
+| Seleção pelo diff (`js/data/sync.js` + `js/obd/dtc.js`) | 329 em 9 arquivos | 5 s | 20 s |
+| Suíte inteira | 935 em 23 arquivos | 7 s | 15 s |
+
+Com a suíte deste tamanho a seleção **não** economiza tempo de parede: os 2 s
+poupados nos testes não cobrem o `npm ci` (3 s), o `codegraph:init` (4 s) e o checkout
+com histórico completo. O custo de indexar é fixo e o da suíte cresce, então **vale
+revisar esta escolha quando o tempo da suíte passar de uns 30 s.** O comando que o CI
+usaria é este:
+
+```bash
+git fetch --no-tags origin "+refs/heads/$BASE:refs/remotes/origin/$BASE"
+git diff --name-only "origin/$BASE...HEAD" |
+  node tools/codegraph.mjs affected --stdin --quiet
+```
+
+A saída com `--quiet` é só a lista de caminhos, um por linha, que vai direto para
+`node --test`. Ele precisa do checkout com `fetch-depth: 0` (o `git diff` contra a base
+precisa da base mesclada) e do `npm run codegraph:init` antes.
+
+Além do tempo, há um ponto cego a tratar antes de voltar com a seleção: os arquivos que
+os testes leem como **texto**, e não por `import`, não aparecem no grafo. Medido neste
+repositório, `affected` devolve lista vazia para `sw.js`, `index.html`,
+`deploy/docker/instalar.sh` e `android/app/build.gradle` — mesmo havendo
+`tests/sw.test.js`, `tests/pwa.test.js` e `tests/deploy.test.js` cobrindo exatamente
+esses arquivos.
+
+### O `affected` como ferramenta local
+
+Antes de abrir PR, use o `affected` na sua máquina para rodar só o que a sua mudança
+alcança e ter resposta em segundos:
+
+```powershell
+npm run codegraph:sync
+npm run codegraph -- affected js/data/sync.js js/obd/dtc.js
+```
+
+Em PowerShell, com o diff do seu branch:
+
+```powershell
+git diff --name-only origin/main...HEAD | node tools/codegraph.mjs affected --stdin --quiet
+```
+
+É uma ajuda para o laço curto de edição, não o critério de merge: antes de abrir o PR,
+rode `npm test` inteiro — é o que o CI vai rodar.
+
+### O `tests/deploy.test.js` no Linux
+
+No runner Linux não há o problema do Windows: o `bash` existe, então os 5 testes que
+chamam o `instalar.sh` de verdade rodam (no Windows eles ficam ignorados sem a variável
+`OBD_TEST_BASH`). Dos 935 testes, só 1 fica ignorado no Linux, e é um caso de nome
+curto 8.3 do Windows.
