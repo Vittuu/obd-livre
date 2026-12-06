@@ -245,7 +245,7 @@ test('GET /health and HEAD /health answer without a token', async () => {
   const server = await start();
   const health = await server.api('/health', { token: null });
   assert.equal(health.status, 200);
-  assert.deepEqual(health.json, { ok: true, service: 'obd-livre-api', version: '1.1.0' });
+  assert.deepEqual(health.json, { ok: true, service: 'obd-livre-api', version: '1.2.0' });
   assert.equal(health.headers.get('content-type'), 'application/json; charset=utf-8');
   assert.equal(health.headers.get('cache-control'), 'no-store');
   const head = await server.api('/health', { method: 'HEAD', token: null });
@@ -411,9 +411,11 @@ test('unknown routes answer 404, known routes with another method 405 with Allow
   assert.equal(put.json.error.code, 'method_not_allowed');
   assert.equal(put.headers.get('allow'), 'GET, HEAD, POST, OPTIONS');
   assert.match(put.json.error.message, /não é aceito/);
-  const getOne = await server.api('/trips/abc', { token: null });
-  assert.equal(getOne.status, 405);
-  assert.equal(getOne.headers.get('allow'), 'DELETE, OPTIONS');
+  const putOne = await server.api('/trips/abc', { method: 'PUT', body: {} });
+  assert.equal(putOne.status, 405);
+  assert.equal(putOne.headers.get('allow'), 'GET, HEAD, DELETE, OPTIONS');
+  const noToken = await server.api('/trips/abc', { token: null });
+  assert.equal(noToken.status, 401, 'reading one trip needs the token, like the list');
   assert.equal((await server.api('/health', { method: 'POST', body: {} })).headers.get('allow'), 'GET, HEAD, OPTIONS');
   assert.equal((await server.api('/trips/')).status, 200, 'trailing slash is tolerated');
   const malformed = await rawRequest(server.port, {
@@ -495,6 +497,57 @@ test('POST /trips is idempotent by id: 201 for a new trip, 200 when the same id 
   assert.equal(Object.hasOwn(ignored.json, 'campoNovo'), false, 'unknown fields are ignored');
   assert.equal(Object.hasOwn(ignored.json, '__proto__'), false);
   assert.equal({}.poluido, undefined, 'no prototype pollution');
+});
+
+test('POST /trips merges like POST /fillups: only the fields sent change, null clears, defaults stay', async () => {
+  const server = await start();
+  assert.equal((await server.api('/trips', { method: 'POST', body: TRIP })).status, 201);
+
+  // The correction pattern docs/BOT.md teaches: resend the same id with only what changed.
+  const fixed = await server.api('/trips', { method: 'POST', body: { id: TRIP.id, distanceKm: 19.5 } });
+  assert.equal(fixed.status, 200);
+  assert.deepEqual({ ...fixed.json, receivedAt: undefined }, { ...TRIP, distanceKm: 19.5, receivedAt: undefined });
+  assert.ok(Date.parse(fixed.json.receivedAt) >= Date.parse(TRIP.startedAt), 'receivedAt is always the moment of this version');
+
+  // null clears an optional field; the vehicle merges field by field, and an empty one becomes null.
+  const cleared = await server.api('/trips', { method: 'POST', body: { id: TRIP.id, maxSpeedKmh: null, cost: null, vehicle: { vin: null } } });
+  assert.deepEqual([cleared.json.maxSpeedKmh, cleared.json.cost], [null, null]);
+  assert.deepEqual(cleared.json.vehicle, { label: 'Meu carro', vin: null });
+  assert.equal(cleared.json.fuelUsed, TRIP.fuelUsed, 'the rest is untouched');
+  assert.equal((await server.api('/trips', { method: 'POST', body: { id: TRIP.id, vehicle: { label: null } } })).json.vehicle, null);
+
+  // fuelUnit and correction have a default and are not nullable: null keeps what is stored.
+  const kept = await server.api('/trips', { method: 'POST', body: { id: TRIP.id, fuelUnit: null, correction: null } });
+  assert.deepEqual([kept.json.fuelUnit, kept.json.correction], ['L', 1]);
+  const factor = await server.api('/trips', { method: 'POST', body: { id: TRIP.id, correction: 1.12 } });
+  assert.equal(factor.json.correction, 1.12);
+  assert.equal((await server.api('/trips', { method: 'POST', body: { id: TRIP.id, correction: null } })).json.correction, 1.12);
+
+  // The unit follows the fuel when the request does not say it, and ethanolShare only lives in a flex tank.
+  const gnv = await server.api('/trips', { method: 'POST', body: { id: TRIP.id, fuel: 'gnv' } });
+  assert.deepEqual([gnv.json.fuel, gnv.json.fuelUnit, gnv.json.ethanolShare], ['gnv', 'm³', null]);
+  const flex = await server.api('/trips', { method: 'POST', body: { id: TRIP.id, fuel: 'flex', ethanolShare: 0.8 } });
+  assert.deepEqual([flex.json.fuelUnit, flex.json.ethanolShare], ['L', 0.8]);
+  assert.equal((await server.api('/trips', { method: 'POST', body: { id: TRIP.id, idleFuelUsed: 0.3 } })).json.fuelUnit, 'L', 'kept as stored');
+
+  // What a trip cannot live without: required only when it is created, and never cleared.
+  for (const field of ['startedAt', 'endedAt', 'distanceKm']) {
+    const res = await server.api('/trips', { method: 'POST', body: { id: TRIP.id, [field]: null } });
+    assert.equal(res.status, 400, field);
+    assert.equal(res.json.error.field, field);
+    assert.match(res.json.error.message, /não pode ser apagado/);
+  }
+  // The merged record has to make sense, not only what this request sent.
+  const back = await server.api('/trips', { method: 'POST', body: { id: TRIP.id, endedAt: '2026-12-05T07:00:00.000Z' } });
+  assert.equal(back.status, 400);
+  assert.match(back.json.error.message, /igual ou posterior a startedAt/);
+  assert.equal((await server.api(`/trips/${TRIP.id}`)).json.endedAt, TRIP.endedAt, 'nothing was stored on error');
+
+  // An id that does not exist yet still needs the required fields.
+  const missing = await server.api('/trips', { method: 'POST', body: { id: 'nova-1', distanceKm: 10 } });
+  assert.equal(missing.status, 400);
+  assert.equal(missing.json.error.field, 'startedAt');
+  assert.equal((await server.api('/trips')).json.count, 1);
 });
 
 test('POST /trips validates every field with Portuguese messages and stores nothing on error', async () => {
@@ -797,6 +850,31 @@ test('GET /trips and /fillups list newest first, filter by [from, to) and honor 
   );
 });
 
+test('GET /trips/{id} and GET /fillups/{id} read one record, 404 when there is none', async () => {
+  const server = await start();
+  assert.equal((await server.api('/trips', { method: 'POST', body: TRIP })).status, 201);
+  const fillup = await server.api('/fillups', { method: 'POST', body: { id: 'abast-1', liters: 38.5, total: 245.06, fullTank: true } });
+  assert.equal(fillup.status, 201);
+
+  // The same record the POST answered, so the bot can confirm a correction without listing.
+  const trip = await server.api(`/trips/${TRIP.id}`);
+  assert.equal(trip.status, 200);
+  assert.deepEqual(trip.json, (await server.api('/trips')).json.trips[0]);
+  const read = await server.api('/fillups/abast-1');
+  assert.equal(read.status, 200);
+  assert.deepEqual(read.json, fillup.json);
+  assert.equal((await server.api('/fillups/abast-1', { method: 'HEAD' })).status, 200);
+
+  for (const [route, message] of [['/trips/nao-existe', /Viagem não encontrada/], ['/fillups/nao-existe', /Abastecimento não encontrado/]]) {
+    const res = await server.api(route);
+    assert.equal(res.status, 404, route);
+    assert.equal(res.json.error.code, 'not_found');
+    assert.match(res.json.error.message, message);
+  }
+  // An id with characters the records never have is just a 404, never a 500.
+  assert.equal((await server.api('/trips/a%20b')).status, 404);
+});
+
 test('DELETE removes trips and fill-ups by id; unknown ids are 404', async () => {
   const server = await start();
   await server.api('/trips', { method: 'POST', body: TRIP });
@@ -885,6 +963,172 @@ test('GET /calibration without enough data explains why', async () => {
   assert.match(empty.json.reason, /Ainda não há abastecimentos registrados/);
   await server.api('/fillups', { method: 'POST', body: { liters: 40, fullTank: true } });
   assert.match((await server.api('/calibration')).json.reason, /Só há um abastecimento com tanque cheio/);
+});
+
+test('GET /briefing answers in one call what the bot would ask in four', async () => {
+  const server = await start();
+  const now = Date.now();
+  const daysAgo = (days) => new Date(now - days * DAY_MS).toISOString();
+  for (const body of [
+    { id: 'b-a', date: daysAgo(10), liters: 35, total: 210, fuel: 'etanol', fullTank: true, odometerKm: 10000 },
+    { id: 'b-b', date: daysAgo(2), liters: 40, pricePerLiter: 4.199, fuel: 'etanol', fullTank: true, odometerKm: 10400 },
+  ]) {
+    assert.equal((await server.api('/fillups', { method: 'POST', body })).status, 201);
+  }
+  for (const [days, distanceKm, fuelUsed, from, to] of [[9, 200, 17, 5000, 5200], [4, 190, 16, 5205, 5395]]) {
+    const endedAt = daysAgo(days);
+    const body = {
+      id: `b-${days}`,
+      startedAt: new Date(Date.parse(endedAt) - 2 * 60 * 60_000).toISOString(),
+      endedAt,
+      distanceKm,
+      fuelUsed,
+      fuel: 'etanol',
+      carDistanceStartKm: from,
+      carDistanceEndKm: to,
+    };
+    assert.equal((await server.api('/trips', { method: 'POST', body })).status, 201);
+  }
+
+  // A fixed window, so the briefing and the summary cover exactly the same period.
+  const window = `from=${encodeURIComponent(daysAgo(30))}&to=${encodeURIComponent(new Date(now).toISOString())}`;
+  const res = await server.api(`/briefing?${window}`);
+  assert.equal(res.status, 200);
+  const b = res.json;
+  // The same numbers as the four calls it replaces, so there is one truth.
+  assert.deepEqual(b.summary, (await server.api(`/summary?${window}`)).json);
+  assert.deepEqual(b.calibration.suggestion, (await server.api('/calibration')).json);
+  assert.equal(b.calibration.appliedAutomatically, true);
+  assert.match(b.calibration.text, /O app aplica isso sozinho/);
+  assert.deepEqual(b.lastFillup.fillup, (await server.api('/fillups/b-b')).json);
+  assert.equal(b.unit, 'L');
+  assert.equal(b.unitName, 'litros');
+  assert.ok(Math.abs(Date.parse(b.generatedAt) - Date.now()) < 60_000);
+
+  // The km of the route: the car's own counter, rounded to 1 decimal as docs/BOT.md asks.
+  assert.equal(b.route.kmSource, 'car_counter');
+  assert.equal(b.route.km, 395);
+  assert.equal(b.route.trips, 2);
+  assert.equal(b.route.kmWithoutApp, 5);
+  assert.match(b.route.text, /^2 viagens entre .+: 395,0 km contados pelo próprio carro e 4 h com o carro ligado\./);
+  assert.match(b.route.text, /rodou cerca de 5 km sem o app entre as viagens/);
+
+  // Consumption: real figure, rounded, with the raw value beside it and a ready sentence.
+  assert.equal(b.consumption.kmPerUnitLabel, 'km/L');
+  assert.equal(b.consumption.realKmPerUnit, 10);
+  assert.equal(b.consumption.realKmPerUnitExact, b.summary.real.kmPerUnit);
+  assert.equal(b.consumption.tanksUsed, 1);
+  assert.match(b.consumption.text, /^Consumo real: 10,0 km\/L/);
+  assert.match(b.lastFillup.text, /^Último abastecimento registrado: 40,00 L de etanol em .+, R\$ 167,96 a R\$ 4,199 por litro, tanque cheio\.$/);
+  assert.deepEqual(b.lastClosedTank.interval, b.summary.intervals.at(-1));
+  assert.match(b.lastClosedTank.text, /^Último tanque fechado, de .+: 400,0 km com 40,00 L = 10,0 km\/L, R\$ 0,42 por km\.$/);
+
+  // Whether the phone sent everything: the reasoning docs/BOT.md used to describe by hand.
+  assert.equal(b.dataCompleteness.tripsInPeriod, 2);
+  assert.equal(b.dataCompleteness.lastTripEndedAt, daysAgo(4));
+  assert.equal(b.dataCompleteness.mayBeMissingTrips, false, 'the phone was heard from after the window ended');
+  assert.equal(b.dataCompleteness.minutesSinceLastTripReceived, 0);
+  assert.match(b.dataCompleteness.text, /nada dessa janela ficou para trás/);
+  assert.deepEqual(b.warnings, b.summary.warnings, 'nothing to add here');
+
+  // A window of a route already closed, with no trip of its own: it says what to do, never a km.
+  const quiet = await server.api(`/briefing?from=${encodeURIComponent(daysAgo(7))}&to=${encodeURIComponent(daysAgo(6))}`);
+  assert.equal(quiet.json.route.km, null);
+  assert.equal(quiet.json.route.kmSource, null);
+  assert.equal(quiet.json.route.trips, 0);
+  assert.match(quiet.json.route.text, /^Nenhuma viagem terminou entre .+: não há km para lançar\./);
+  assert.match(quiet.json.route.text, /nunca invente km/i);
+  assert.equal(quiet.json.dataCompleteness.mayBeMissingTrips, false);
+  assert.equal(quiet.json.consumption.realKmPerUnit, null);
+  assert.match(quiet.json.consumption.text, /^Ainda não há consumo real nessa janela/);
+
+  // An empty server explains itself instead of answering with holes.
+  const fresh = await start();
+  const empty = await fresh.api('/briefing');
+  assert.equal(empty.status, 200);
+  assert.deepEqual([empty.json.lastFillup, empty.json.lastClosedTank], [null, null]);
+  assert.equal(empty.json.calibration.suggestion.suggestedCorrection, null);
+  assert.match(empty.json.dataCompleteness.text, /^O servidor ainda não recebeu nenhuma viagem do celular\./);
+  assert.equal(empty.json.dataCompleteness.mayBeMissingTrips, true);
+  assert.ok(empty.json.warnings.includes(empty.json.dataCompleteness.text), 'the bot reads the warnings');
+
+  // Same period rules (and messages) as /summary.
+  for (const query of ['from=ontem', `from=${encodeURIComponent(new Date(now + DAY_MS).toISOString())}`]) {
+    const bad = await server.api(`/briefing?${query}`);
+    assert.equal(bad.status, 400, query);
+    assert.equal(bad.json.error.code, 'validation_error');
+  }
+});
+
+test('GET /vehicle-settings derives the app settings from the fill-ups, with a version that only changes with them', async () => {
+  const server = await start();
+  const empty = await server.api('/vehicle-settings');
+  assert.equal(empty.status, 200);
+  assert.deepEqual(empty.json.vehicle, { fuel: null, ethanolShare: null, pricePerUnit: null, correction: null });
+  assert.equal(empty.json.correctionUnit, null);
+  assert.equal(empty.json.basedOn.fillupsInTank, 0);
+  assert.match(empty.json.reasons.fuel, /^Ainda não há abastecimentos registrados/);
+  assert.match(empty.json.version, /^[0-9a-f]{12}$/);
+
+  // One full tank of ethanol: the fuel and the price come out of it, with no new field to fill in.
+  await server.api('/fillups', { method: 'POST', body: { id: 'v-1', date: '2026-12-01T18:00:00-03:00', liters: 35, pricePerLiter: 4.199, fuel: 'etanol', fullTank: true } });
+  const ethanol = await server.api('/vehicle-settings');
+  assert.deepEqual(ethanol.json.vehicle, { fuel: 'etanol', ethanolShare: null, pricePerUnit: 4.199, correction: null });
+  assert.equal(ethanol.json.basedOn.lastFillupId, 'v-1');
+  assert.equal(ethanol.json.basedOn.tankFromDate, '2026-12-01T21:00:00.000Z');
+  assert.match(ethanol.json.reasons.fuel, /^Etanol: é o único combustível abastecido desde o último tanque cheio \(1 abastecimento\)\.$/);
+  assert.match(ethanol.json.reasons.pricePerUnit, /^R\$ 4,199 por litro, do abastecimento de 01\/12\/2026 18:00\.$/);
+  assert.notEqual(ethanol.json.version, empty.json.version);
+
+  // Reading it again changes nothing: the app does nothing while the version is the same.
+  assert.equal((await server.api('/vehicle-settings')).json.version, ethanol.json.version);
+
+  // Gasoline on top of the ethanol: the tank becomes a flex mix, with its share by volume.
+  await server.api('/fillups', { method: 'POST', body: { id: 'v-2', date: '2026-12-04T12:00:00-03:00', liters: 15, pricePerLiter: 6.29, fuel: 'gasolina_c', fullTank: false } });
+  const mix = await server.api('/vehicle-settings');
+  assert.equal(mix.json.vehicle.fuel, 'flex');
+  assert.equal(mix.json.vehicle.ethanolShare, 0.7, '35 L de etanol em 50 L');
+  assert.equal(mix.json.vehicle.pricePerUnit, 6.29, 'the price of the most recent one');
+  assert.match(mix.json.reasons.ethanolShare, /^70% de etanol hidratado no tanque, por volume \(35,00 L de etanol \+ 15,00 L de gasolina comum\/aditivada\); com a gasolina C já sendo E30, isso dá 79% de etanol no total\.$/);
+  assert.notEqual(mix.json.version, ethanol.json.version);
+
+  // A fill-up with the same values keeps the version: between fill-ups the app stays quiet.
+  await server.api('/fillups', { method: 'POST', body: { id: 'v-2', note: 'posto da esquina' } });
+  assert.equal((await server.api('/vehicle-settings')).json.version, mix.json.version);
+
+  // GNV is sold per m³: it takes over the fuel and says the unit of the factor.
+  await server.api('/fillups', { method: 'POST', body: { id: 'v-3', date: '2026-12-05T09:00:00-03:00', liters: 12, pricePerLiter: 4.99, fuel: 'gnv', fullTank: true } });
+  const gnv = await server.api('/vehicle-settings');
+  assert.deepEqual(gnv.json.vehicle, { fuel: 'gnv', ethanolShare: null, pricePerUnit: 4.99, correction: null });
+  assert.match(gnv.json.reasons.pricePerUnit, /por m³/);
+  assert.match(gnv.json.reasons.fuel, /^GNV: o abastecimento mais recente do tanque atual \(05\/12\/2026 09:00\) foi de GNV, medido em m³\.$/);
+
+  // Without a full tank there is no way to know the mix: it says so instead of guessing.
+  const partial = await start();
+  await partial.api('/fillups', { method: 'POST', body: { id: 'p-1', liters: 20, pricePerLiter: 6.09, fuel: 'gasolina_c', fullTank: false } });
+  const guess = await partial.api('/vehicle-settings');
+  assert.equal(guess.json.vehicle.fuel, 'gasolina_c');
+  assert.ok(guess.json.warnings.some((w) => /Nenhum abastecimento foi registrado como tanque cheio/.test(w)));
+
+  // With two full tanks and trips between them, the calibration factor comes too.
+  const full = await start();
+  const now = Date.now();
+  const daysAgo = (days) => new Date(now - days * DAY_MS).toISOString();
+  await full.api('/fillups', { method: 'POST', body: { id: 'c-1', date: daysAgo(8), liters: 30, pricePerLiter: 4.1, fuel: 'etanol', fullTank: true } });
+  await full.api('/trips', { method: 'POST', body: { id: 'c-t', startedAt: daysAgo(5), endedAt: daysAgo(5), distanceKm: 300, fuelUsed: 27, fuel: 'etanol' } });
+  await full.api('/fillups', { method: 'POST', body: { id: 'c-2', date: daysAgo(1), liters: 30, pricePerLiter: 4.2, fuel: 'etanol', fullTank: true } });
+  const calibrated = await full.api('/vehicle-settings');
+  assert.equal(calibrated.json.vehicle.correction, (await full.api('/calibration')).json.suggestedCorrection);
+  assert.equal(calibrated.json.correctionUnit, 'L');
+  assert.match(calibrated.json.reasons.correction, /^Fator 1,111: litros da bomba ÷ o que o app estimou, em 1 intervalo entre tanques cheios \(o app vinha usando 1,000\)\.$/);
+
+  // A factor the app would refuse is not published, and the warning explains why.
+  await full.api('/trips', { method: 'POST', body: { id: 'c-t', fuelUsed: 5 } });
+  const wild = await full.api('/vehicle-settings');
+  assert.equal(wild.json.vehicle.correction, null);
+  assert.equal(wild.json.correctionUnit, 'L');
+  assert.match(wild.json.reasons.correction, /fora da faixa aceita pelo app \(0,5 a 2\)/);
+  assert.ok(wild.json.warnings.some((w) => /fora da faixa que o app aceita/.test(w)));
 });
 
 // ---------------------------------------------------------------------------------------------

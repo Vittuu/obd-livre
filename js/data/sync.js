@@ -1,16 +1,20 @@
-// Sends driving trips to the OBD Livre API (docs/API.md) or to a webhook, and reads the calibration back.
+// Sends driving trips to the OBD Livre API (docs/API.md) or to a webhook, and reads back the vehicle
+// settings the server derives from the fill-ups (fuel, ethanol share, price per litre and the
+// calibration factor), applying them on their own.
 // Trips wait in a local queue (localStorage) until the server confirms them, so nothing is lost
 // while the phone cannot reach the server (in the car, away from home Wi-Fi…). A trip is never
 // deleted silently: one the server refuses for good (or that a full queue pushes out) moves to the
 // rejected list, where the user sends it again or discards it (Ajustes → Integração).
 import { isAndroidApp, nativeHttp } from '../transport/android.js';
-import { CORRECTION_MIN, CORRECTION_MAX } from '../obd/fuel.js';
+import { CORRECTION_MIN, CORRECTION_MAX, FUELS } from '../obd/fuel.js';
+import { loadSettings, updateSettings } from './settings.js';
 import { formatNumberBR } from './stats.js';
 
 const CONFIG_KEY = 'obd-livre:sync-config';
 const QUEUE_KEY = 'obd-livre:sync-queue';
 const STATE_KEY = 'obd-livre:sync-state';
 const REJECTED_KEY = 'obd-livre:sync-rejected';
+const SERVER_SETTINGS_KEY = 'obd-livre:server-settings';
 
 /** Most trips waiting in the queue: adding one more moves the oldest to the rejected list. */
 export const MAX_QUEUE = 3000;
@@ -413,24 +417,32 @@ function isRejection(err, mode) {
 let inFlight = null;
 
 /**
- * Sends every queued trip, oldest first. A trip the server refuses for good (see isRejection) moves
- * to the rejected list with the server's reason, so it cannot block the queue; any other failure
- * (network, token, server, proxy) stops the run and keeps the trip queued. The run also stops when
- * the rejected list is full. `error` is what the run saved as lastError: the failure that stopped it,
- * or the rejection report when trips were refused and none was sent.
+ * Sends every queued trip, oldest first, and then reads the vehicle settings the server derives from
+ * the fill-ups (API mode), applying them on their own. A trip the server refuses for good (see
+ * isRejection) moves to the rejected list with the server's reason, so it cannot block the queue; any
+ * other failure (network, token, server, proxy) stops the run and keeps the trip queued. The run also
+ * stops when the rejected list is full. `error` is what the run saved as lastError: the failure that
+ * stopped it, or the rejection report when trips were refused and none was sent. Reading the settings
+ * is secondary: it is skipped when the sending already failed, and a failure there changes nothing and
+ * is never reported as an error of the queue.
  * @returns {Promise<{ sent: number, dropped: number, pending: number, rejected: number,
- *   error: string|null, skipped?: boolean }>} dropped: moved to the rejected list in this run;
- *   rejected: total in the rejected list
+ *   error: string|null, vehicle: { applied: boolean, version: string|null, changes: string[],
+ *   patch: object, skipped?: boolean }|null, skipped?: boolean }>} dropped: moved to the rejected
+ *   list in this run; rejected: total in the rejected list; vehicle: what the server's settings
+ *   changed (null when they were not read)
  */
 export function syncNow() {
   if (inFlight) return inFlight;
   inFlight = (async () => {
     const cfg = loadSyncConfig();
     const queue = pendingTrips();
-    if (!isConfigured(cfg)) return { sent: 0, dropped: 0, pending: queue.length, rejected: rejectedTrips().length, error: null, skipped: true };
+    if (!isConfigured(cfg)) {
+      return { sent: 0, dropped: 0, pending: queue.length, rejected: rejectedTrips().length, error: null, vehicle: null, skipped: true };
+    }
     let sent = 0;
     let dropped = 0;
     let error = null;
+    let halted = false; // the run stopped: the server is unreachable or the rejected list is full
     let last = null; // newest entry set aside in this run
     for (const trip of queue) {
       try {
@@ -440,15 +452,18 @@ export function syncNow() {
       } catch (err) {
         if (!isRejection(err, cfg.mode)) {
           error = err?.message || String(err);
+          halted = true;
           break;
         }
         if (rejectedTrips().length >= MAX_REJECTED) {
           error = REJECTED_FULL_MESSAGE;
+          halted = true;
           break;
         }
         const entry = { trip, message: err.serverText || err.message, status: err.status, at: Date.now() };
         if (!setAside([entry])) {
           error = STORAGE_FULL_MESSAGE;
+          halted = true;
           break;
         }
         removeQueued(trip.id);
@@ -456,16 +471,191 @@ export function syncNow() {
         last = entry;
       }
     }
+    let vehicle = null;
+    if (!halted) {
+      try {
+        vehicle = await pullServerSettings(cfg);
+      } catch {
+        vehicle = null; // the settings are secondary: the queue is what matters
+      }
+    }
     if (last) saveState({ lastRejected: { count: dropped, message: last.message, at: last.at } });
     if (!error && !sent && dropped) error = rejectionReport(dropped, last.message);
     if (error) saveState({ lastError: error });
     else saveState({ lastError: null, lastSyncAt: Date.now(), lastSent: sent });
-    return { sent, dropped, pending: pendingTrips().length, rejected: rejectedTrips().length, error };
+    return { sent, dropped, pending: pendingTrips().length, rejected: rejectedTrips().length, error, vehicle };
   })().finally(() => { inFlight = null; });
   return inFlight;
 }
 
-/** Calibration suggested by the server from real fill-ups (GET /calibration; API mode only). */
+// ------------------------------------------------------------------ settings decided by the server
+
+/**
+ * Fields of `settings.vehicle` the server decides, from the fill-ups the bot registers
+ * (docs/API.md, GET /vehicle-settings). The server always wins: there is no conflict resolution,
+ * and a value it publishes replaces the local one on the next sync.
+ */
+export const SERVER_VEHICLE_FIELDS = Object.freeze(['fuel', 'ethanolShare', 'pricePerUnit', 'correction']);
+
+/** pt-BR name of each of those fields, for the Integração card. */
+export const SERVER_VEHICLE_LABELS = Object.freeze({
+  fuel: 'Combustível',
+  ethanolShare: 'Etanol no tanque',
+  pricePerUnit: 'Preço por litro',
+  correction: 'Fator de correção',
+});
+
+/**
+ * The settings the server decided and this app already applied, or null before the first one.
+ * @returns {{ version: string, at: number, vehicle: Record<string, any>,
+ *   reasons: Record<string, string>, warnings: string[] }|null}
+ */
+export function appliedServerSettings() {
+  const r = readJson(SERVER_SETTINGS_KEY, null);
+  if (!r || typeof r !== 'object' || typeof r.version !== 'string' || !r.version) return null;
+  return {
+    version: r.version,
+    at: typeof r.at === 'number' ? r.at : 0,
+    vehicle: r.vehicle && typeof r.vehicle === 'object' ? r.vehicle : {},
+    reasons: r.reasons && typeof r.reasons === 'object' ? r.reasons : {},
+    warnings: Array.isArray(r.warnings) ? r.warnings.filter((w) => typeof w === 'string') : [],
+  };
+}
+
+/** Only the values the app can really use: anything else is dropped (the server may be newer). */
+function readServerVehicle(v) {
+  const out = {};
+  if (!v || typeof v !== 'object') return out;
+  const n = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
+  if (typeof v.fuel === 'string' && Object.hasOwn(FUELS, v.fuel)) out.fuel = v.fuel;
+  const share = n(v.ethanolShare);
+  if (share !== null && share >= 0 && share <= 1) out.ethanolShare = share;
+  const price = n(v.pricePerUnit);
+  if (price !== null && price > 0 && price <= 1000) out.pricePerUnit = price;
+  const correction = n(v.correction);
+  if (correction !== null && correction >= CORRECTION_MIN && correction <= CORRECTION_MAX) out.correction = correction;
+  return out;
+}
+
+function readTexts(value) {
+  if (!value || typeof value !== 'object') return {};
+  const out = {};
+  for (const key of SERVER_VEHICLE_FIELDS) if (typeof value[key] === 'string' && value[key].trim()) out[key] = value[key].trim();
+  return out;
+}
+
+/** "Gasolina comum/aditivada (E30)", "65%", "R$ 6,29", "1,109" or "não definido". */
+export function formatVehicleValue(key, value) {
+  if (value === null || value === undefined || value === '') return 'não definido';
+  if (key === 'fuel') return FUELS[value]?.label ?? String(value);
+  if (key === 'ethanolShare') return `${formatNumberBR(value * 100, 0)}%`;
+  if (key === 'pricePerUnit') return `R$ ${formatNumberBR(value, 2)}`;
+  if (key === 'correction') return formatNumberBR(value, 3);
+  return String(value);
+}
+
+/**
+ * What to do with an answer of GET /vehicle-settings, without touching anything: the version, the
+ * values the app accepts and what would change. `isNew` is false while the version is the one
+ * already applied — between fill-ups nothing changes, so the app stays quiet.
+ * @param {object} data answer of GET /vehicle-settings
+ * @param {{ appliedVersion?: string|null, vehicle?: object }} [current]
+ * @returns {{ version: string|null, isNew: boolean, patch: Record<string, any>, changes: string[],
+ *   reasons: Record<string, string>, warnings: string[] }} changes: pt-BR lines "Campo: antes → depois"
+ */
+export function planServerSettings(data, { appliedVersion = appliedServerSettings()?.version ?? null, vehicle = loadSettings().vehicle } = {}) {
+  const version = typeof data?.version === 'string' && data.version ? data.version : null;
+  const patch = readServerVehicle(data?.vehicle);
+  // A factor measured in m³ (GNV) must never be applied to a car running on litres, and vice versa.
+  const factorUnit = normalizeUnit(data?.correctionUnit);
+  const appUnit = (patch.fuel ?? vehicle?.fuel) === 'gnv' ? 'm³' : 'L';
+  if (Object.hasOwn(patch, 'correction') && factorUnit !== null && factorUnit !== appUnit) delete patch.correction;
+  const reasons = readTexts(data?.reasons);
+  const warnings = Array.isArray(data?.warnings) ? data.warnings.filter((w) => typeof w === 'string' && w.trim()).map((w) => w.trim()) : [];
+  const isNew = !!version && version !== appliedVersion;
+  const changes = [];
+  if (isNew) {
+    for (const key of SERVER_VEHICLE_FIELDS) {
+      if (!Object.hasOwn(patch, key) || patch[key] === vehicle?.[key]) continue;
+      changes.push(`${SERVER_VEHICLE_LABELS[key]}: ${formatVehicleValue(key, vehicle?.[key])} → ${formatVehicleValue(key, patch[key])}`);
+    }
+  }
+  return { version, isNew, patch, changes, reasons, warnings };
+}
+
+/**
+ * Applies an answer of GET /vehicle-settings: saves the values in the settings and remembers the
+ * version, so the next syncs do nothing until the server has news. The server always wins — a value
+ * the user changed in the app goes back to the server's on the next change there.
+ * @param {object} data answer of GET /vehicle-settings
+ * @returns {{ applied: boolean, version: string|null, changes: string[], patch: Record<string, any> }}
+ */
+export function applyServerSettings(data) {
+  const plan = planServerSettings(data);
+  if (!plan.isNew) return { applied: false, version: plan.version, changes: [], patch: {} };
+  if (Object.keys(plan.patch).length > 0) updateSettings({ vehicle: plan.patch });
+  writeJson(SERVER_SETTINGS_KEY, {
+    version: plan.version,
+    at: Date.now(),
+    vehicle: plan.patch,
+    reasons: plan.reasons,
+    warnings: plan.warnings,
+  });
+  return { applied: true, version: plan.version, changes: plan.changes, patch: plan.patch };
+}
+
+/**
+ * Reads GET /vehicle-settings and applies it (API mode only). Called by {@link syncNow}, so it runs
+ * in the cycle the app already has: at the end of each drive, when the queue is sent and in the
+ * background check while the app is open.
+ * @returns {Promise<{ applied: boolean, version: string|null, changes: string[],
+ *   patch: Record<string, any>, skipped?: boolean }>}
+ */
+export async function pullServerSettings(cfg = loadSyncConfig()) {
+  if (cfg.mode !== 'api' || !isConfigured(cfg)) return { applied: false, version: null, changes: [], patch: {}, skipped: true };
+  return applyServerSettings(await request('GET', '/vehicle-settings', { cfg }));
+}
+
+/**
+ * Text for the Integração card about the settings the server decides: which ones came from the
+ * server, when, and why each value is what it is.
+ * @param {{ record?: ReturnType<typeof appliedServerSettings>, vehicle?: object,
+ *   formatDate?: (ms: number) => string }} [data]
+ * @returns {{ line: string, items: { label: string, value: string, reason: string }[], warnings: string[] }}
+ */
+export function describeServerSettings({
+  record = appliedServerSettings(),
+  vehicle = loadSettings().vehicle,
+  formatDate = (ms) => new Date(ms).toLocaleString('pt-BR'),
+} = {}) {
+  const fields = SERVER_VEHICLE_FIELDS.filter((key) => record && Object.hasOwn(record.vehicle, key));
+  const items = fields.map((key) => ({
+    label: SERVER_VEHICLE_LABELS[key],
+    value: formatVehicleValue(key, record.vehicle[key]),
+    reason: record.reasons[key] || '',
+  }));
+  if (!record) {
+    return {
+      line: 'O servidor ainda não mandou ajustes do veículo. Quando houver abastecimentos registrados, ele passa a definir o combustível, o etanol no tanque, o preço por litro e o fator de correção, e o app aplica sozinho.',
+      items: [],
+      warnings: [],
+    };
+  }
+  const changed = fields.filter((key) => record.vehicle[key] !== vehicle?.[key]);
+  const line = items.length
+    ? `${items.length === 1 ? 'Ajuste vindo' : 'Ajustes vindos'} do servidor em ${formatDate(record.at)}, pelos abastecimentos registrados. ` +
+      'Você pode mudar esses valores aqui no app, mas o servidor sobrepõe na próxima sincronização depois de um novo abastecimento.' +
+      (changed.length ? ` Agora ${changed.length === 1 ? 'um deles está' : `${changed.length} deles estão`} diferente do que o servidor mandou.` : '')
+    : `O servidor conferiu os ajustes em ${formatDate(record.at)}, mas os abastecimentos ainda não dizem nenhum deles: os valores do app ficam como estão.`;
+  return { line, items, warnings: record.warnings };
+}
+
+/**
+ * Calibration suggested by the server from real fill-ups (GET /calibration; API mode only). The app
+ * no longer asks the user to apply it: the factor arrives with the other settings in
+ * {@link pullServerSettings} and is applied on its own. This stays as the way to read the whole
+ * answer (the intervals it used and its warnings) when something has to be shown or checked.
+ */
 export function fetchCalibration(cfg = loadSyncConfig()) {
   if (cfg.mode === 'webhook') {
     return Promise.reject(new SyncError('A calibração automática só existe com a OBD Livre API (no modo webhook, quem guarda os dados é o seu bot).', 'NOT_CONFIGURED'));
@@ -559,13 +749,14 @@ export function describeSyncResult(r, lastRejected = syncState().lastRejected) {
   if (sent) parts.push(`${countText(sent, 'viagem enviada', 'viagens enviadas')}.`);
   if (refused) parts.push(sentence(refused));
   if (failure) parts.push(failure);
+  // Settings the server decided and the app applied on its own: the user has to know what changed.
+  const applied = r?.vehicle?.applied ? r.vehicle.changes : [];
+  if (applied.length) parts.push(`Ajustes do servidor aplicados — ${applied.join('; ')}.`);
   if (!parts.length) {
     return { text: r?.rejected ? 'Nada na fila para enviar.' : 'Nada para enviar: todas as viagens já estão no servidor.', type: 'info' };
   }
   return { text: parts.join(' '), type: failure ? 'error' : refused ? 'warn' : 'ok' };
 }
-
-const UNIT_NAMES = { L: 'litros (L)', 'm³': 'm³ (GNV)' };
 
 /** "L", "m³" (also "l", "m3"), another non-empty text as is, or null. */
 function normalizeUnit(unit) {
@@ -573,42 +764,4 @@ function normalizeUnit(unit) {
   if (/^l$/i.test(s)) return 'L';
   if (/^m[³3]$/i.test(s)) return 'm³';
   return s || null;
-}
-
-/**
- * Checks the answer of GET /calibration before applying it: there must be a suggestion, in the unit
- * of the app's fuel (GNV → m³, the others → L) and inside CORRECTION_MIN..CORRECTION_MAX.
- * @param {object} c answer of fetchCalibration()
- * @param {{ fuel?: string, correction?: number }} [vehicle] app.settings.vehicle
- * @returns {{ ok: true, correction: number, current: number, message: string, warnings: string[] }
- *   | { ok: false, message: string }} message (pt-BR): the confirmation text, or why it cannot be
- *   applied; warnings: the server's warnings, to show with the confirmation
- */
-export function checkCalibration(c, vehicle = {}) {
-  const suggested = Number(c?.suggestedCorrection);
-  if (!Number.isFinite(suggested) || suggested <= 0) {
-    const reason = typeof c?.reason === 'string' && c.reason.trim() ? c.reason.trim() : '';
-    return { ok: false, message: reason || 'O servidor ainda não tem dados para calibrar: são precisos dois tanques cheios com viagens registradas entre eles.' };
-  }
-  const appUnit = vehicle?.fuel === 'gnv' ? 'm³' : 'L';
-  const unit = normalizeUnit(c.unit);
-  if (!unit) return { ok: false, message: 'O servidor não informou a unidade da calibração (L ou m³). Atualize o servidor e tente de novo.' };
-  if (unit !== appUnit) {
-    return { ok: false, message: `A calibração do servidor foi calculada em ${UNIT_NAMES[unit] || unit}, mas o combustível do app é medido em ${UNIT_NAMES[appUnit]}. Confira o combustível em Consumo antes de calibrar.` };
-  }
-  if (suggested < CORRECTION_MIN || suggested > CORRECTION_MAX) {
-    return { ok: false, message: `O servidor sugere ${formatNumberBR(suggested, 2)}, fora da faixa de ${formatNumberBR(CORRECTION_MIN, 1)} a ${formatNumberBR(CORRECTION_MAX, 0)}. Confira a cilindrada e o combustível em Consumo antes de calibrar.` };
-  }
-  const correction = Math.round(suggested * 1000) / 1000;
-  const current = Number(vehicle?.correction) || 1;
-  const intervals = Number.isInteger(c.basedOnIntervals) && c.basedOnIntervals > 0 ? c.basedOnIntervals : 1;
-  const coverage = Number.isFinite(c.coverage) ? ` Cobertura dos trajetos: ${formatNumberBR(c.coverage * 100, 0)}%.` : '';
-  const warnings = Array.isArray(c.warnings) ? c.warnings.filter((w) => typeof w === 'string' && w.trim()).map((w) => w.trim()) : [];
-  return {
-    ok: true,
-    correction,
-    current,
-    warnings,
-    message: `Com base em ${countText(intervals, 'intervalo', 'intervalos')} entre tanques cheios, o fator de correção vai de ${formatNumberBR(current, 3)} para ${formatNumberBR(correction, 3)}.${coverage}`,
-  };
 }

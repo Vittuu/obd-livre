@@ -414,6 +414,8 @@ export const DEFAULT_SETTINGS = {
   connection: { method: 'serial-bt' /* 'serial-bt' | 'serial-any' | 'ble' | 'sim' */, baudRate: 38400,
                 protocol: '0', lastProtocol: null, multiPid: true, responseCount: true, physical: true, headers: true },
   dashboard: { pids: [/* DEFAULT_DASHBOARD */], slowPids: [0x05, 0x0F, 0x2F, 0x46, 0x33, 0x1001] },
+  // fuel, ethanolShare, pricePerUnit and correction are also written by the server (GET /vehicle-settings,
+  // see 4.15): the server always wins, so a local edit lasts until it publishes a new version.
   vehicle: { label: '', fuel: 'flex', ethanolShare: 0.5, displacementL: 1.0, ve: 0.85, correction: 1.0, pricePerUnit: 6.29 },
   ui: { keepScreenOn: true, chartWindowS: 60 },
   sim: { adapter: 'genuine', protocol: '6' }
@@ -528,11 +530,24 @@ colors from CSS custom properties on the container (`--chart-grid`, `--chart-tex
   queue. Triggers: end of a drive, 3 s after start, back to the foreground, every 2 min while open
   (`App#startAutoSync`) and the `online` event; `App#autoSync` does nothing without pending trips or
   configuration, and at most once a minute.
+- **Settings decided by the server** (API mode): at the end of each `syncNow` run that was not stopped
+  by a failure, `pullServerSettings` reads `GET /vehicle-settings` and `applyServerSettings` writes
+  `vehicle.fuel`, `ethanolShare`, `pricePerUnit` and `correction` with `updateSettings`, with no
+  question asked — the server always wins, and there is no conflict resolution. The answer's `version`
+  is a hash of those four values only: the applied one is kept in `obd-livre:server-settings` and
+  nothing happens while it is the same, so between fill-ups the app is silent. `planServerSettings` is
+  the pure part (it drops a value out of range, a fuel the app does not know, and a factor measured in
+  another unit than the fuel in use) and gives the pt-BR "antes → depois" lines the Integração card and
+  the toast show. A failure reading them never becomes an error of the queue. `syncNow` returns
+  `vehicle`, which the Integração card turns into `app.updateVehicle` so the live trip computer sees
+  the new values.
 - **Server** (`server/`, docs/API.md): `api.js` routes + validation, `store.js` db.json (atomic writes,
   daily copy `db.json.bak-AAAA-MM-DD`, refuses to start on a damaged file), `summary.js` the pure math of
-  GET /summary and /calibration (tank intervals, the car's km from the fill-up odometer or the trips'
-  counters, km driven without the app), `openapi.js` the OpenAPI 3.1 document every response is tested
-  against.
+  GET /summary, /calibration, /briefing and /vehicle-settings (tank intervals, the car's km from the
+  fill-up odometer or the trips' counters, km driven without the app, the briefing's ready pt-BR
+  sentences, the tank's fuel mix from the fill-ups), `openapi.js` the OpenAPI 3.1 document every
+  response is tested against. `POST /trips` and `POST /fillups` share one rule: the same `id` merges
+  field by field (absent keeps, `null` clears, required only on creation).
 - **Deployment:** on Windows, `iniciar-api.bat` (restarts the server after an unexpected exit). On an
   always-on Linux box, `deploy/docker` (docs/SERVIDOR.md): a `node:24-slim` container bound to
   127.0.0.1:8642, the code mounted read-only, data in `/srv/data/obd-livre`, the token and

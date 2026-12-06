@@ -6,7 +6,10 @@ import assert from 'node:assert/strict';
 import {
   computeSummary,
   computeCalibration,
+  computeBriefing,
+  computeVehicleSettings,
   findIntervals,
+  FUEL_ETHANOL_SHARE,
   round,
   tripUnit,
   fillupUnit,
@@ -17,6 +20,7 @@ import {
   MAX_LISTED_INTERVALS,
   DEFAULT_PERIOD_DAYS,
 } from '../server/summary.js';
+import { FUEL_CONSTANTS, blendGasEthanol, fuelFromEthanolPercent } from '../js/obd/fuel.js';
 
 let sequence = 0;
 
@@ -706,4 +710,299 @@ test('round() rounds half away from zero despite binary noise', () => {
   assert.equal(round(NaN, 2), null);
   assert.equal(round(Infinity, 1), null);
   assert.equal(round('1.5', 1), null);
+});
+
+// ---------------------------------------------------------------------------------------------
+// GET /briefing
+
+test('computeBriefing packs the window in one answer, with the numbers already rounded and sentences ready', () => {
+  const { trips, fillups } = scenarioTwoFullTanks();
+  const now = Date.parse(nov(9));
+  const b = computeBriefing({ trips, fillups, ...NOVEMBER, now });
+
+  // No calculation of its own: the blocks of /summary and /calibration come through untouched.
+  assert.deepEqual(b.summary, computeSummary({ trips, fillups, ...NOVEMBER }));
+  assert.deepEqual(b.calibration.suggestion, computeCalibration({ trips, fillups }));
+  assert.equal(b.calibration.appliedAutomatically, true);
+  assert.equal(b.generatedAt, new Date(now).toISOString());
+  assert.deepEqual([b.unit, b.unitName], ['L', 'litros']);
+  assert.equal(b.period.text, 'Janela de 31/10/2026 21:00 a 30/11/2026 21:00 (o fim não entra; horário do servidor).');
+
+  // The km of the route, 1 decimal, from the app (these trips have no car counter).
+  assert.deepEqual(
+    { ...b.route, text: undefined },
+    {
+      km: 400,
+      kmExact: 400,
+      kmSource: 'app',
+      kmSourceText: 'Distância medida pelo app nas viagens: o carro não informou nenhum contador de km nessa janela.',
+      trips: 3,
+      hours: 1.5,
+      kmWithoutApp: null,
+      kmWithoutAppBefore: null,
+      kmWithoutAppAfter: null,
+      text: undefined,
+    },
+  );
+  assert.equal(b.route.text, '3 viagens entre 31/10/2026 21:00 e 30/11/2026 21:00: 400,0 km medidos pelo app e 1,5 h com o carro ligado.');
+
+  // Consumption: the rounded number to say out loud and the raw one to compute with.
+  assert.deepEqual(
+    { ...b.consumption, text: undefined },
+    {
+      realKmPerUnit: 10,
+      realKmPerUnitExact: 10,
+      kmPerUnitLabel: 'km/L',
+      costPerKm: 0.63,
+      costPerKmExact: 0.625,
+      tanksUsed: 1,
+      estimatedKmPerUnit: 11.4,
+      fuelBought: 75,
+      spent: 460,
+      avgPricePerUnit: 6.13,
+      avgPricePerUnitExact: 6.133,
+      text: undefined,
+    },
+  );
+  assert.equal(
+    b.consumption.text,
+    'Consumo real: 10,0 km/L (km do carro ÷ litros da bomba, em 1 intervalo de tanque cheio a tanque cheio). ' +
+      'É o número mais confiável. Custo real: R$ 0,63 por km. Estimativa do app no período: 11,4 km/L. ' +
+      '3 abastecimentos na janela, 75,00 litros, R$ 460,00.',
+  );
+
+  // The last fill-up and the last closed tank, as the lists and the summary show them.
+  assert.deepEqual(b.lastFillup.fillup, fillups.at(-1));
+  assert.equal(b.lastFillup.text, 'Último abastecimento registrado: 25,00 L em 08/11/2026 09:00 (há 1 dia), R$ 157,00, tanque cheio.');
+  assert.deepEqual(b.lastClosedTank.interval, b.summary.intervals.at(-1));
+  assert.equal(b.lastClosedTank.text, 'Último tanque fechado, de 01/11/2026 09:00 a 08/11/2026 09:00: 400,0 km com 40,00 L = 10,0 km/L, R$ 0,63 por km.');
+
+  // The warnings of the summary and of the calibration, in one list and without repeating, plus the
+  // one about data that may still be on the phone (the window goes past the last trip).
+  assert.deepEqual(b.warnings, [...b.summary.warnings, b.dataCompleteness.text]);
+  assert.equal(b.dataCompleteness.mayBeMissingTrips, true);
+});
+
+test('computeBriefing says whether the phone already sent everything, instead of leaving it to the bot', () => {
+  const { trips, fillups } = scenarioTwoFullTanks();
+  const window = { from: nov(6), to: nov(8) };
+
+  // The newest trip ended before the window closed, and nothing arrived after it: maybe missing.
+  const open = computeBriefing({ trips: trips.slice(0, 2), fillups, ...window, now: Date.parse(nov(9)) });
+  assert.equal(open.dataCompleteness.mayBeMissingTrips, true);
+  assert.equal(open.dataCompleteness.tripsInPeriod, 0);
+  assert.equal(open.dataCompleteness.lastTripEndedAt, nov(4));
+  assert.match(open.dataCompleteness.text, /^Nenhuma viagem terminou nessa janela; a mais recente que o servidor tem terminou em 04\/11\/2026 09:00\./);
+  assert.match(open.dataCompleteness.text, /Ajustes → Integração → Enviar agora/);
+  assert.match(open.dataCompleteness.text, /Nunca invente km\.$/);
+  assert.ok(open.warnings.includes(open.dataCompleteness.text), 'it goes in the warnings the bot repeats');
+
+  // A trip that ended after the window: nothing of it can still be on the phone.
+  const closed = computeBriefing({ trips, fillups, from: nov(3), to: nov(5), now: Date.parse(nov(9)) });
+  assert.equal(closed.dataCompleteness.mayBeMissingTrips, false);
+  assert.equal(closed.dataCompleteness.tripsInPeriod, 1);
+  assert.match(closed.dataCompleteness.text, /O servidor já tem viagem que terminou depois do fim da janela/);
+  assert.deepEqual(closed.warnings, closed.summary.warnings);
+
+  // No trip after the window, but the phone delivered later: a sync sends the whole queue, oldest
+  // first, so everything that had ended was already in.
+  const late = trips.slice(0, 2).map((t) => ({ ...t, receivedAt: nov(9) }));
+  const synced = computeBriefing({ trips: late, fillups, ...window, now: Date.parse(nov(10)) });
+  assert.equal(synced.dataCompleteness.mayBeMissingTrips, false);
+  assert.equal(synced.dataCompleteness.lastTripReceivedAt, nov(9));
+  assert.equal(synced.dataCompleteness.minutesSinceLastTripReceived, 24 * 60);
+  assert.match(synced.dataCompleteness.text, /O celular já enviou viagens depois do fim da janela/);
+
+  // A window that goes up to now is still open: there may be a drive in progress.
+  const live = computeBriefing({ trips, fillups, from: nov(1), to: nov(20), now: Date.parse(nov(20)) });
+  assert.equal(live.dataCompleteness.mayBeMissingTrips, true);
+  assert.match(live.dataCompleteness.text, /A janela vai até agora, então pode haver viagem em andamento ou ainda não enviada\.$/);
+
+  // An empty server: it says so, and the route has no km (never a 0 to launch).
+  const empty = computeBriefing({ trips: [], fillups: [], ...NOVEMBER, now: Date.parse(nov(9)) });
+  assert.equal(empty.route.km, null);
+  assert.equal(empty.route.kmSource, null);
+  assert.deepEqual([empty.lastFillup, empty.lastClosedTank], [null, null]);
+  assert.match(empty.dataCompleteness.text, /^O servidor ainda não recebeu nenhuma viagem do celular\./);
+  assert.equal(empty.dataCompleteness.lastTripReceivedAt, null);
+  assert.equal(empty.dataCompleteness.minutesSinceLastTripReceived, null);
+  assert.match(empty.calibration.text, /^Ainda não há fator de calibração: ainda não há abastecimentos registrados/);
+});
+
+test('computeBriefing closing a route: the car km, what was driven without the app and what to ask', () => {
+  const trips = [
+    trip(nov(10, 9), 60, 5, { carDistanceStartKm: 1000, carDistanceEndKm: 1060 }),
+    trip(nov(10, 15), 80, 6.5, { carDistanceStartKm: 1072, carDistanceEndKm: 1152 }),
+  ];
+  const earlier = trip(nov(9, 20), 10, 1, { carDistanceStartKm: 980, carDistanceEndKm: 990 });
+  const b = computeBriefing({ trips: [earlier, ...trips], fillups: [], from: nov(10, 0), to: nov(10, 23), now: Date.parse(nov(11)) });
+  assert.equal(b.route.kmSource, 'car_counter');
+  assert.equal(b.route.km, 152);
+  assert.equal(b.route.kmWithoutApp, 12);
+  assert.equal(b.route.kmWithoutAppBefore, 10);
+  assert.match(b.route.text, /^2 viagens entre .+: 152,0 km contados pelo próprio carro e 1 h com o carro ligado\./);
+  assert.match(b.route.text, /rodou cerca de 12 km sem o app entre as viagens, já incluídos nesses 152,0 km/);
+  assert.match(b.route.text, /rodou cerca de 10 km sem o app antes da primeira viagem da janela, que podem ou não ser da rota: pergunte ao usuário/);
+  assert.match(b.route.kmSourceText, /^Contador de km do próprio carro/);
+});
+
+test('computeBriefing with GNV: m³, km/m³ and the last tank in the right unit', () => {
+  const trips = [trip(nov(3), 150, 12, { fuelUnit: 'm³', fuel: 'gnv', ethanolShare: null })];
+  const fillups = [fill(nov(1), 14, { fuel: 'gnv', total: 69.86 }), fill(nov(5), 15, { fuel: 'gnv', total: 74.85 })];
+  const b = computeBriefing({ trips, fillups, ...NOVEMBER, now: Date.parse(nov(6)) });
+  assert.deepEqual([b.unit, b.unitName, b.consumption.kmPerUnitLabel], ['m³', 'm³ (GNV)', 'km/m³']);
+  assert.equal(b.consumption.realKmPerUnit, 10);
+  assert.match(b.consumption.text, /^Consumo real: 10,0 km\/m³ \(km do carro ÷ m³ da bomba/);
+  assert.match(b.lastFillup.text, /^Último abastecimento registrado: 15,00 m³ de GNV em 05\/11\/2026 09:00/);
+  assert.match(b.lastClosedTank.text, /: 150,0 km com 15,00 m³ = 10,0 km\/m³, R\$ 0,50 por km\.$/);
+});
+
+test('computeBriefing: a last tank that does not count says why, and a factor out of range warns the bot', () => {
+  // 10 km of trips: under the 20 km minimum, so the tank stays out of the calculation.
+  const short = computeBriefing({
+    trips: [trip(nov(3), 10, 1)],
+    fillups: [fill(nov(1), 20), fill(nov(5), 2)],
+    ...NOVEMBER,
+    now: Date.parse(nov(6)),
+  });
+  assert.equal(short.lastClosedTank.interval.status, 'short');
+  assert.equal(
+    short.lastClosedTank.text,
+    'O último intervalo entre tanques cheios (de 01/11/2026 09:00 a 05/11/2026 09:00) ficou fora do cálculo: ' +
+      'menos de 20 km de viagens registradas pelo app.',
+  );
+  assert.equal(short.consumption.realKmPerUnit, null);
+
+  // 40 L of pump against 10 L estimated: a factor of 4, which the app would never accept.
+  const wild = computeBriefing({
+    trips: [trip(nov(3), 300, 10)],
+    fillups: [fill(nov(1), 30), fill(nov(5), 40)],
+    ...NOVEMBER,
+    now: Date.parse(nov(6)),
+  });
+  assert.match(wild.calibration.text, /^Fator de calibração sugerido 4,000 \(o app usava 1,000\), de 1 intervalo entre tanques cheios\./);
+  assert.match(wild.calibration.text, /Está fora da faixa que o app aceita \(0,5 a 2\), então o app não vai aplicar/);
+});
+
+// ---------------------------------------------------------------------------------------------
+// GET /vehicle-settings
+
+test('the ethanol in each pump fuel is the same the app uses (js/obd/fuel.js)', () => {
+  assert.equal(FUEL_ETHANOL_SHARE.gasolina_c, FUEL_CONSTANTS.gasolinaCEthanolVol);
+  assert.equal(FUEL_ETHANOL_SHARE.gasolina_premium, FUEL_CONSTANTS.gasolinaPremiumEthanolVol);
+  assert.equal(FUEL_ETHANOL_SHARE.etanol, 1, 'the pump ethanol is the 100% of the app scale');
+  // The app's flex share counts hydrated ethanol on top of a gasolina C that is already E30: the
+  // server's share and fuelFromEthanolPercent have to mean the same thing.
+  const share = 0.6;
+  const total = FUEL_ETHANOL_SHARE.gasolina_c + share * (1 - FUEL_ETHANOL_SHARE.gasolina_c);
+  assert.deepEqual(fuelFromEthanolPercent(total * 100), blendGasEthanol(share));
+});
+
+test('computeVehicleSettings: the price, the fuel and the ethanol share come out of the fill-ups themselves', () => {
+  // Nothing registered: no opinion at all, so the app keeps its own settings.
+  const empty = computeVehicleSettings({});
+  assert.deepEqual(empty.vehicle, { fuel: null, ethanolShare: null, pricePerUnit: null, correction: null });
+  assert.deepEqual(empty.basedOn, { lastFillupId: null, lastFillupDate: null, tankFromDate: null, fillupsInTank: 0 });
+  assert.deepEqual(empty.warnings, []);
+  assert.match(empty.reasons.pricePerUnit, /^Ainda não há abastecimentos registrados/);
+
+  // One full tank of ethanol: fuel and price, with no extra field for anybody to fill in.
+  const one = fill(nov(1), 35, { fuel: 'etanol', total: 146.97, pricePerLiter: 4.199, id: 'f-um' });
+  const ethanol = computeVehicleSettings({ fillups: [one] });
+  assert.deepEqual(ethanol.vehicle, { fuel: 'etanol', ethanolShare: null, pricePerUnit: 4.199, correction: null });
+  assert.equal(ethanol.correctionUnit, null);
+  assert.deepEqual(ethanol.basedOn, { lastFillupId: 'f-um', lastFillupDate: nov(1), tankFromDate: nov(1), fillupsInTank: 1 });
+  assert.equal(ethanol.reasons.fuel, 'Etanol: é o único combustível abastecido desde o último tanque cheio (1 abastecimento).');
+  assert.equal(ethanol.reasons.pricePerUnit, 'R$ 4,199 por litro, do abastecimento de 01/11/2026 09:00.');
+  assert.deepEqual(ethanol.warnings, []);
+
+  // Gasoline on top of it: a flex tank, with the share of hydrated ethanol by volume (35 of 50 L).
+  const gasoline = fill(nov(4), 15, { fuel: 'gasolina_c', pricePerLiter: 6.29, fullTank: false });
+  const mix = computeVehicleSettings({ fillups: [one, gasoline] });
+  assert.deepEqual(mix.vehicle, { fuel: 'flex', ethanolShare: 0.7, pricePerUnit: 6.29, correction: null });
+  assert.equal(mix.basedOn.fillupsInTank, 2);
+  assert.equal(mix.reasons.fuel, 'Mistura no tanque (flex): 35,00 L de etanol + 15,00 L de gasolina comum/aditivada desde o último tanque cheio (2 abastecimentos).');
+  assert.match(mix.reasons.ethanolShare, /^70% de etanol hidratado no tanque, por volume \(35,00 L de etanol \+ 15,00 L de gasolina comum\/aditivada\); com a gasolina C já sendo E30, isso dá 79% de etanol no total\.$/);
+
+  // A new full tank starts a new tank: what came before does not count any more.
+  const again = fill(nov(8), 40, { fuel: 'gasolina_c', pricePerLiter: 6.39 });
+  const after = computeVehicleSettings({ fillups: [one, gasoline, again] });
+  assert.deepEqual(after.vehicle, { fuel: 'gasolina_c', ethanolShare: null, pricePerUnit: 6.39, correction: null });
+  assert.equal(after.basedOn.fillupsInTank, 1);
+
+  // GNV is another tank and another unit: the most recent fill-up decides.
+  const gnv = computeVehicleSettings({ fillups: [one, fill(nov(9), 12, { fuel: 'gnv', pricePerLiter: 4.99, fullTank: false })] });
+  assert.deepEqual(gnv.vehicle, { fuel: 'gnv', ethanolShare: null, pricePerUnit: 4.99, correction: null });
+  assert.match(gnv.reasons.pricePerUnit, /^R\$ 4,990 por m³/);
+  assert.ok(gnv.warnings.some((w) => /GNV e de combustível líquido/.test(w)));
+});
+
+test('computeVehicleSettings: what it cannot know it says, instead of guessing', () => {
+  // No full tank anywhere: the mix cannot be known, so only the most recent fill-up counts.
+  const partial = computeVehicleSettings({
+    fillups: [fill(nov(1), 20, { fuel: 'etanol', pricePerLiter: 4.1, fullTank: false }), fill(nov(4), 10, { fuel: 'gasolina_c', pricePerLiter: 6.29, fullTank: false })],
+  });
+  assert.equal(partial.vehicle.fuel, 'gasolina_c');
+  assert.equal(partial.basedOn.fillupsInTank, 1);
+  assert.ok(partial.warnings.some((w) => /^Nenhum abastecimento foi registrado como tanque cheio/.test(w)));
+
+  // Fill-ups without the fuel: the app's fuel is left alone.
+  const noFuel = computeVehicleSettings({ fillups: [fill(nov(1), 30, { pricePerLiter: 5.5 })] });
+  assert.equal(noFuel.vehicle.fuel, null);
+  assert.equal(noFuel.vehicle.pricePerUnit, 5.5);
+  assert.match(noFuel.reasons.fuel, /não dizem o que saiu da bomba \(campo fuel\)/);
+
+  // "flex" is the mix in the tank, not what the pump sold: it is left out, with a warning.
+  const flex = computeVehicleSettings({ fillups: [fill(nov(1), 30, { fuel: 'flex', pricePerLiter: 5.5 })] });
+  assert.equal(flex.vehicle.fuel, null);
+  assert.ok(flex.warnings.some((w) => /"flex" é a mistura no tanque, não o que sai da bomba/.test(w)));
+
+  // A mix whose litres are not all known: it is a flex tank, but the share stays as it is.
+  const unknown = computeVehicleSettings({
+    fillups: [fill(nov(1), 30, { fuel: 'etanol', pricePerLiter: 4.1 }), fill(nov(4), null, { fuel: 'gasolina_c', total: 100, fullTank: false })],
+  });
+  assert.deepEqual([unknown.vehicle.fuel, unknown.vehicle.ethanolShare], ['flex', null]);
+  assert.match(unknown.reasons.ethanolShare, /^Algum abastecimento do tanque atual está sem os litros/);
+  assert.ok(unknown.warnings.some((w) => /dá para saber que há mistura no tanque, mas não em que proporção/.test(w)));
+
+  // Only gasolines in the tank: the app has one kind at a time, so the nearest one wins.
+  const gasolines = computeVehicleSettings({
+    fillups: [fill(nov(1), 10, { fuel: 'gasolina_premium', pricePerLiter: 7.5 }), fill(nov(4), 30, { fuel: 'gasolina_c', pricePerLiter: 6.29, fullTank: false })],
+  });
+  assert.deepEqual([gasolines.vehicle.fuel, gasolines.vehicle.ethanolShare], ['gasolina_c', null]);
+  assert.ok(gasolines.warnings.some((w) => /mistura gasolina comum e premium \(29% de etanol por volume\)/.test(w)));
+
+  // The most recent fill-up has no price: the last one that has it, and the bot is told why.
+  const noPrice = computeVehicleSettings({
+    fillups: [fill(nov(1), 30, { fuel: 'etanol', pricePerLiter: 4.1 }), fill(nov(4), 10, { fuel: 'etanol', fullTank: false })],
+  });
+  assert.equal(noPrice.vehicle.pricePerUnit, 4.1);
+  assert.match(noPrice.reasons.pricePerUnit, /\(o mais recente não tem preço\)\.$/);
+  assert.ok(noPrice.warnings.some((w) => /^O abastecimento mais recente não tem o preço/.test(w)));
+
+  // No price anywhere.
+  const never = computeVehicleSettings({ fillups: [fill(nov(1), 30, { fuel: 'etanol' })] });
+  assert.equal(never.vehicle.pricePerUnit, null);
+  assert.match(never.reasons.pricePerUnit, /^Nenhum abastecimento registrado tem o preço por litro/);
+});
+
+test('computeVehicleSettings: the calibration factor only goes out when the app would accept it', () => {
+  const { trips, fillups } = scenarioTwoFullTanks();
+  const ok = computeVehicleSettings({ trips, fillups });
+  const calibration = computeCalibration({ trips, fillups });
+  assert.equal(ok.vehicle.correction, calibration.suggestedCorrection);
+  assert.equal(ok.correctionUnit, 'L');
+  assert.equal(ok.reasons.correction, 'Fator 1,143: litros da bomba ÷ o que o app estimou, em 1 intervalo entre tanques cheios (o app vinha usando 1,000).');
+
+  // Out of the range the app accepts (0.5 to 2): nothing is published, and it says why.
+  const wild = computeVehicleSettings({ trips: [trip(nov(3), 300, 10)], fillups: [fill(nov(1), 30), fill(nov(5), 40)] });
+  assert.equal(wild.vehicle.correction, null);
+  assert.equal(wild.correctionUnit, 'L');
+  assert.match(wild.reasons.correction, /^O fator calculado \(4,000\) está fora da faixa aceita pelo app \(0,5 a 2\)/);
+  assert.ok(wild.warnings.some((w) => /^O fator de calibração calculado \(4,000\) está fora da faixa que o app aceita/.test(w)));
+
+  // Not enough data: the reason of /calibration, in the same sentence.
+  const soon = computeVehicleSettings({ fillups: [fill(nov(1), 30)] });
+  assert.equal(soon.vehicle.correction, null);
+  assert.match(soon.reasons.correction, /^Ainda não há fator de calibração: só há um abastecimento com tanque cheio\./);
 });

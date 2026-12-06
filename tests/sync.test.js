@@ -5,8 +5,11 @@ import assert from 'node:assert/strict';
 import {
   normalizeUrl, normalizeWebhookUrl, apiUrl, loadSyncConfig, saveSyncConfig, isConfigured, queueTrip, pendingTrips,
   queueStatus, rejectedTrips, retryRejected, clearRejected, syncNow, syncState, testConnection, fetchCalibration,
-  SyncError, MAX_QUEUE, MAX_REJECTED, describeRejected, describeSyncStatus, describeSyncResult, checkCalibration,
+  SyncError, MAX_QUEUE, MAX_REJECTED, describeRejected, describeSyncStatus, describeSyncResult,
+  planServerSettings, applyServerSettings, pullServerSettings, appliedServerSettings, describeServerSettings,
+  formatVehicleValue, SERVER_VEHICLE_FIELDS,
 } from '../js/data/sync.js';
+import { loadSettings, resetSettings } from '../js/data/settings.js';
 
 const store = new Map();
 globalThis.localStorage = {
@@ -17,6 +20,7 @@ globalThis.localStorage = {
 globalThis.window = globalThis;
 
 const QUEUE_KEY = 'obd-livre:sync-queue';
+const SERVER_SETTINGS_KEY = 'obd-livre:server-settings';
 const REJECTED_KEY = 'obd-livre:sync-rejected';
 const STATE_KEY = 'obd-livre:sync-state';
 const QUEUE_FULL = 'Fila cheia: viagem antiga separada para não perder';
@@ -36,8 +40,14 @@ function mockFetch(handler) {
 }
 
 const trip = (id, km = 10) => ({ id, startedAt: '2026-12-05T10:00:00.000Z', endedAt: '2026-12-05T10:30:00.000Z', distanceKm: km, fuelUsed: 1 });
-/** Id of the trip in a request body (API: the trip itself; webhook: { trip }). */
-const sentId = (init) => { const b = JSON.parse(init.body); return b.trip ? b.trip.id : b.id; };
+/** Id of the trip in a request body (API: the trip itself; webhook: { trip }); null without a body (a GET). */
+const sentId = (init) => { if (!init?.body) return null; const b = JSON.parse(init.body); return b.trip ? b.trip.id : b.id; };
+/** Requests that carry a body: the trips, without the GET /vehicle-settings of the end of each run. */
+const posted = () => calls.filter((c) => c.body !== undefined);
+/** What syncNow reports when GET /vehicle-settings answered, but without settings to apply. */
+const NO_SETTINGS = { applied: false, version: null, changes: [], patch: {} };
+/** …and when it was not even asked (webhook mode). */
+const SETTINGS_SKIPPED = { ...NO_SETTINGS, skipped: true };
 const validationError = (message, field = 'distanceKm') => ({ status: 400, body: { error: { code: 'validation_error', message, field } } });
 const fillQueue = (n) => store.set(QUEUE_KEY, JSON.stringify(Array.from({ length: n }, (_, i) => trip(`t${i}`))));
 const fillRejected = (n) => store.set(REJECTED_KEY, JSON.stringify(Array.from({ length: n }, (_, i) => ({ trip: trip(`r${i}`), message: `m${i}`, status: 400, at: i }))));
@@ -158,8 +168,8 @@ test('syncNow (API): sends oldest first with the token, empties the queue, recor
   queueTrip(trip('b'));
   mockFetch(() => ({ status: 201, body: { ok: true } }));
   const r = await syncNow();
-  assert.deepEqual(r, { sent: 2, dropped: 0, pending: 0, rejected: 0, error: null });
-  assert.deepEqual(calls.map((c) => [c.method, c.url, c.body.id]), [
+  assert.deepEqual(r, { sent: 2, dropped: 0, pending: 0, rejected: 0, error: null, vehicle: NO_SETTINGS });
+  assert.deepEqual(posted().map((c) => [c.method, c.url, c.body.id]), [
     ['POST', 'http://srv:8787/api/v1/trips', 'a'],
     ['POST', 'http://srv:8787/api/v1/trips', 'b'],
   ]);
@@ -178,7 +188,7 @@ test('syncNow (API): the API validation error moves the trip to the rejected lis
   mockFetch((url, init) => (sentId(init) === 'bad' ? validationError(msg) : { status: 201, body: {} }));
   const before = Date.now();
   const r = await syncNow();
-  assert.deepEqual(r, { sent: 1, dropped: 1, pending: 0, rejected: 1, error: null });
+  assert.deepEqual(r, { sent: 1, dropped: 1, pending: 0, rejected: 1, error: null, vehicle: NO_SETTINGS });
   assert.deepEqual(pendingTrips(), []);
   const [entry] = rejectedTrips();
   assert.deepEqual(entry.trip, trip('bad', -1), 'the trip is kept whole, with its id');
@@ -256,7 +266,7 @@ test('syncNow: a run that only had refusals reports them in lastError and keeps 
   queueTrip(trip('y'));
   mockFetch((url, init) => validationError(sentId(init) === 'x' ? 'm1' : 'm2'));
   const r = await syncNow();
-  assert.deepEqual(r, { sent: 0, dropped: 2, pending: 0, rejected: 2, error: '2 viagens recusadas pelo servidor: m2' });
+  assert.deepEqual(r, { sent: 0, dropped: 2, pending: 0, rejected: 2, error: '2 viagens recusadas pelo servidor: m2', vehicle: null });
   const st = syncState();
   assert.equal(st.lastError, r.error, 'not wiped to null');
   assert.equal(st.lastSyncAt, 1000, 'nothing was sent');
@@ -274,7 +284,7 @@ test('syncNow stops, keeping the trip queued, when the rejected list is full', a
   mockFetch(() => validationError('inválida'));
   const r = await syncNow();
   assert.equal(calls.length, 1);
-  assert.deepEqual({ ...r, error: undefined }, { sent: 0, dropped: 0, pending: 2, rejected: 200, error: undefined });
+  assert.deepEqual({ ...r, error: undefined }, { sent: 0, dropped: 0, pending: 2, rejected: 200, error: undefined, vehicle: null });
   assert.match(r.error, /lista de viagens recusadas está cheia \(200\)/);
   assert.deepEqual(pendingTrips().map((t) => t.id), ['bad', 'ok']);
   assert.equal(rejectedTrips()[0].trip.id, 'r0', 'nothing dropped from the list');
@@ -300,7 +310,7 @@ test('retryRejected moves the rejected trips back to the end of the queue with t
   mockFetch(() => ({ status: 200, body: {} }));
   const r = await syncNow();
   assert.equal(r.sent, 3);
-  assert.deepEqual(calls.map((c) => c.body.id), ['q1', 'r1', 'r2'], 'same ids: the API updates instead of duplicating');
+  assert.deepEqual(posted().map((c) => c.body.id), ['q1', 'r1', 'r2'], 'same ids: the API updates instead of duplicating');
 
   queueTrip(trip('z'));
   queueTrip(trip('keep'));
@@ -322,7 +332,7 @@ test('webhook mode: permanent client errors set the trip aside; everything else 
     queueTrip(trip('b'));
     mockFetch((url, init) => (sentId(init) === 'a' ? { status, text: `recusado ${status}` } : { status: 200 }));
     const r = await syncNow();
-    assert.deepEqual(r, { sent: 1, dropped: 1, pending: 0, rejected: 1, error: null }, `status ${status}`);
+    assert.deepEqual(r, { sent: 1, dropped: 1, pending: 0, rejected: 1, error: null, vehicle: SETTINGS_SKIPPED }, `status ${status}`);
     assert.deepEqual(rejectedTrips().map((e) => [e.trip.id, e.status, e.message]), [['a', status, `recusado ${status}`]]);
   }
   for (const answer of [401, 403, 404, 408, 429, 500, 502, 503].map((status) => ({ status })).concat(new TypeError('Failed to fetch'))) {
@@ -399,7 +409,7 @@ test('syncNow: not configured → skipped, nothing sent', async () => {
   queueTrip(trip('a'));
   mockFetch(() => ({ status: 201, body: {} }));
   const r = await syncNow();
-  assert.deepEqual(r, { sent: 0, dropped: 0, pending: 1, rejected: 0, error: null, skipped: true });
+  assert.deepEqual(r, { sent: 0, dropped: 0, pending: 1, rejected: 0, error: null, vehicle: null, skipped: true });
   assert.equal(calls.length, 0);
 });
 
@@ -463,7 +473,7 @@ test('Android app: requests go through window.AndroidNet (reaches http:// on the
   const answer = { status: 400, body: JSON.stringify({ error: { code: 'validation_error', message: 'O campo id é obrigatório.', field: 'id' } }) };
   globalThis.AndroidNet.request = (id) => setTimeout(() => globalThis.__obdNative('http', { id, ...answer }), 1);
   const r3 = await syncNow();
-  assert.deepEqual(r3, { sent: 0, dropped: 1, pending: 0, rejected: 1, error: '1 viagem recusada pelo servidor: O campo id é obrigatório.' });
+  assert.deepEqual(r3, { sent: 0, dropped: 1, pending: 0, rejected: 1, error: '1 viagem recusada pelo servidor: O campo id é obrigatório.', vehicle: null });
   Object.assign(answer, { status: 301, body: '<html><body>Moved Permanently</body></html>' });
   queueTrip(trip('n3'));
   const r4 = await syncNow();
@@ -523,40 +533,193 @@ test('describeSyncResult: the "Enviar agora" toast mentions the refused trips', 
   assert.deepEqual(describeSyncResult({ sent: 0, pending: 1, error: 'falhou' }, null), { text: 'falhou', type: 'error' });
 });
 
-test('checkCalibration: refuses no data, another fuel unit and factors out of range; lists the warnings', () => {
-  assert.deepEqual(checkCalibration({ suggestedCorrection: null, reason: 'Faltam dois tanques cheios.' }, { fuel: 'flex' }),
-    { ok: false, message: 'Faltam dois tanques cheios.' });
-  assert.match(checkCalibration({}, {}).message, /^O servidor ainda não tem dados para calibrar/);
-  assert.match(checkCalibration(null).message, /ainda não tem dados/);
+test('planServerSettings: reads only what the app accepts and stays quiet while the version is the same', () => {
+  const answer = {
+    version: 'v1',
+    vehicle: { fuel: 'flex', ethanolShare: 0.62, pricePerUnit: 4.199, correction: 1.109 },
+    correctionUnit: 'L',
+    reasons: { fuel: 'Mistura no tanque.', ethanolShare: '62% de etanol.', pricePerUnit: 'R$ 4,199 por litro.', correction: 'Fator 1,109.' },
+    warnings: ['Um aviso.', '  ', 7],
+  };
+  const vehicle = { fuel: 'etanol', ethanolShare: 0.5, pricePerUnit: 6.29, correction: 1 };
+  const plan = planServerSettings(answer, { appliedVersion: null, vehicle });
+  assert.equal(plan.isNew, true);
+  assert.deepEqual(plan.patch, { fuel: 'flex', ethanolShare: 0.62, pricePerUnit: 4.199, correction: 1.109 });
+  assert.deepEqual(plan.changes, [
+    'Combustível: Etanol hidratado → Flex (mistura de gasolina e etanol)',
+    'Etanol no tanque: 50% → 62%',
+    'Preço por litro: R$ 6,29 → R$ 4,20',
+    'Fator de correção: 1,000 → 1,109',
+  ]);
+  assert.deepEqual(plan.warnings, ['Um aviso.']);
+  assert.equal(plan.reasons.fuel, 'Mistura no tanque.');
 
-  const gnv = checkCalibration({ suggestedCorrection: 1.06, unit: 'm³' }, { fuel: 'flex' });
-  assert.equal(gnv.ok, false);
-  assert.equal(gnv.message, 'A calibração do servidor foi calculada em m³ (GNV), mas o combustível do app é medido em litros (L). Confira o combustível em Consumo antes de calibrar.');
-  assert.match(checkCalibration({ suggestedCorrection: 1.06, unit: 'L' }, { fuel: 'gnv' }).message, /calculada em litros \(L\), mas o combustível do app é medido em m³ \(GNV\)/);
-  assert.match(checkCalibration({ suggestedCorrection: 1.06 }, { fuel: 'flex' }).message, /não informou a unidade/);
-  assert.equal(checkCalibration({ suggestedCorrection: 1.06, unit: 'm3' }, { fuel: 'gnv' }).ok, true);
-  assert.equal(checkCalibration({ suggestedCorrection: 1.06, unit: 'L' }).ok, true, 'no fuel set: liters');
+  // Same version: nothing to do, so between fill-ups the app never touches the settings.
+  const same = planServerSettings(answer, { appliedVersion: 'v1', vehicle });
+  assert.equal(same.isNew, false);
+  assert.deepEqual(same.changes, []);
 
-  assert.deepEqual(checkCalibration({ suggestedCorrection: 2.4, unit: 'L' }, { fuel: 'etanol' }), {
-    ok: false,
-    message: 'O servidor sugere 2,40, fora da faixa de 0,5 a 2. Confira a cilindrada e o combustível em Consumo antes de calibrar.',
-  });
-  assert.equal(checkCalibration({ suggestedCorrection: 0.49, unit: 'L' }).ok, false);
+  // A value the app would refuse is dropped; the others still apply.
+  const bad = planServerSettings({
+    version: 'v2',
+    vehicle: { fuel: 'querosene', ethanolShare: 1.4, pricePerUnit: 0, correction: 2.5 },
+  }, { appliedVersion: 'v1', vehicle });
+  assert.deepEqual(bad.patch, {});
+  assert.deepEqual(bad.changes, []);
 
-  const ok = checkCalibration({
-    suggestedCorrection: 1.0637, basedOnIntervals: 2, coverage: 0.95, unit: 'L',
-    warnings: ['O intervalo de 01/12 a 03/12 teve só 12 km.', '', 3, ' Cobertura de 85%. '],
-  }, { fuel: 'etanol', correction: 1.1 });
-  assert.deepEqual(ok, {
-    ok: true,
-    correction: 1.064,
-    current: 1.1,
-    warnings: ['O intervalo de 01/12 a 03/12 teve só 12 km.', 'Cobertura de 85%.'],
-    message: 'Com base em 2 intervalos entre tanques cheios, o fator de correção vai de 1,100 para 1,064. Cobertura dos trajetos: 95%.',
-  });
-  const one = checkCalibration({ suggestedCorrection: 1, basedOnIntervals: 1, coverage: null, unit: 'L', warnings: 'x' });
-  assert.equal(one.message, 'Com base em 1 intervalo entre tanques cheios, o fator de correção vai de 1,000 para 1,000.');
-  assert.deepEqual(one.warnings, []);
+  // null = the server has no opinion: that setting is left alone.
+  const partial = planServerSettings({ version: 'v3', vehicle: { fuel: null, ethanolShare: null, pricePerUnit: 5.49, correction: null } }, { appliedVersion: 'v1', vehicle });
+  assert.deepEqual(partial.patch, { pricePerUnit: 5.49 });
+
+  // A factor measured in m³ is never applied to a car running on litres (and the other way round).
+  const gnv = planServerSettings({ version: 'v4', vehicle: { correction: 1.2 }, correctionUnit: 'm³' }, { appliedVersion: null, vehicle });
+  assert.deepEqual(gnv.patch, {});
+  const gnvCar = planServerSettings({ version: 'v5', vehicle: { fuel: 'gnv', correction: 1.2 }, correctionUnit: 'm3' }, { appliedVersion: null, vehicle });
+  assert.deepEqual(gnvCar.patch, { fuel: 'gnv', correction: 1.2 });
+  const noUnit = planServerSettings({ version: 'v6', vehicle: { correction: 1.2 } }, { appliedVersion: null, vehicle });
+  assert.deepEqual(noUnit.patch, { correction: 1.2 }, 'an older server without correctionUnit is still accepted');
+
+  // Rubbish never changes anything.
+  for (const data of [null, {}, { version: '' }, { version: 'x', vehicle: 'oi' }]) {
+    const r = planServerSettings(data, { appliedVersion: null, vehicle });
+    assert.deepEqual(r.patch, {}, JSON.stringify(data));
+    assert.deepEqual(r.changes, [], JSON.stringify(data));
+  }
+  assert.deepEqual(SERVER_VEHICLE_FIELDS, ['fuel', 'ethanolShare', 'pricePerUnit', 'correction']);
+  assert.equal(formatVehicleValue('fuel', undefined), 'não definido');
+  assert.equal(formatVehicleValue('pricePerUnit', 6.299), 'R$ 6,30');
+});
+
+test('applyServerSettings writes the settings once per version and remembers which one was applied', () => {
+  resetSettings();
+  const answer = (version, vehicle) => ({ version, vehicle, correctionUnit: 'L', reasons: { pricePerUnit: 'Do último abastecimento.' }, warnings: [] });
+  assert.equal(appliedServerSettings(), null);
+
+  const first = applyServerSettings(answer('v1', { fuel: 'etanol', pricePerUnit: 4.19, correction: 1.06 }));
+  assert.equal(first.applied, true);
+  assert.deepEqual(first.patch, { fuel: 'etanol', pricePerUnit: 4.19, correction: 1.06 });
+  const v = loadSettings().vehicle;
+  assert.deepEqual([v.fuel, v.pricePerUnit, v.correction], ['etanol', 4.19, 1.06]);
+  assert.equal(v.ethanolShare, 0.5, 'a setting the server says nothing about is left alone');
+  assert.equal(appliedServerSettings().version, 'v1');
+  assert.ok(appliedServerSettings().at > 0);
+
+  // Same version again: nothing happens, even if the user changed the value in the app meanwhile.
+  resetSettings();
+  const again = applyServerSettings(answer('v1', { fuel: 'etanol', pricePerUnit: 4.19, correction: 1.06 }));
+  assert.equal(again.applied, false);
+  assert.equal(loadSettings().vehicle.fuel, 'flex', 'untouched: the version had not changed');
+
+  // A new fill-up changes the version: the server wins, without asking.
+  const second = applyServerSettings(answer('v2', { fuel: 'gasolina_c', pricePerUnit: 6.49, correction: 1.06 }));
+  assert.equal(second.applied, true);
+  assert.deepEqual(second.changes, [
+    'Combustível: Flex (mistura de gasolina e etanol) → Gasolina comum/aditivada (E30)',
+    'Preço por litro: R$ 6,29 → R$ 6,49',
+    'Fator de correção: 1,000 → 1,060',
+  ]);
+  assert.equal(loadSettings().vehicle.fuel, 'gasolina_c');
+  assert.equal(appliedServerSettings().version, 'v2');
+});
+
+test('syncNow reads and applies the settings of the server after sending the queue', async () => {
+  resetSettings();
+  saveSyncConfig({ url: 'http://srv:8787', token: 'T' });
+  queueTrip(trip('a'));
+  const settings = {
+    version: 'abc123',
+    vehicle: { fuel: 'etanol', ethanolShare: null, pricePerUnit: 4.199, correction: 1.109 },
+    correctionUnit: 'L',
+    reasons: { fuel: 'Só etanol desde o último tanque cheio.', pricePerUnit: 'R$ 4,199 por litro, do abastecimento de 05/12/2026 18:20.' },
+    warnings: [],
+  };
+  mockFetch((url) => (/vehicle-settings/.test(url) ? { status: 200, body: settings } : { status: 201, body: {} }));
+  const r = await syncNow();
+  assert.equal(r.sent, 1);
+  assert.deepEqual(calls.map((c) => [c.method, c.url]), [
+    ['POST', 'http://srv:8787/api/v1/trips'],
+    ['GET', 'http://srv:8787/api/v1/vehicle-settings'],
+  ]);
+  assert.equal(calls[1].headers.Authorization, 'Bearer T');
+  assert.equal(r.vehicle.applied, true);
+  assert.equal(loadSettings().vehicle.fuel, 'etanol');
+  assert.equal(loadSettings().vehicle.correction, 1.109);
+  assert.match(describeSyncResult(r).text, /Ajustes do servidor aplicados — Combustível: .+ → Etanol hidratado; Preço por litro: R\$ 6,29 → R\$ 4,20; Fator de correção: 1,000 → 1,109\./);
+
+  // Nothing new: the app stays silent, even running the cycle again with an empty queue.
+  const quiet = await syncNow();
+  assert.deepEqual(quiet.vehicle, { applied: false, version: 'abc123', changes: [], patch: {} });
+  assert.deepEqual(describeSyncResult(quiet), { text: 'Nada para enviar: todas as viagens já estão no servidor.', type: 'info' });
+});
+
+test('syncNow: a failure reading the settings never breaks the sending, and a stopped run does not ask', async () => {
+  resetSettings();
+  saveSyncConfig({ url: 'http://srv:8787', token: 'T' });
+  queueTrip(trip('a'));
+  mockFetch((url) => (/vehicle-settings/.test(url) ? { status: 500, body: { error: { code: 'internal_error', message: 'x' } } } : { status: 201, body: {} }));
+  const r = await syncNow();
+  assert.equal(r.sent, 1);
+  assert.equal(r.error, null, 'the settings are secondary: they never become an error of the queue');
+  assert.equal(r.vehicle, null);
+  assert.equal(appliedServerSettings(), null);
+  assert.equal(loadSettings().vehicle.fuel, 'flex');
+
+  // The queue could not be sent: the run stops and does not even ask for the settings.
+  queueTrip(trip('b'));
+  mockFetch(() => new TypeError('Failed to fetch'));
+  const dead = await syncNow();
+  assert.equal(calls.length, 1, 'one try, no extra request');
+  assert.equal(dead.vehicle, null);
+});
+
+test('pullServerSettings: API mode only, and the whole way from the server answer to the settings', async () => {
+  resetSettings();
+  saveSyncConfig({ url: 'http://srv:8787', token: 'T', mode: 'webhook' });
+  mockFetch(() => ({ status: 200, body: {} }));
+  assert.deepEqual(await pullServerSettings(), { applied: false, version: null, changes: [], patch: {}, skipped: true });
+  assert.equal(calls.length, 0, 'in webhook mode the data lives in the bot: nothing to read');
+
+  saveSyncConfig({ mode: 'api' });
+  mockFetch(() => ({ status: 200, body: { version: 'v9', vehicle: { pricePerUnit: 6.09 }, correctionUnit: null, reasons: {}, warnings: ['Falta o preço no mais recente.'] } }));
+  const r = await pullServerSettings();
+  assert.equal(r.applied, true);
+  assert.deepEqual(r.changes, ['Preço por litro: R$ 6,29 → R$ 6,09']);
+  assert.equal(loadSettings().vehicle.pricePerUnit, 6.09);
+  assert.deepEqual(appliedServerSettings().warnings, ['Falta o preço no mais recente.']);
+});
+
+test('describeServerSettings: says what came from the server, when, and that the server wins', () => {
+  store.clear();
+  const formatDate = (ms) => `D${ms}`;
+  const nothing = describeServerSettings({ vehicle: { fuel: 'flex' }, formatDate });
+  assert.match(nothing.line, /^O servidor ainda não mandou ajustes do veículo\./);
+  assert.deepEqual(nothing.items, []);
+
+  store.set(SERVER_SETTINGS_KEY, JSON.stringify({
+    version: 'v1',
+    at: 7,
+    vehicle: { fuel: 'etanol', pricePerUnit: 4.19 },
+    reasons: { fuel: 'Só etanol desde o último tanque cheio.', pricePerUnit: 'R$ 4,190 por litro, do abastecimento de 05/12/2026 18:20.' },
+    warnings: ['Nenhum abastecimento tem o preço.'],
+  }));
+  const d = describeServerSettings({ vehicle: { fuel: 'etanol', pricePerUnit: 4.19 }, formatDate });
+  assert.match(d.line, /^Ajustes vindos do servidor em D7, pelos abastecimentos registrados\./);
+  assert.match(d.line, /o servidor sobrepõe na próxima sincronização depois de um novo abastecimento\.$/);
+  assert.deepEqual(d.items, [
+    { label: 'Combustível', value: 'Etanol hidratado', reason: 'Só etanol desde o último tanque cheio.' },
+    { label: 'Preço por litro', value: 'R$ 4,19', reason: 'R$ 4,190 por litro, do abastecimento de 05/12/2026 18:20.' },
+  ]);
+  assert.deepEqual(d.warnings, ['Nenhum abastecimento tem o preço.']);
+
+  // The user changed a value by hand: the card says so, because the server overwrites it later.
+  const edited = describeServerSettings({ vehicle: { fuel: 'gasolina_c', pricePerUnit: 4.19 }, formatDate });
+  assert.match(edited.line, /Agora um deles está diferente do que o servidor mandou\.$/);
+
+  // The server answered, but the fill-ups do not define anything yet.
+  store.set(SERVER_SETTINGS_KEY, JSON.stringify({ version: 'v0', at: 3, vehicle: {}, reasons: {}, warnings: [] }));
+  const none = describeServerSettings({ vehicle: {}, formatDate });
+  assert.match(none.line, /^O servidor conferiu os ajustes em D3, mas os abastecimentos ainda não dizem nenhum deles/);
+  assert.deepEqual(none.items, []);
 });
 
 test('the Integração card imports only exports that exist', async () => {
