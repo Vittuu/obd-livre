@@ -976,13 +976,14 @@ export class App extends Emitter {
   }
 
   /**
-   * Background sync when there is something waiting (app opened, back to foreground, the timer of
-   * startAutoSync, network back). Cheap when there is nothing to do: no request unless automatic
-   * sending is set up and trips are waiting, and at most one try a minute.
+   * Background sync (app opened, back to foreground, the timer of startAutoSync, network back): the
+   * queue goes out and the settings the server derives from the fill-ups come in, so a new price or
+   * fuel reaches the app with no trip to send. No request without automatic sending set up, and at
+   * most one try a minute.
    */
   autoSync() {
     const cfg = loadSyncConfig();
-    if (!cfg.auto || !isConfigured(cfg) || !pendingTrips().length) return;
+    if (!cfg.auto || !isConfigured(cfg)) return;
     const now = Date.now();
     // (Math.abs: a clock set back must not hold the queue until it catches up.)
     if (Math.abs(now - this._lastAutoSync) < 60000) return;

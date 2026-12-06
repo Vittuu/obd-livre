@@ -1,6 +1,6 @@
 /**
- * OBD Livre API — pure calculations behind GET /summary and GET /calibration
- * (docs/API.md, "Como o consumo real é calculado").
+ * OBD Livre API — pure calculations behind GET /summary, GET /calibration, GET /briefing and
+ * GET /vehicle-settings (docs/API.md, "Como o consumo real é calculado").
  *
  * Full-tank fill-ups are the anchors. For two consecutive anchors A → B:
  * - real fuel      = liters of every fill-up after A, up to B inclusive (partial fill-ups count);
@@ -18,6 +18,11 @@
  * Amounts are in the fuel's unit: liters, or m³ for natural gas (GNV). Records in another unit than
  * the one being analysed (e.g. a gasoline fill-up of a GNV car) are left out of fuel figures, with a
  * warning. Inputs are records as stored by the API; malformed values count as missing, never throw.
+ *
+ * On top of that, {@link computeBriefing} packs what the bot needs for one answer (the window's
+ * summary, the last fill-up, the last closed tank, the calibration and whether the phone sent
+ * everything) with the numbers already rounded and pt-BR sentences ready to repeat, and
+ * {@link computeVehicleSettings} derives the app's vehicle settings from the fill-ups themselves.
  */
 
 /** Period of GET /summary when `from` is not given. */
@@ -297,6 +302,503 @@ export function computeCalibration({ trips = [], fillups = [] } = {}) {
     },
     unit,
     warnings: [...intervalWarnings(suggestion.used), ...rangeWarnings(suggestion.suggestedCorrection)],
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// GET /briefing — everything the bot needs for one answer, in one call
+
+/**
+ * Body of GET /briefing: the window's summary plus the few numbers the bot repeats most, already
+ * rounded the way docs/BOT.md asks (km 1 decimal, amounts 2, km per unit 1, R$ 2) and with ready
+ * pt-BR sentences. No calculation of its own: `summary` is exactly the body of GET /summary and
+ * `calibration.suggestion` exactly the body of GET /calibration.
+ * @param {{ trips?: object[], fillups?: object[], from: number|string|Date, to: number|string|Date,
+ *   now?: number }} params `now` is the clock (epoch ms) used by "how long ago" texts
+ * @returns {object} see docs/API.md
+ * @throws {RangeError} when the period is invalid (from ≥ to or not a date)
+ */
+export function computeBriefing({ trips = [], fillups = [], from, to, now = Date.now() } = {}) {
+  const summary = computeSummary({ trips, fillups, from, to });
+  const calibration = computeCalibration({ trips, fillups });
+  const nowMs = toMs(now) ?? Date.now();
+  const fromMs = timeOf(summary.period.from);
+  const toMsValue = timeOf(summary.period.to);
+  const unit = summary.unit;
+
+  const historyUnit = pickUnit(trips, fillups);
+  const lastFillup = latest(fillups, 'date');
+  const lastInterval = findIntervals(trips, fillups, historyUnit).intervals.at(-1) ?? null;
+  const completeness = briefingCompleteness(trips, summary, toMsValue, nowMs);
+
+  const warnings = [...summary.warnings];
+  for (const warning of calibration.warnings ?? []) if (!warnings.includes(warning)) warnings.push(warning);
+  if (completeness.mayBeMissingTrips) warnings.push(completeness.text);
+
+  return {
+    generatedAt: new Date(nowMs).toISOString(),
+    period: {
+      from: summary.period.from,
+      to: summary.period.to,
+      text: `Janela de ${formatDateTime(fromMs)} a ${formatDateTime(toMsValue)} (o fim não entra; horário do servidor).`,
+    },
+    unit,
+    unitName: UNIT_NAMES[unit],
+    route: briefingRoute(summary, fromMs, toMsValue),
+    consumption: briefingConsumption(summary, unit),
+    lastFillup: lastFillup ? { fillup: lastFillup, text: fillupText(lastFillup, nowMs) } : null,
+    lastClosedTank: lastInterval ? { interval: publicInterval(lastInterval), text: intervalText(lastInterval, historyUnit) } : null,
+    calibration: { suggestion: calibration, appliedAutomatically: true, text: calibrationText(calibration) },
+    dataCompleteness: completeness,
+    warnings,
+    summary,
+  };
+}
+
+/** Short pt-BR name of each fuel code, for the ready-made sentences. */
+const FUEL_LABELS = Object.freeze({
+  gasolina_c: 'gasolina comum/aditivada',
+  gasolina_premium: 'gasolina premium',
+  etanol: 'etanol',
+  flex: 'mistura flex',
+  gnv: 'GNV',
+});
+
+/** Why an interval does not count, in pt-BR (the `status` of a tank interval). */
+const STATUS_REASONS = Object.freeze({
+  unknown_liters: 'algum abastecimento do intervalo está sem os litros',
+  short: `menos de ${MIN_INTERVAL_KM} km de viagens registradas pelo app`,
+  low_coverage: `o app registrou menos de ${percent(MIN_COVERAGE)} dos km do carro`,
+});
+
+/** The km of the window to launch in the SAOL, where they came from and what to ask the user. */
+function briefingRoute(summary, fromMs, toMsValue) {
+  const trips = summary.trips;
+  const span = `entre ${formatDateTime(fromMs)} e ${formatDateTime(toMsValue)}`;
+  if (trips.count === 0) {
+    return {
+      km: null,
+      kmExact: null,
+      kmSource: null,
+      kmSourceText: 'Sem viagens nessa janela: o servidor não tem km para essa rota.',
+      trips: 0,
+      hours: 0,
+      kmWithoutApp: null,
+      kmWithoutAppBefore: null,
+      kmWithoutAppAfter: null,
+      text: `Nenhuma viagem terminou ${span}: não há km para lançar. Veja dataCompleteness antes de concluir que o app estava desligado, e nunca invente km.`,
+    };
+  }
+  const fromCar = trips.carKm !== null;
+  const km = fromCar ? trips.carKm : trips.distanceKm;
+  const parts = [
+    `${plural(trips.count, 'viagem', 'viagens')} ${span}: ${formatFixed(km, 1)} km ` +
+      `${fromCar ? 'contados pelo próprio carro' : 'medidos pelo app'} e ${formatNumber(trips.durationH, 2)} h com o carro ligado.`,
+  ];
+  if (trips.kmWithoutApp !== null && trips.kmWithoutApp >= MISSING_KM_MIN) {
+    parts.push(
+      `O carro rodou cerca de ${formatNumber(trips.kmWithoutApp, 0)} km sem o app entre as viagens, já incluídos nesses ` +
+        `${formatFixed(km, 1)} km. Vale avisar o usuário que o app ficou desconectado em parte da rota.`,
+    );
+  }
+  for (const [value, when] of [
+    [trips.kmWithoutAppBefore, 'antes da primeira viagem'],
+    [trips.kmWithoutAppAfter, 'depois da última viagem'],
+  ]) {
+    if (value !== null && value >= MISSING_KM_MIN) {
+      parts.push(
+        `O carro rodou cerca de ${formatNumber(value, 0)} km sem o app ${when} da janela, que podem ou não ser da rota: ` +
+          'pergunte ao usuário e, se forem, some aos km.',
+      );
+    }
+  }
+  return {
+    km: round(km, 1),
+    kmExact: round(km, 2),
+    kmSource: fromCar ? 'car_counter' : 'app',
+    kmSourceText: fromCar
+      ? 'Contador de km do próprio carro, da primeira à última viagem da janela: inclui o que foi rodado com o app desligado entre elas. É o melhor número para o km da rota.'
+      : 'Distância medida pelo app nas viagens: o carro não informou nenhum contador de km nessa janela.',
+    trips: trips.count,
+    hours: trips.durationH,
+    kmWithoutApp: trips.kmWithoutApp,
+    kmWithoutAppBefore: trips.kmWithoutAppBefore,
+    kmWithoutAppAfter: trips.kmWithoutAppAfter,
+    text: parts.join(' '),
+  };
+}
+
+/** Real consumption, cost and what was bought in the window, rounded and in words. */
+function briefingConsumption(summary, unit) {
+  const perUnit = unit === 'm³' ? 'km/m³' : 'km/L';
+  const amountName = unit === 'm³' ? 'm³' : 'litros';
+  const real = summary.real;
+  const fillups = summary.fillups;
+  const parts = [];
+  if (real) {
+    parts.push(
+      `Consumo real: ${formatFixed(real.kmPerUnit, 1)} ${perUnit} (km do carro ÷ ${amountName} da bomba, em ` +
+        `${plural(real.intervals, 'intervalo', 'intervalos')} de tanque cheio a tanque cheio). É o número mais confiável.`,
+    );
+    if (real.costPerKm !== null) parts.push(`Custo real: R$ ${formatFixed(real.costPerKm, 2)} por km.`);
+  } else {
+    parts.push(
+      'Ainda não há consumo real nessa janela: ele precisa de dois abastecimentos de tanque cheio com viagens entre eles. ' +
+        'Os avisos em warnings dizem o que falta.',
+    );
+  }
+  if (summary.trips.estimatedKmPerUnit !== null) {
+    parts.push(`Estimativa do app no período: ${formatFixed(summary.trips.estimatedKmPerUnit, 1)} ${perUnit}.`);
+  }
+  if (fillups.count > 0) {
+    const bits = [`${plural(fillups.count, 'abastecimento', 'abastecimentos')} na janela`];
+    if (fillups.liters > 0) bits.push(`${formatFixed(fillups.liters, 2)} ${amountName}`);
+    if (fillups.total !== null) bits.push(`R$ ${formatFixed(fillups.total, 2)}`);
+    parts.push(`${bits.join(', ')}.`);
+  }
+  return {
+    realKmPerUnit: real ? round(real.kmPerUnit, 1) : null,
+    realKmPerUnitExact: real ? real.kmPerUnit : null,
+    kmPerUnitLabel: perUnit,
+    costPerKm: real && real.costPerKm !== null ? round(real.costPerKm, 2) : null,
+    costPerKmExact: real ? real.costPerKm : null,
+    tanksUsed: real ? real.intervals : 0,
+    estimatedKmPerUnit: summary.trips.estimatedKmPerUnit === null ? null : round(summary.trips.estimatedKmPerUnit, 1),
+    fuelBought: fillups.liters,
+    spent: fillups.total,
+    avgPricePerUnit: fillups.avgPricePerLiter === null ? null : round(fillups.avgPricePerLiter, 2),
+    avgPricePerUnitExact: fillups.avgPricePerLiter,
+    text: parts.join(' '),
+  };
+}
+
+/** Whether the window's trips are all in: the reasoning docs/BOT.md used to describe by hand. */
+function briefingCompleteness(trips, summary, toMsValue, nowMs) {
+  const lastTrip = latest(trips, 'endedAt');
+  const lastEnded = lastTrip ? timeOf(lastTrip.endedAt) : null;
+  let lastReceived = null;
+  for (const trip of trips) {
+    const time = timeOf(trip?.receivedAt);
+    if (time !== null && (lastReceived === null || time > lastReceived)) lastReceived = time;
+  }
+  const openWindow = toMsValue >= nowMs;
+  // Nothing of the window is still on the phone when a trip ended after the window closed, or when
+  // the phone delivered anything after that: a sync empties the queue oldest first, so an arrival at
+  // that moment means every trip that had ended was already in.
+  const closedByTrip = lastEnded !== null && lastEnded >= toMsValue;
+  const closedBySync = lastReceived !== null && lastReceived >= toMsValue;
+  const mayBeMissingTrips = !closedByTrip && !closedBySync;
+  const parts = [];
+  if (lastEnded === null) parts.push('O servidor ainda não recebeu nenhuma viagem do celular.');
+  else if (summary.trips.count === 0) {
+    parts.push(`Nenhuma viagem terminou nessa janela; a mais recente que o servidor tem terminou em ${formatDateTime(lastEnded)}.`);
+  } else {
+    parts.push(
+      `${plural(summary.trips.count, 'viagem', 'viagens')} nessa janela; a viagem mais recente do servidor terminou em ` +
+        `${formatDateTime(lastEnded)}.`,
+    );
+  }
+  if (lastReceived !== null) parts.push(`O celular enviou pela última vez ${agoText(nowMs - lastReceived)}.`);
+  if (!mayBeMissingTrips) {
+    parts.push(
+      closedByTrip
+        ? 'O servidor já tem viagem que terminou depois do fim da janela: nada dessa janela ficou no celular.'
+        : 'O celular já enviou viagens depois do fim da janela: nada dessa janela ficou para trás.',
+    );
+  } else if (openWindow) {
+    parts.push('A janela vai até agora, então pode haver viagem em andamento ou ainda não enviada.');
+  } else {
+    parts.push(
+      'Isso é antes do fim da janela, então o celular pode não ter enviado tudo: o app guarda as viagens e envia no fim ' +
+        'de cada viagem, ao abrir o app e a cada 2 minutos com ele aberto. Peça ao usuário para conferir o Tailscale no ' +
+        'celular e abrir o OBD Livre (ou tocar em Ajustes → Integração → Enviar agora) e consulte de novo. Nunca invente km.',
+    );
+  }
+  return {
+    tripsInPeriod: summary.trips.count,
+    lastTripEndedAt: lastEnded === null ? null : new Date(lastEnded).toISOString(),
+    lastTripReceivedAt: lastReceived === null ? null : new Date(lastReceived).toISOString(),
+    minutesSinceLastTripReceived: lastReceived === null ? null : Math.max(0, Math.round((nowMs - lastReceived) / 60_000)),
+    mayBeMissingTrips,
+    text: parts.join(' '),
+  };
+}
+
+/** "Último abastecimento registrado: 38,50 L de etanol em 05/12/2026 18:20, …" */
+function fillupText(fillup, nowMs) {
+  const unit = fillupUnit(fillup) === 'm³' ? 'm³' : 'L';
+  const when = timeOf(fillup?.date);
+  const amount = num(fillup?.liters) === null ? 'quantidade não anotada' : `${formatFixed(fillup.liters, 2)} ${unit}`;
+  const fuel = typeof fillup?.fuel === 'string' && FUEL_LABELS[fillup.fuel] ? ` de ${FUEL_LABELS[fillup.fuel]}` : '';
+  const money = [];
+  if (num(fillup?.total) !== null) money.push(`R$ ${formatFixed(fillup.total, 2)}`);
+  if (num(fillup?.pricePerLiter) !== null) money.push(`R$ ${formatFixed(fillup.pricePerLiter, 3)} por ${unit === 'm³' ? 'm³' : 'litro'}`);
+  return (
+    `Último abastecimento registrado: ${amount}${fuel} em ${when === null ? 'data desconhecida' : formatDateTime(when)}` +
+    `${when === null ? '' : ` (${agoText(nowMs - when)})`}${money.length > 0 ? `, ${money.join(' a ')}` : ''}, ` +
+    `${fillup?.fullTank === false ? 'abastecimento parcial' : 'tanque cheio'}.`
+  );
+}
+
+/** "Último tanque fechado, de … a …: 402,0 km com 37,20 L = 10,8 km/L, R$ 0,59 por km." */
+function intervalText(interval, unit) {
+  const span = `de ${formatDateTime(interval.fromMs)} a ${formatDateTime(interval.toMs)}`;
+  if (interval.status !== 'ok') {
+    return `O último intervalo entre tanques cheios (${span}) ficou fora do cálculo: ${STATUS_REASONS[interval.status]}.`;
+  }
+  const perUnit = unit === 'm³' ? 'km/m³' : 'km/L';
+  const amount = `${formatFixed(interval.realFuel, 2)} ${unit === 'm³' ? 'm³' : 'L'}`;
+  const economy = interval.realFuel > 0 ? ` = ${formatFixed(interval.km / interval.realFuel, 1)} ${perUnit}` : '';
+  const cost =
+    interval.total !== null && interval.km > 0 ? `, R$ ${formatFixed(interval.total / interval.km, 2)} por km` : '';
+  return `Último tanque fechado, ${span}: ${formatFixed(interval.km, 1)} km com ${amount}${economy}${cost}.`;
+}
+
+/** What to tell the bot about the calibration, which the app now applies on its own. */
+function calibrationText(calibration) {
+  if (calibration.suggestedCorrection === null) {
+    return `Ainda não há fator de calibração: ${lowerFirst(calibration.reason)}`;
+  }
+  const inRange =
+    calibration.suggestedCorrection >= CORRECTION_RANGE.min && calibration.suggestedCorrection <= CORRECTION_RANGE.max;
+  return (
+    `Fator de calibração sugerido ${formatFixed(calibration.suggestedCorrection, 3)} (o app usava ` +
+    `${formatFixed(calibration.currentCorrection, 3)}), de ${plural(calibration.basedOnIntervals, 'intervalo', 'intervalos')} ` +
+    `entre tanques cheios. ` +
+    (inRange
+      ? 'O app aplica isso sozinho na próxima sincronização: não peça ao usuário para mexer em nada.'
+      : `Está fora da faixa que o app aceita (${formatNumber(CORRECTION_RANGE.min, 1)} a ${CORRECTION_RANGE.max}), então o ` +
+        'app não vai aplicar: confira se faltam viagens ou abastecimentos.')
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// GET /vehicle-settings — the app's vehicle settings derived from the fill-ups
+
+/**
+ * Ethanol by volume in each pump fuel, counting the anhydrous ethanol already blended into gasoline
+ * — the same reading the app's `ethanolShare` is built on (js/obd/fuel.js: gasolina C is E30 since
+ * 2025-08-01, premium is E25, and the pump's "etanol" counts as 100 %).
+ */
+export const FUEL_ETHANOL_SHARE = Object.freeze({ gasolina_c: 0.3, gasolina_premium: 0.25, etanol: 1 });
+
+/**
+ * The app's vehicle settings derived from the fill-ups the bot registers, so the same information is
+ * never typed twice (docs/API.md, GET /vehicle-settings):
+ * - `pricePerUnit`: price per litre (per m³ for GNV) of the most recent fill-up that has one;
+ * - `fuel` and `ethanolShare`: what is in the tank now, from the fill-ups since the last full tank;
+ * - `correction`: the factor of {@link computeCalibration}, when the app accepts it.
+ * A value is null when the fill-ups do not say it: the app then leaves that setting alone. `reasons`
+ * explains every value (including the null ones) in pt-BR, for the app's screen and for the bot.
+ * @param {{ trips?: object[], fillups?: object[] }} params
+ * @returns {{ vehicle: { fuel: string|null, ethanolShare: number|null, pricePerUnit: number|null,
+ *   correction: number|null }, reasons: Record<string, string>, correctionUnit: 'L'|'m³'|null,
+ *   basedOn: { lastFillupId: string|null, lastFillupDate: string|null, tankFromDate: string|null,
+ *   fillupsInTank: number }, warnings: string[] }}
+ */
+export function computeVehicleSettings({ trips = [], fillups = [] } = {}) {
+  const warnings = [];
+  const ordered = fillups
+    .map((fillup) => ({ fillup, time: timeOf(fillup?.date) }))
+    .filter(({ time }) => time !== null)
+    .sort((a, b) => a.time - b.time)
+    .map(({ fillup }) => fillup);
+
+  const price = derivePrice(ordered, warnings);
+  const tank = tankContent(ordered, warnings);
+  const mix = deriveTankMix(tank.fillups, warnings);
+  const correction = deriveCorrection(trips, fillups, warnings);
+  const last = ordered.at(-1) ?? null;
+
+  return {
+    vehicle: { fuel: mix.fuel, ethanolShare: mix.ethanolShare, pricePerUnit: price.value, correction: correction.value },
+    reasons: { fuel: mix.fuelReason, ethanolShare: mix.shareReason, pricePerUnit: price.reason, correction: correction.reason },
+    correctionUnit: correction.unit,
+    basedOn: {
+      lastFillupId: typeof last?.id === 'string' ? last.id : null,
+      lastFillupDate: typeof last?.date === 'string' ? last.date : null,
+      tankFromDate: tank.fromDate,
+      fillupsInTank: tank.fillups.length,
+    },
+    warnings,
+  };
+}
+
+/** Current price per unit: the most recent fill-up that has one (the price the pump charged). */
+function derivePrice(ordered, warnings) {
+  for (let index = ordered.length - 1; index >= 0; index--) {
+    const fillup = ordered[index];
+    const price = num(fillup.pricePerLiter);
+    if (price === null || price <= 0) continue;
+    const unitName = fillupUnit(fillup) === 'm³' ? 'm³' : 'litro';
+    const newest = index === ordered.length - 1;
+    if (!newest) {
+      warnings.push(
+        'O abastecimento mais recente não tem o preço: o preço do app veio do último abastecimento que tem valor. ' +
+          'Registre total ou pricePerLiter para o preço ficar em dia.',
+      );
+    }
+    return {
+      value: round(price, 3),
+      reason:
+        `R$ ${formatFixed(price, 3)} por ${unitName}, do abastecimento de ${formatDateTime(timeOf(fillup.date))}` +
+        `${newest ? '' : ' (o mais recente não tem preço)'}.`,
+    };
+  }
+  return {
+    value: null,
+    reason:
+      ordered.length === 0
+        ? 'Ainda não há abastecimentos registrados: o preço configurado no app fica como está.'
+        : 'Nenhum abastecimento registrado tem o preço por litro (nem o valor pago com os litros): o preço do app fica como está.',
+  };
+}
+
+/** The fill-ups that are in the tank now: from the most recent full tank on. */
+function tankContent(ordered, warnings) {
+  for (let index = ordered.length - 1; index >= 0; index--) {
+    if (ordered[index].fullTank === true) {
+      return { fillups: ordered.slice(index), fromDate: typeof ordered[index].date === 'string' ? ordered[index].date : null };
+    }
+  }
+  if (ordered.length === 0) return { fillups: [], fromDate: null };
+  warnings.push(
+    'Nenhum abastecimento foi registrado como tanque cheio: o combustível no tanque foi deduzido só do abastecimento ' +
+      'mais recente. Registre fullTank em cada abastecimento.',
+  );
+  return { fillups: ordered.slice(-1), fromDate: typeof ordered.at(-1).date === 'string' ? ordered.at(-1).date : null };
+}
+
+/** What is in the tank now: one pump fuel, or the flex mix with its share of hydrated ethanol. */
+function deriveTankMix(tank, warnings) {
+  const unknown = (fuelReason, shareReason) => ({ fuel: null, ethanolShare: null, fuelReason, shareReason });
+  if (tank.length === 0) {
+    return unknown(
+      'Ainda não há abastecimentos registrados: o combustível configurado no app fica como está.',
+      'Sem abastecimentos, não há como saber a proporção de etanol no tanque.',
+    );
+  }
+  const flex = tank.filter((fillup) => fillup.fuel === 'flex').length;
+  if (flex > 0) {
+    warnings.push(
+      `${plural(flex, 'abastecimento', 'abastecimentos')} do tanque atual ${flex === 1 ? 'está' : 'estão'} com ` +
+        'fuel "flex": "flex" é a mistura no tanque, não o que sai da bomba, e por isso fica fora da conta. Registre ' +
+        'etanol, gasolina_c, gasolina_premium ou gnv.',
+    );
+  }
+  const known = tank.filter((fillup) => fillup.fuel === 'gnv' || Object.hasOwn(FUEL_ETHANOL_SHARE, fillup.fuel ?? ''));
+  if (known.length === 0) {
+    return unknown(
+      'Os abastecimentos do tanque atual não dizem o que saiu da bomba (campo fuel): o combustível do app fica como está.',
+      'Sem o combustível de cada abastecimento, não há como calcular a proporção de etanol.',
+    );
+  }
+  const codes = new Set(known.map((fillup) => fillup.fuel));
+  const liquids = [...codes].filter((code) => code !== 'gnv');
+  const newest = known.at(-1);
+  if (codes.has('gnv') && liquids.length > 0) {
+    warnings.push(
+      'O tanque atual tem abastecimento de GNV e de combustível líquido: o app trabalha com um combustível por vez, ' +
+        'e vale o do abastecimento mais recente.',
+    );
+  }
+  if (newest.fuel === 'gnv') {
+    return {
+      fuel: 'gnv',
+      ethanolShare: null,
+      fuelReason: `GNV: o abastecimento mais recente do tanque atual (${formatDateTime(timeOf(newest.date))}) foi de GNV, medido em m³.`,
+      shareReason: 'No GNV não existe proporção de etanol.',
+    };
+  }
+  const since = `desde o último tanque cheio (${plural(known.length, 'abastecimento', 'abastecimentos')})`;
+  if (liquids.length === 1) {
+    const code = liquids[0];
+    return {
+      fuel: code,
+      ethanolShare: null,
+      fuelReason: `${capitalize(FUEL_LABELS[code])}: é o único combustível abastecido ${since}.`,
+      shareReason:
+        code === 'etanol'
+          ? 'Só etanol no tanque: o app não precisa de proporção.'
+          : 'Sem etanol hidratado no tanque: o app não precisa de proporção.',
+    };
+  }
+  // Two or more liquid fuels in the tank: the mix needs the litres of each one.
+  const mixed = known.filter((fillup) => fillup.fuel !== 'gnv');
+  const measured = mixed.filter((fillup) => num(fillup.liters) !== null && num(fillup.liters) > 0);
+  if (measured.length < mixed.length) {
+    warnings.push(
+      'Algum abastecimento do tanque atual está sem os litros: dá para saber que há mistura no tanque, mas não em que ' +
+        'proporção. A proporção de etanol do app fica como está.',
+    );
+    return {
+      fuel: 'flex',
+      ethanolShare: null,
+      fuelReason: `Mistura no tanque (flex): mais de um combustível abastecido ${since}.`,
+      shareReason: 'Algum abastecimento do tanque atual está sem os litros: não dá para calcular a proporção.',
+    };
+  }
+  const total = sum(measured, (fillup) => num(fillup.liters));
+  const ethanol = sum(measured, (fillup) => num(fillup.liters) * FUEL_ETHANOL_SHARE[fillup.fuel]);
+  const share = total > 0 ? ethanol / total : 0;
+  const volumes = measured
+    .map((fillup) => `${formatFixed(fillup.liters, 2)} L de ${FUEL_LABELS[fillup.fuel]}`)
+    .join(' + ');
+  if (share <= FUEL_ETHANOL_SHARE.gasolina_c) {
+    // Only gasolines: the app has one kind at a time, so the nearest one wins.
+    const code =
+      Math.abs(share - FUEL_ETHANOL_SHARE.gasolina_premium) < Math.abs(share - FUEL_ETHANOL_SHARE.gasolina_c)
+        ? 'gasolina_premium'
+        : 'gasolina_c';
+    warnings.push(
+      `O tanque atual mistura gasolina comum e premium (${percent(share)} de etanol por volume). O app trabalha com um ` +
+        `tipo por vez: ficou ${FUEL_LABELS[code]}.`,
+    );
+    return {
+      fuel: code,
+      ethanolShare: null,
+      fuelReason: `${capitalize(FUEL_LABELS[code])}: é a gasolina mais próxima da mistura do tanque (${volumes}).`,
+      shareReason: 'Sem etanol hidratado no tanque: o app não precisa de proporção.',
+    };
+  }
+  const hydrated = round((share - FUEL_ETHANOL_SHARE.gasolina_c) / (1 - FUEL_ETHANOL_SHARE.gasolina_c), 2);
+  return {
+    fuel: 'flex',
+    ethanolShare: hydrated,
+    fuelReason: `Mistura no tanque (flex): ${volumes} ${since}.`,
+    shareReason:
+      `${percent(hydrated)} de etanol hidratado no tanque, por volume (${volumes}); com a gasolina C já sendo E30, ` +
+      `isso dá ${percent(share)} de etanol no total.`,
+  };
+}
+
+/** The calibration factor to publish: the suggested one, when the app accepts it. */
+function deriveCorrection(trips, fillups, warnings) {
+  const calibration = computeCalibration({ trips, fillups });
+  if (calibration.suggestedCorrection === null) {
+    return { value: null, unit: null, reason: `Ainda não há fator de calibração: ${lowerFirst(calibration.reason)}` };
+  }
+  const factor = calibration.suggestedCorrection;
+  const range = `${formatNumber(CORRECTION_RANGE.min, 1)} a ${CORRECTION_RANGE.max}`;
+  if (factor < CORRECTION_RANGE.min || factor > CORRECTION_RANGE.max) {
+    warnings.push(
+      `O fator de calibração calculado (${formatFixed(factor, 3)}) está fora da faixa que o app aceita (${range}): ` +
+        'o app continua com o fator atual. Confira se faltam viagens ou abastecimentos.',
+    );
+    return {
+      value: null,
+      unit: calibration.unit,
+      reason: `O fator calculado (${formatFixed(factor, 3)}) está fora da faixa aceita pelo app (${range}): o fator do app fica como está.`,
+    };
+  }
+  for (const warning of calibration.warnings) if (!warnings.includes(warning)) warnings.push(warning);
+  return {
+    value: factor,
+    unit: calibration.unit,
+    reason:
+      `Fator ${formatFixed(factor, 3)}: ${UNIT_NAMES[calibration.unit]} da bomba ÷ o que o app estimou, em ` +
+      `${plural(calibration.basedOnIntervals, 'intervalo', 'intervalos')} entre tanques cheios ` +
+      `(o app vinha usando ${formatFixed(calibration.currentCorrection, 3)}).`,
   };
 }
 
@@ -702,8 +1204,37 @@ function formatNumber(value, decimals) {
   return String(round(value, decimals)).replace('.', ',');
 }
 
+/** pt-BR number with exactly `decimals` decimals: for money (R$ 0,40) and amounts (37,00 L). */
+function formatFixed(value, decimals) {
+  const rounded = round(value, decimals);
+  return rounded === null ? '?' : rounded.toFixed(decimals).replace('.', ',');
+}
+
 function percent(ratio) {
   return `${Math.round(ratio * 100)}%`;
+}
+
+/** "agora mesmo", "há 7 minutos", "há 3 horas", "há 2 dias" — for the bot's ready-made sentences. */
+function agoText(ms) {
+  if (!Number.isFinite(ms)) return 'em data desconhecida';
+  if (ms < 0) return 'com data no futuro';
+  const minutes = Math.round(ms / 60_000);
+  if (minutes < 1) return 'agora mesmo';
+  if (minutes < 60) return `há ${plural(minutes, 'minuto', 'minutos')}`;
+  const hours = Math.round(ms / (60 * 60_000));
+  if (hours < 24) return `há ${plural(hours, 'hora', 'horas')}`;
+  return `há ${plural(Math.round(ms / DAY_MS), 'dia', 'dias')}`;
+}
+
+/** Starts a sentence with a lower-case letter, to paste a ready message inside another one. */
+function lowerFirst(text) {
+  const value = String(text ?? '');
+  return value.charAt(0).toLowerCase() + value.slice(1);
+}
+
+function capitalize(text) {
+  const value = String(text ?? '');
+  return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
 /** dd/mm/aaaa in the server's time zone. */

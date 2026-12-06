@@ -63,8 +63,12 @@ falha, para você conhecer todas as telas.
 
 O app pode enviar cada viagem (km, tempo, litros estimados, custo e o contador de km da central)
 para a **OBD Livre API**, um servidor pequeno que guarda as viagens. O bot consulta o km de cada rota
-pelo horário, registra os abastecimentos, e o servidor calcula o **km/L real entre tanques cheios** e
-a calibração que o app usa para acertar a estimativa.
+pelo horário, registra os abastecimentos, e o servidor calcula o **km/L real entre tanques cheios**.
+
+Dos abastecimentos registrados o servidor também deduz os **ajustes do veículo** — combustível no
+tanque, proporção de etanol, preço por litro e fator de calibração — e o app os aplica **sozinho**, sem
+pedir nada: assim a mesma informação não precisa ser digitada no app e contada ao bot. Em **Ajustes →
+Integração** o app mostra quais ajustes vieram do servidor, quando e por quê.
 
 O servidor pode rodar de dois jeitos:
 
@@ -101,8 +105,8 @@ Bom saber, no Windows:
   Ao atualizar o OBD Livre, leve a pasta `server\data` junto.
 - Se outro programa já usar a porta 8642, o servidor avisa ao iniciar e explica como escolher outra
   (linha `PORT` do `iniciar-api.bat`).
-- Pelo terminal, de dentro da pasta: `node server\server.js` (o `npm run api` costuma ser bloqueado pela
-  política de scripts do PowerShell; `npm.cmd run api` funciona).
+- Pelo terminal, de dentro da pasta: `npm run api` (ou direto `node server\server.js`). No PowerShell
+  os dois funcionam.
 
 ### Como as viagens chegam
 
