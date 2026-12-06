@@ -315,7 +315,7 @@ function parseDatabase(text) {
   if (parsed.version !== undefined && parsed.version !== DB_VERSION) {
     return { data: null, problem: `versão ${JSON.stringify(parsed.version)} desconhecida (esperada ${DB_VERSION})` };
   }
-  const trips = parseRecords(parsed.trips, LATER_TRIP_FIELDS);
+  const trips = parseRecords(parsed.trips, LATER_TRIP_FIELDS, fillFirstReceivedAt);
   if (!trips) return { data: null, problem: 'a lista "trips" é inválida ou tem um registro sem "id"' };
   const fillups = parseRecords(parsed.fillups);
   if (!fillups) return { data: null, problem: 'a lista "fillups" é inválida ou tem um registro sem "id"' };
@@ -326,8 +326,10 @@ function parseDatabase(text) {
  * Validates a record list; duplicated ids (hand edits) keep the last copy.
  * @param {unknown} value
  * @param {readonly string[]} [laterFields] fields that records saved by an older version may lack (→ null)
+ * @param {(record: Record<string, unknown>) => void} [fill] fields of an older version whose value is
+ *   not null but comes from the record itself (see {@link fillFirstReceivedAt})
  */
-function parseRecords(value, laterFields = []) {
+function parseRecords(value, laterFields = [], fill = null) {
   if (value === undefined) return [];
   if (!Array.isArray(value)) return null;
   const byId = new Map();
@@ -335,10 +337,22 @@ function parseRecords(value, laterFields = []) {
     if (!isPlainObject(record) || typeof record.id !== 'string' || record.id === '') return null;
     const copy = { ...record };
     for (const field of laterFields) if (!Object.hasOwn(copy, field)) copy[field] = null;
+    fill?.(copy);
     byId.delete(record.id); // keeps the order of the last occurrence
     byId.set(record.id, Object.freeze(copy));
   }
   return [...byId.values()];
+}
+
+/**
+ * Trips stored before `firstReceivedAt` existed take it from their `receivedAt` on load, so every
+ * stored record keeps carrying every field. On a trip never corrected that instant *is* the first
+ * arrival; on one already corrected it is the only arrival the record ever kept — and from this load
+ * on it stops moving, because {@link Store#upsert} never rewrites it (see saveTrip in server/api.js).
+ * @param {Record<string, unknown>} trip a copy, not yet frozen
+ */
+function fillFirstReceivedAt(trip) {
+  if (!Object.hasOwn(trip, 'firstReceivedAt')) trip.firstReceivedAt = trip.receivedAt ?? null;
 }
 
 /** One record per line: readable, diff-friendly and still compact. */

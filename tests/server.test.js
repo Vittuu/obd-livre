@@ -251,7 +251,7 @@ test('GET /health and HEAD /health answer without a token', async () => {
   const server = await start();
   const health = await server.api('/health', { token: null });
   assert.equal(health.status, 200);
-  assert.deepEqual(health.json, { ok: true, service: 'obd-livre-api', version: '1.2.0' });
+  assert.deepEqual(health.json, { ok: true, service: 'obd-livre-api', version: '1.3.0' });
   assert.equal(health.headers.get('content-type'), 'application/json; charset=utf-8');
   assert.equal(health.headers.get('cache-control'), 'no-store');
   const head = await server.api('/health', { method: 'HEAD', token: null });
@@ -440,9 +440,10 @@ test('POST /trips is idempotent by id: 201 for a new trip, 200 when the same id 
   const server = await start();
   const created = await server.api('/trips', { method: 'POST', body: TRIP });
   assert.equal(created.status, 201);
-  const { receivedAt, ...stored } = created.json;
+  const { receivedAt, firstReceivedAt, ...stored } = created.json;
   assert.deepEqual(stored, TRIP);
   assert.ok(Math.abs(Date.parse(receivedAt) - Date.now()) < 60_000);
+  assert.equal(firstReceivedAt, receivedAt, 'on a brand-new trip the two arrivals are the same instant');
 
   const resent = await server.api('/trips', { method: 'POST', body: TRIP });
   assert.equal(resent.status, 200, 'a retry after a network failure updates instead of duplicating');
@@ -460,7 +461,7 @@ test('POST /trips is idempotent by id: 201 for a new trip, 200 when the same id 
   });
   assert.equal(minimal.status, 201);
   assert.deepEqual(
-    { ...minimal.json, receivedAt: undefined },
+    { ...minimal.json, receivedAt: undefined, firstReceivedAt: undefined },
     {
       id: 'minima-1',
       startedAt: '2026-12-01T13:00:00.000Z',
@@ -483,6 +484,7 @@ test('POST /trips is idempotent by id: 201 for a new trip, 200 when the same id 
       odometerEndKm: null,
       vehicle: null,
       appVersion: null,
+      firstReceivedAt: undefined,
       receivedAt: undefined,
     },
   );
@@ -507,13 +509,18 @@ test('POST /trips is idempotent by id: 201 for a new trip, 200 when the same id 
 
 test('POST /trips merges like POST /fillups: only the fields sent change, null clears, defaults stay', async () => {
   const server = await start();
-  assert.equal((await server.api('/trips', { method: 'POST', body: TRIP })).status, 201);
+  const created = await server.api('/trips', { method: 'POST', body: TRIP });
+  assert.equal(created.status, 201);
 
   // The correction pattern docs/BOT.md teaches: resend the same id with only what changed.
   const fixed = await server.api('/trips', { method: 'POST', body: { id: TRIP.id, distanceKm: 19.5 } });
   assert.equal(fixed.status, 200);
-  assert.deepEqual({ ...fixed.json, receivedAt: undefined }, { ...TRIP, distanceKm: 19.5, receivedAt: undefined });
+  assert.deepEqual(
+    { ...fixed.json, receivedAt: undefined, firstReceivedAt: undefined },
+    { ...TRIP, distanceKm: 19.5, receivedAt: undefined, firstReceivedAt: undefined },
+  );
   assert.ok(Date.parse(fixed.json.receivedAt) >= Date.parse(TRIP.startedAt), 'receivedAt is always the moment of this version');
+  assert.equal(fixed.json.firstReceivedAt, created.json.firstReceivedAt, 'a correction never moves the first arrival');
 
   // null clears an optional field; the vehicle merges field by field, and an empty one becomes null.
   const cleared = await server.api('/trips', { method: 'POST', body: { id: TRIP.id, maxSpeedKmh: null, cost: null, vehicle: { vin: null } } });
@@ -1064,6 +1071,70 @@ test('GET /briefing answers in one call what the bot would ask in four', async (
     assert.equal(bad.status, 400, query);
     assert.equal(bad.json.error.code, 'validation_error');
   }
+});
+
+// Issue #7: the phone stayed offline for the whole window and, after it closed, the bot corrected an
+// old trip the way docs/BOT.md teaches (same id, one field). The correction rewrites that trip's
+// receivedAt; if that counted as a delivery, mayBeMissingTrips would turn false and the briefing
+// would promise that nothing of the window was left on the phone.
+test('GET /briefing: a correction after the window does not clear the warning of trips still on the phone', async () => {
+  const now = Date.now();
+  const daysAgo = (days) => new Date(now - days * DAY_MS).toISOString();
+  // Two trips the phone delivered when they ended, before the window. One of them was stored by a
+  // version that did not know firstReceivedAt: the server fills it from receivedAt on load.
+  const stored = (id, days, extra = {}) => ({
+    ...TRIP,
+    id,
+    startedAt: daysAgo(days),
+    endedAt: daysAgo(days),
+    distanceKm: 20,
+    receivedAt: daysAgo(days),
+    ...extra,
+  });
+  const dataDir = await makeDataDir();
+  await fsp.writeFile(
+    path.join(dataDir, 'db.json'),
+    JSON.stringify({
+      version: 1,
+      trips: [stored('viagem-nova', 3, { firstReceivedAt: daysAgo(3) }), stored('viagem-antiga', 5)],
+      fillups: [],
+    }),
+  );
+  const server = await start({ dataDir });
+
+  // The window is yesterday's route: no trip of its own, and nothing arrived after it closed.
+  const route = `from=${encodeURIComponent(daysAgo(2))}&to=${encodeURIComponent(daysAgo(1))}`;
+  const before = await server.api(`/briefing?${route}`);
+  assert.equal(before.status, 200);
+  assert.equal(before.json.dataCompleteness.mayBeMissingTrips, true);
+  assert.equal(before.json.dataCompleteness.lastTripReceivedAt, daysAgo(3));
+
+  // The bot corrects both old trips now, resending one field each. A client cannot forge the arrival
+  // either: firstReceivedAt in the body is an unknown field, and is ignored like any other.
+  for (const id of ['viagem-nova', 'viagem-antiga']) {
+    const fixed = await server.api('/trips', { method: 'POST', body: { id, distanceKm: 21, firstReceivedAt: new Date(now).toISOString() } });
+    assert.equal(fixed.status, 200, id);
+    assert.ok(Math.abs(Date.parse(fixed.json.receivedAt) - now) < 60_000, `${id}: receivedAt is this version`);
+  }
+  assert.equal((await server.api('/trips/viagem-nova')).json.firstReceivedAt, daysAgo(3));
+  assert.equal((await server.api('/trips/viagem-antiga')).json.firstReceivedAt, daysAgo(5), 'filled in from the receivedAt it had');
+
+  // Same answer as before the correction: the warning survives, and the sentence still talks about
+  // the phone's last delivery, not about the bot's last write.
+  const after = await server.api(`/briefing?${route}`);
+  assert.equal(after.json.dataCompleteness.mayBeMissingTrips, true, 'a write by the bot is not a delivery by the phone');
+  assert.equal(after.json.dataCompleteness.lastTripReceivedAt, daysAgo(3));
+  assert.equal(after.json.dataCompleteness.minutesSinceLastTripReceived, 3 * 24 * 60);
+  assert.match(after.json.dataCompleteness.text, /O celular enviou pela última vez há 3 dias\./);
+  assert.ok(after.json.warnings.includes(after.json.dataCompleteness.text), 'the bot still reads it in the warnings');
+
+  // And a trip that really arrives after the window still closes it, as it always did.
+  const late = await server.api('/trips', { method: 'POST', body: { ...TRIP, id: 'viagem-atrasada', startedAt: daysAgo(2), endedAt: daysAgo(2) } });
+  assert.equal(late.status, 201);
+  const synced = await server.api(`/briefing?${route}`);
+  assert.equal(synced.json.dataCompleteness.mayBeMissingTrips, false);
+  assert.match(synced.json.dataCompleteness.text, /nada dessa janela ficou para trás/);
+  await server.close();
 });
 
 test('GET /vehicle-settings derives the app settings from the fill-ups, with a version that only changes with them', async () => {
