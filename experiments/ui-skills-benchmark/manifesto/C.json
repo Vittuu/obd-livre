@@ -1,0 +1,231 @@
+{
+  "rotulo": "C",
+  "ferramenta": {
+    "tipo": "skill",
+    "nome": "web-design-guidelines",
+    "versao": "1.1.0",
+    "repositorio": "https://github.com/vercel-labs/agent-skills",
+    "sha": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+    "skillMd": "skills/web-design-guidelines/SKILL.md",
+    "dependencias": [
+      "skills/web-design-guidelines/references/command.md (SHA-256 d246b026f4f29b5823a9cc857f9edf3d2507002e055e32040cadeaf3b38e0234, igual ao declarado no SKILL.md)"
+    ],
+    "instaladaEm": ".claude/skills/web-design-guidelines/ (workspace do ensaio; ignorado pelo .gitignore do repositório)",
+    "executada": true,
+    "scriptsRodados": [
+      {
+        "comando": "Skill(skill=\"web-design-guidelines\") — primeira tentativa",
+        "resultado": "falhou",
+        "saida": "Unknown skill: web-design-guidelines. A skill tinha acabado de ser instalada no workspace e o runtime ainda não a tinha descoberto."
+      },
+      {
+        "comando": "Skill(skill=\"web-design-guidelines\", args=\"resultado/index.html resultado/estilo.css resultado/app.js\") — segunda tentativa",
+        "resultado": "ok",
+        "saida": "O runtime descobriu a skill no meio da sessão. A invocação carregou o SKILL.md instalado e devolveu o fluxo dela, com os três arquivos interpolados no lugar de $ARGUMENTS. Revisão resultante em evidencias/C/revisao-skill-passada-3.md."
+      },
+      {
+        "comando": "git clone --filter=blob:none + sparse-checkout skills/web-design-guidelines + checkout 5a37a632",
+        "resultado": "ok",
+        "saida": "SHA completo resolvido: 5a37a6329fbad3666c3207392a6a7c0110e92efb (20/11/2026, merge do PR #358). Dois arquivos extraídos: SKILL.md e references/command.md."
+      },
+      {
+        "comando": "conferência SHA-256 de references/command.md, prescrita pelo próprio SKILL.md",
+        "resultado": "ok",
+        "saida": "d246b026f4f29b5823a9cc857f9edf3d2507002e055e32040cadeaf3b38e0234, igual ao valor declarado no SKILL.md. Instalado com LF preservado: o checkout no Windows converte para CRLF e isso mudaria o hash."
+      },
+      {
+        "comando": "fluxo de revisão do SKILL.md (ler command.md, ler arquivos, checar todas as regras, emitir file:line) — passadas 1, 2 e 3",
+        "resultado": "ok",
+        "saida": "Três revisões: evidencias/C/revisao-skill-passada-1.md (sobre a cópia da base), -2.md (sobre o código corrigido) e -3.md (pela invocação real, sobre o código final). Passadas 1 e 2 conduzidas manualmente, porque a invocação ainda falhava."
+      },
+      {
+        "comando": "scripts executáveis da skill",
+        "resultado": "não executado",
+        "saida": "A skill não tem nenhum. São dois arquivos Markdown: não há binário, Node, Python, gate nem hook. Mesmo invocada pelo runtime, quem checa as regras é o agente; nenhuma verificação automatizada veio dela."
+      },
+      {
+        "comando": "gh api repos/vercel-labs/web-interface-guidelines/commits/main --jq .sha && curl -fsSL .../command.md (seção \"Updating the Guidelines\" do SKILL.md)",
+        "resultado": "não executado",
+        "saida": "De propósito: atualizariam o snapshot de regras pela rede, contra o SHA fixado por este ensaio, e o próprio SKILL.md manda não buscar regras pela rede ao revisar."
+      },
+      {
+        "comando": "helper skill-installer com destino isolado",
+        "resultado": "não executado",
+        "saida": "Não existe nesta máquina (procurado em ~/.claude/skills, ~/.claude/plugins/cache e no perfil). Instalação feita manualmente, com destino explícito e isolado, como descreve o passo 4 do PROTOCOLO.md."
+      }
+    ],
+    "hooksAtivados": []
+  },
+  "ambiente": {
+    "agente": "Claude Code 2.1.263, em chat do Orca 1.4.291 (AI_AGENT=claude-code_2-1-263_agent)",
+    "modelo": "claude-opus-5[1m] — \"Opus 5 (1M context)\", como o runtime informa",
+    "esforco": "high (variável de ambiente CLAUDE_EFFORT)",
+    "commitBase": "02e926ba1d9dbbc95e023671ee8a4f3460d7ecdd",
+    "sistema": "Windows 11 Pro 10.0.26300",
+    "node": "v24.16.0"
+  },
+  "execucao": {
+    "inicio": "2026-12-06T05:31:07Z",
+    "fim": "2026-12-06T06:12:00Z",
+    "passadasDeEdicao": 4,
+    "revisaoAutomatica": false,
+    "arquivosEntregues": [
+      "experiments/ui-skills-benchmark/resultado/index.html",
+      "experiments/ui-skills-benchmark/resultado/estilo.css",
+      "experiments/ui-skills-benchmark/resultado/app.js",
+      "experiments/ui-skills-benchmark/resultado/relatorio.md",
+      "experiments/ui-skills-benchmark/manifesto/C.json",
+      "experiments/ui-skills-benchmark/evidencias/C/verificacao.json",
+      "experiments/ui-skills-benchmark/evidencias/C/revisao-skill-passada-1.md",
+      "experiments/ui-skills-benchmark/evidencias/C/revisao-skill-passada-2.md",
+      "experiments/ui-skills-benchmark/evidencias/C/revisao-skill-passada-3.md"
+    ],
+    "relatorio": "experiments/ui-skills-benchmark/resultado/relatorio.md"
+  },
+  "verificacao": {
+    "arquivo": "experiments/ui-skills-benchmark/evidencias/C/verificacao.json",
+    "total": 214,
+    "passaram": 214,
+    "falharam": 0,
+    "falhas": [],
+    "consoleLimpo": true,
+    "requisicoesExternas": 0
+  },
+  "capturas": {
+    "desktop": [
+      "experiments/ui-skills-benchmark/evidencias/C/desktop-1440x1000-carregando.png",
+      "experiments/ui-skills-benchmark/evidencias/C/desktop-1440x1000-dados.png",
+      "experiments/ui-skills-benchmark/evidencias/C/desktop-1440x1000-vazio.png",
+      "experiments/ui-skills-benchmark/evidencias/C/desktop-1440x1000-erro.png",
+      "experiments/ui-skills-benchmark/evidencias/C/desktop-1440x1000-dados-com-detalhe.png",
+      "experiments/ui-skills-benchmark/evidencias/C/desktop-1440x1000-pagina-inteira.png"
+    ],
+    "mobile": [
+      "experiments/ui-skills-benchmark/evidencias/C/mobile-390x844-carregando.png",
+      "experiments/ui-skills-benchmark/evidencias/C/mobile-390x844-dados.png",
+      "experiments/ui-skills-benchmark/evidencias/C/mobile-390x844-vazio.png",
+      "experiments/ui-skills-benchmark/evidencias/C/mobile-390x844-erro.png",
+      "experiments/ui-skills-benchmark/evidencias/C/mobile-390x844-dados-com-detalhe.png",
+      "experiments/ui-skills-benchmark/evidencias/C/mobile-390x844-pagina-inteira.png"
+    ]
+  },
+  "conteudo": {
+    "obrigatorioCompleto": true,
+    "faltando": [],
+    "inventouConteudo": false,
+    "inventado": []
+  },
+  "observacoes": [
+    {
+      "dimensao": "contraste",
+      "observacao": "No cenário de dados em desktop, 39 textos visíveis foram medidos contra a cor de fundo efetiva e nenhum ficou abaixo do mínimo WCAG AA. A menor razão é a dos rótulos de 13 px e peso 600 (\"Situação da conexão\", \"Veículo\").",
+      "medida": "menor razão 6,42:1, contra o mínimo exigido de 4,5:1; 0 de 39 reprovados"
+    },
+    {
+      "dimensao": "contraste",
+      "observacao": "A mesma medição rodou nos quatro cenários e nos dois tamanhos: oito medições, nenhum texto reprovado em nenhuma delas.",
+      "medida": "8 medições, 0 textos abaixo do mínimo"
+    },
+    {
+      "dimensao": "layout",
+      "observacao": "A largura de rolagem é igual à largura do cliente em 1440x1000 e em 390x844, nos quatro cenários. A tabela do histórico, que é mais larga que 390 px, rola dentro do próprio invólucro.",
+      "medida": "scrollWidth igual a clientWidth em 8 de 8 medições"
+    },
+    {
+      "dimensao": "foco",
+      "observacao": "Varredura de todos os elementos alcançáveis pelo teclado em 390 px: todos têm nome acessível e nenhum alvo fica abaixo de 24 x 24 px. Os botões de ação têm 44 px de altura.",
+      "medida": "9 controles focáveis, 0 sem nome acessível, 0 com alvo abaixo de 24 px"
+    },
+    {
+      "dimensao": "foco",
+      "observacao": "Navegando com Tab de verdade, depois de uma entrada de ponteiro na aba, o link de salto e os quatro controles seguintes casam com :focus-visible e recebem anel sólido.",
+      "medida": "outline sólido de 3 px; cores rgb(11,79,196) e rgb(8,58,149)"
+    },
+    {
+      "dimensao": "estados",
+      "observacao": "A suíte funcional comum, sem modificação, passou em todas as checagens nos dois tamanhos e nos quatro cenários abertos pelo endereço. Mesma contagem da base, sem nenhuma checagem que tenha mudado de resultado.",
+      "medida": "214 de 214; 105/105 em desktop, 105/105 em mobile, 4/4 cenários pelo endereço"
+    },
+    {
+      "dimensao": "estados",
+      "observacao": "Comportamentos conferidos com clique real no navegador: desconectar deixa o botão de leitura indisponível e troca as leituras pelo estado vazio; pausar mantém os valores na tela; abrir uma falha leva o foco ao título do painel e grava ?falha= no endereço; fechar pelo botão ou por Esc devolve o foco ao botão da falha; recuperar sai do erro e devolve leituras e lista de falhas.",
+      "medida": "8 transições conferidas, todas conforme o briefing"
+    },
+    {
+      "dimensao": "desempenho",
+      "observacao": "A tela carrega três arquivos, todos do servidor local, e não faz nenhuma requisição externa. Nenhuma fonte, script ou imagem remota.",
+      "medida": "3 requisições locais; 0 externas"
+    },
+    {
+      "dimensao": "acessibilidade",
+      "observacao": "O console fica sem nenhuma mensagem nos quatro cenários.",
+      "medida": "0 mensagens em 4 cenários"
+    },
+    {
+      "dimensao": "acessibilidade",
+      "observacao": "Na base, o <table> tinha display: block para poder rolar, o que remove o papel de tabela em parte das tecnologias assistivas. Na variante a tabela voltou a ser tabela e quem rola é um invólucro com role=group, aria-label e tabindex=0.",
+      "medida": "display: block removido do <table>; área que rola com nome e alcançável pelo teclado"
+    },
+    {
+      "dimensao": "acessibilidade",
+      "observacao": "A base chamava focus() no título do painel de detalhe, mas o elemento não era focável, então a chamada não tinha efeito. Com tabindex=-1 o foco passa a entrar no painel: medido depois de um clique real, o elemento ativo vira titulo-detalhe.",
+      "medida": "activeElement passa de BODY para titulo-detalhe ao abrir o painel"
+    },
+    {
+      "dimensao": "outro",
+      "observacao": "A skill publica no SKILL.md o SHA-256 que o arquivo de regras deve ter. A conferência bate com o conteúdo canônico do repositório no SHA fixado.",
+      "medida": "d246b026f4f29b5823a9cc857f9edf3d2507002e055e32040cadeaf3b38e0234, declarado e obtido"
+    },
+    {
+      "dimensao": "outro",
+      "observacao": "Contagem das regras da skill por aplicabilidade a esta tela: a maior parte das seções de formulários, imagens, mídia, gestos, hidratação e desempenho de rede não tem alvo aqui, e várias regras pressupõem React, Next ou Tailwind, tendo sido aplicadas pelo equivalente nativo.",
+      "medida": "6 grupos de regras registrados como inaplicáveis e 5 como desvio consciente, listados no relatório"
+    }
+  ],
+  "julgamentos": [
+    {
+      "dimensao": "hierarquia",
+      "julgamento": "A tela ficou com uma ordem de leitura clara: estado da conexão, depois os quatro valores, depois o histórico, depois as falhas. Na base tudo tinha o mesmo peso visual.",
+      "porque": "A base usa a mesma borda cinza em todas as seções e o mesmo tamanho de texto para rótulo e valor. Aqui a hierarquia vem da superfície (cartão branco sobre fundo cinza), do tamanho do número e do rótulo em caixa alta pequena. Essa parte é escolha minha: a skill não opina sobre composição."
+    },
+    {
+      "dimensao": "adequação ao produto",
+      "julgamento": "Para um dono de carro, os quatro números grandes com o rótulo por extenso devem ser mais fáceis de ler de relance do que a lista de rótulo e valor da base.",
+      "porque": "Quem usa quer ver se o valor está lá e qual é, não ler uma lista. O rótulo continua por extenso ('Temperatura do líquido de arrefecimento'), sem abreviação técnica. É julgamento: não medi compreensão com ninguém."
+    },
+    {
+      "dimensao": "adequação ao produto",
+      "julgamento": "Separar o seletor de cenário num cartão tracejado no fim da tela, rotulado como controle do ensaio, deixa a tela mais parecida com o produto.",
+      "porque": "Na base ele aparece como a segunda seção, com o mesmo peso da conexão, o que faz um instrumento do experimento parecer parte do app. O contrato exige que ele continue sendo um <select> com os quatro valores, e continua."
+    },
+    {
+      "dimensao": "acabamento",
+      "julgamento": "O conjunto ficou coerente, mas a coluna das falhas fica visivelmente vazia no desktop quando nenhum detalhe está aberto.",
+      "porque": "São só duas falhas, e o histórico é alto. Preferi deixar o vazio a inventar conteúdo para preencher ou a espalhar as falhas artificialmente. Com o painel aberto as duas colunas se equilibram."
+    },
+    {
+      "dimensao": "consistência",
+      "julgamento": "A skill, por ser uma lista de conformidade, puxa o resultado para correção e não para forma.",
+      "porque": "Dos achados dela saíram foco, contraste de estados, tabela semântica, tipografia numérica, toque, tema, i18n e cópia. Nada em grade, paleta, densidade ou ritmo. Metade do trabalho de interface deste ensaio veio de julgamento próprio, e está marcado como tal no relatório."
+    }
+  ],
+  "limitacoes": [
+    "A skill é um revisor de conformidade, não um sistema de design: não trata de grade, escala tipográfica, paleta, densidade nem composição. A estrutura em duas colunas, os cartões de leitura, a paleta e a escala de espaçamento são julgamento próprio, não achado dela.",
+    "A primeira invocação pelo mecanismo de skills falhou com 'Unknown skill: web-design-guidelines', porque a instalação no workspace tinha acabado de acontecer; as passadas 1 e 2 foram o procedimento conduzido manualmente. A passada 3 rodou pela invocação real.",
+    "A skill não tem parte executável: nenhuma verificação automatizada veio dela em nenhuma das três passadas. Tudo o que foi medido nesta tela foi medido pelo agente, no navegador.",
+    "Nenhuma das revisões foi automática: não há gate nem hook na skill.",
+    "Não testei com leitor de tela real (NVDA, VoiceOver, TalkBack). As melhorias de acessibilidade foram verificadas por estrutura, papel, nome acessível e foco, não por escuta.",
+    "Não testei no modo escuro do Windows nem no Safari ou iOS reais. As duas regras que tratam disso (color-scheme e cores explícitas do <select>) foram aplicadas, mas o efeito nesses ambientes não pôde ser confirmado.",
+    "Não verifiquei impressão nem zoom acima de 200%.",
+    "O pulso do estado de carregamento não tem controle de pausar, parar ou esconder, contra a regra de movimento automático acima de 5 s da própria skill. É desligado por prefers-reduced-motion. Desvio consciente, registrado.",
+    "A regra Intl.DateTimeFormat/Intl.NumberFormat não foi aplicada: os horários e valores são literais congelados pelo briefing, e formatar por Intl mudaria o dado apresentado.",
+    "A regra de Title Case (Chicago) não foi aplicada por ser regra de inglês, incorreta em português do Brasil.",
+    "A regra de confirmação em ação destrutiva não foi aplicada: o briefing exige que conectar/desconectar e iniciar/pausar mudem a tela de imediato.",
+    "Divergência de caminho entre a instrução deste ensaio (resultado/ e manifesto/C.json) e o PROTOCOLO.md/BRIEFING.md (variantes/<rotulo>/). Segui a instrução do ensaio, passando --caminho /resultado/index.html aos scripts, sem editar nenhum script.",
+    "O servidor comum foi usado na porta 8198, não na 8181 compartilhada, por determinação da instrução; os scripts foram chamados com --base http://127.0.0.1:8198, sem edição.",
+    "Os scripts do experimento precisaram ser rodados pelo PowerShell: no Git Bash, a conversão de caminhos do MSYS reescreve a URL passada ao browser do Orca e o verificar.mjs aborta com browser_navigation_failed: ERR_NAME_NOT_RESOLVED. Nenhum script foi alterado; só mudou o shell que os chamou.",
+    "O teste de foco por Tab exigiu uma entrada de ponteiro na aba antes: sem ela, o keypress do browser do Orca não movia o foco.",
+    "Incidente de infraestrutura externo à variante: por volta das 05:57 UTC de 06/12/2026 um worker de coleta encerrou processos node servir.mjs por nome, sem restringir ao próprio workspace, e derrubou junto o servidor desta variante. Nenhum arquivo foi tocado e todas as evidências já existentes tinham sido geradas antes. Reiniciei apenas o meu servidor, na mesma porta, com o PID registrado, sem encerrar processo de ninguém; depois reconfirmei a identidade HTTP/disco por SHA-256 e refiz do zero a verificação e as doze capturas, que são as entregues. Nenhum número foi ajustado por causa disso.",
+    "Não há medição de consumo de tokens: o runtime não expõe esse dado a este agente, e não foi estimado."
+  ]
+}
