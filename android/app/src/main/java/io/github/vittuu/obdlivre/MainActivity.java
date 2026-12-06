@@ -31,10 +31,15 @@ import java.util.Map;
 /**
  * Hosts the OBD Livre web app (bundled in assets/www) in a WebView and exposes the native bridges:
  * AndroidBluetooth (Bluetooth Classic SPP to the ELM327), AndroidFiles (save/share exports),
- * AndroidApp (keep screen on, app settings) and AndroidNet (optional API sync). Everything runs
- * offline: the pages are served from the APK through a virtual https origin, so ES modules,
- * IndexedDB and localStorage work normally. File inputs (importing a session JSON) open the
- * system file picker.
+ * AndroidApp (keep screen on, app settings), AndroidNet (optional API sync) and AndroidBackground
+ * (recording with the screen off). Everything runs offline: the pages are served from the APK
+ * through a virtual https origin, so ES modules, IndexedDB and localStorage work normally. File
+ * inputs (importing a session JSON) open the system file picker.
+ *
+ * The page is told when the app goes to the background and comes back through
+ * window.__obdNative("app-state", {visible}): while a drive is being recorded the WebView keeps
+ * counting as visible to the engine (see BackgroundWebView), so the page's own visibilitychange
+ * never fires and this is what it goes by to save the drive in progress.
  */
 public class MainActivity extends Activity {
     static final String TAG = "OBDLivre";
@@ -42,12 +47,14 @@ public class MainActivity extends Activity {
     static final String START_URL = "https://" + HOST + "/www/index.html";
     static final int REQ_BLUETOOTH = 41;
     static final int REQ_FILE = 42;
+    static final int REQ_NOTIFICATIONS = 43;
     /** Types offered by the file picker: session JSON, whatever type the file manager reports. */
     private static final String[] IMPORT_MIME_TYPES = {"application/json", "text/plain", "application/octet-stream"};
 
-    private WebView web;
+    private BackgroundWebView web;
     private BluetoothBridge bluetooth;
     private NetBridge net;
+    private BackgroundBridge background;
     /** The page's pending file chooser; must be answered exactly once (null = cancelled). */
     private ValueCallback<Uri[]> fileCallback;
 
@@ -57,7 +64,7 @@ public class MainActivity extends Activity {
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(0xFF0B1220);
-        web = new WebView(this);
+        web = new BackgroundWebView(this);
         web.setBackgroundColor(0xFF0B1220);
         root.addView(web, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -82,6 +89,10 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new AppBridge(this), "AndroidApp");
         net = new NetBridge(web);
         web.addJavascriptInterface(net, "AndroidNet");
+        background = new BackgroundBridge(this, web);
+        web.addJavascriptInterface(background, "AndroidBackground");
+        // The page only counts as visible while the service really is holding the process.
+        RecordingService.setListener(this::setPageAlwaysVisible);
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -122,6 +133,11 @@ public class MainActivity extends Activity {
         if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) {
             web.loadUrl(START_URL);
         }
+    }
+
+    /** Main thread: hold the page visible to the engine while a drive is recorded (see onStop). */
+    void setPageAlwaysVisible(boolean on) {
+        if (web != null) web.setKeepPageVisible(on);
     }
 
     /** Edge-to-edge (Android 15+): keep the page clear of the status/navigation bars and keyboard. */
@@ -250,6 +266,31 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQ_BLUETOOTH && bluetooth != null) bluetooth.onPermissionResult(grantResults);
+        if (requestCode == REQ_NOTIFICATIONS && background != null) background.onPermissionResult(grantResults);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        tellPage(true);
+    }
+
+    @Override
+    protected void onStop() {
+        // The page may still count as visible (a drive being recorded): this is its only cue to
+        // save the drive in progress before Android gets the chance to kill the app.
+        tellPage(false);
+        super.onStop();
+    }
+
+    private void tellPage(boolean visible) {
+        if (web == null) return;
+        try {
+            web.evaluateJavascript("window.__obdNative&&window.__obdNative('app-state',{visible:"
+                    + visible + "})", null);
+        } catch (Exception ignored) {
+            // the page is gone
+        }
     }
 
     @Override
@@ -263,6 +304,9 @@ public class MainActivity extends Activity {
         completeFileChooser(null);
         if (bluetooth != null) bluetooth.shutdown();
         if (net != null) net.shutdown();
+        // Nothing left to read with: the service and its wake lock must not outlive the page.
+        RecordingService.setListener(null);
+        if (background != null) background.shutdown();
         if (web != null) {
             web.destroy();
             web = null;

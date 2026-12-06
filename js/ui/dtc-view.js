@@ -171,6 +171,7 @@ export function createDtcView(app) {
         el('p', { text: 'Isso apaga os códigos confirmados e pendentes e o quadro congelado, e zera os monitores de prontidão.' }),
         el('ul', { class: 'checklist' },
           el('li', { text: 'A luz de injeção apaga, mas volta se o defeito continuar.' }),
+          el('li', { text: 'O contador de km do carro desde a última limpeza volta a zero: se você está medindo o consumo deste tanque, o km/L dele pode ser perdido.' }),
           el('li', { text: 'Os monitores levam alguns dias de uso para ficarem prontos de novo: não apague antes de uma inspeção veicular.' }),
           el('li', { text: 'Anote ou copie o relatório antes: o quadro congelado será perdido.' }),
           el('li', { text: 'Faça com a ignição ligada e o motor desligado (algumas centrais recusam com o motor funcionando).' }))),
