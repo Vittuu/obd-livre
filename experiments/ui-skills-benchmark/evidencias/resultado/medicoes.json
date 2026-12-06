@@ -1,0 +1,332 @@
+﻿
+===== desktop 1440x1000 =====
+{
+  "largura": 1440,
+  "scrollWidth": 1440,
+  "rolaHorizontal": false,
+  "historicoRolaDentro": false,
+  "historicoTemRotulo": "Tabela do histórico desta leitura, rola na horizontal",
+  "focaveis": 7,
+  "focaveisSemNome": 0,
+  "alvosMenoresQue44": [
+    "a 39px"
+  ],
+  "anelDeFoco": {
+    "outlineWidth": "2.4px",
+    "outlineStyle": "solid",
+    "outlineColor": "rgb(16, 21, 28)",
+    "outlineOffset": "1.6px"
+  },
+  "textos": [
+    {
+      "rotulo": "corpo",
+      "seletor": "body",
+      "tamanhoFonte": "16px",
+      "peso": "400",
+      "cor": "rgb(16, 21, 28)",
+      "contraste": 16.92
+    },
+    {
+      "rotulo": "h1",
+      "seletor": "h1",
+      "tamanhoFonte": "30px",
+      "peso": "650",
+      "cor": "rgb(16, 21, 28)",
+      "contraste": 16.92
+    },
+    {
+      "rotulo": "aviso de demonstração",
+      "seletor": "[data-testid=\"aviso-demo\"] .aviso-texto",
+      "tamanhoFonte": "15px",
+      "peso": "400",
+      "cor": "rgb(28, 63, 120)",
+      "contraste": 9.11
+    },
+    {
+      "rotulo": "rótulo de medida",
+      "seletor": ".medida-rotulo",
+      "tamanhoFonte": "13px",
+      "peso": "600",
+      "cor": "rgb(69, 80, 92)",
+      "contraste": 8.22
+    },
+    {
+      "rotulo": "número da medida",
+      "seletor": "[data-testid=\"valor-rpm\"]",
+      "tamanhoFonte": "32px",
+      "peso": "650",
+      "cor": "rgb(16, 21, 28)",
+      "contraste": 18.32
+    },
+    {
+      "rotulo": "unidade da medida",
+      "seletor": ".medida-unidade",
+      "tamanhoFonte": "14px",
+      "peso": "600",
+      "cor": "rgb(90, 102, 115)",
+      "contraste": 5.86
+    },
+    {
+      "rotulo": "rótulo de situação",
+      "seletor": ".selo-rotulo",
+      "tamanhoFonte": "12px",
+      "peso": "600",
+      "cor": "rgb(90, 102, 115)",
+      "contraste": 5.86
+    },
+    {
+      "rotulo": "valor de situação",
+      "seletor": "[data-testid=\"status-conexao\"]",
+      "tamanhoFonte": "17px",
+      "peso": "650",
+      "cor": "rgb(16, 21, 28)",
+      "contraste": 18.32
+    },
+    {
+      "rotulo": "cabeçalho da tabela",
+      "seletor": "thead th",
+      "tamanhoFonte": "12px",
+      "peso": "650",
+      "cor": "rgb(69, 80, 92)",
+      "contraste": 7.26
+    },
+    {
+      "rotulo": "célula da tabela",
+      "seletor": "tbody td",
+      "tamanhoFonte": "15px",
+      "peso": "400",
+      "cor": "rgb(69, 80, 92)",
+      "contraste": 8.22
+    },
+    {
+      "rotulo": "hora da tabela",
+      "seletor": "tbody th",
+      "tamanhoFonte": "15px",
+      "peso": "600",
+      "cor": "rgb(16, 21, 28)",
+      "contraste": 18.32
+    },
+    {
+      "rotulo": "legenda do histórico",
+      "seletor": ".historico-legenda",
+      "tamanhoFonte": "14px",
+      "peso": "400",
+      "cor": "rgb(69, 80, 92)",
+      "contraste": 8.22
+    },
+    {
+      "rotulo": "título da falha",
+      "seletor": ".falha-titulo",
+      "tamanhoFonte": "15px",
+      "peso": "400",
+      "cor": "rgb(69, 80, 92)",
+      "contraste": 8.22
+    },
+    {
+      "rotulo": "código da falha",
+      "seletor": ".falha-codigo",
+      "tamanhoFonte": "14px",
+      "peso": "650",
+      "cor": "rgb(28, 63, 120)",
+      "contraste": 9.11
+    },
+    {
+      "rotulo": "situação confirmada",
+      "seletor": ".falha-situacao--confirmada",
+      "tamanhoFonte": "12px",
+      "peso": "650",
+      "cor": "rgb(255, 255, 255)",
+      "contraste": 8.22
+    },
+    {
+      "rotulo": "situação pendente",
+      "seletor": ".falha-situacao--pendente",
+      "tamanhoFonte": "12px",
+      "peso": "650",
+      "cor": "rgb(69, 80, 92)",
+      "contraste": 8.22
+    },
+    {
+      "rotulo": "nota do cenário",
+      "seletor": ".nota",
+      "tamanhoFonte": "13px",
+      "peso": "400",
+      "cor": "rgb(69, 80, 92)",
+      "contraste": 7.59
+    },
+    {
+      "rotulo": "rodapé",
+      "seletor": ".rodape p",
+      "tamanhoFonte": "13px",
+      "peso": "400",
+      "cor": "rgb(69, 80, 92)",
+      "contraste": 7.59
+    }
+  ]
+}
+
+===== mobile 390x844 =====
+{
+  "largura": 390,
+  "scrollWidth": 390,
+  "rolaHorizontal": false,
+  "historicoRolaDentro": true,
+  "historicoTemRotulo": "Tabela do histórico desta leitura, rola na horizontal",
+  "focaveis": 7,
+  "focaveisSemNome": 0,
+  "alvosMenoresQue44": [
+    "a 39px"
+  ],
+  "anelDeFoco": {
+    "outlineWidth": "2.4px",
+    "outlineStyle": "solid",
+    "outlineColor": "rgb(16, 21, 28)",
+    "outlineOffset": "1.6px"
+  },
+  "textos": [
+    {
+      "rotulo": "corpo",
+      "seletor": "body",
+      "tamanhoFonte": "16px",
+      "peso": "400",
+      "cor": "rgb(16, 21, 28)",
+      "contraste": 16.92
+    },
+    {
+      "rotulo": "h1",
+      "seletor": "h1",
+      "tamanhoFonte": "26px",
+      "peso": "650",
+      "cor": "rgb(16, 21, 28)",
+      "contraste": 16.92
+    },
+    {
+      "rotulo": "aviso de demonstração",
+      "seletor": "[data-testid=\"aviso-demo\"] .aviso-texto",
+      "tamanhoFonte": "15px",
+      "peso": "400",
+      "cor": "rgb(28, 63, 120)",
+      "contraste": 9.11
+    },
+    {
+      "rotulo": "rótulo de medida",
+      "seletor": ".medida-rotulo",
+      "tamanhoFonte": "13px",
+      "peso": "600",
+      "cor": "rgb(69, 80, 92)",
+      "contraste": 8.22
+    },
+    {
+      "rotulo": "número da medida",
+      "seletor": "[data-testid=\"valor-rpm\"]",
+      "tamanhoFonte": "32px",
+      "peso": "650",
+      "cor": "rgb(16, 21, 28)",
+      "contraste": 18.32
+    },
+    {
+      "rotulo": "unidade da medida",
+      "seletor": ".medida-unidade",
+      "tamanhoFonte": "14px",
+      "peso": "600",
+      "cor": "rgb(90, 102, 115)",
+      "contraste": 5.86
+    },
+    {
+      "rotulo": "rótulo de situação",
+      "seletor": ".selo-rotulo",
+      "tamanhoFonte": "12px",
+      "peso": "600",
+      "cor": "rgb(90, 102, 115)",
+      "contraste": 5.86
+    },
+    {
+      "rotulo": "valor de situação",
+      "seletor": "[data-testid=\"status-conexao\"]",
+      "tamanhoFonte": "17px",
+      "peso": "650",
+      "cor": "rgb(16, 21, 28)",
+      "contraste": 18.32
+    },
+    {
+      "rotulo": "cabeçalho da tabela",
+      "seletor": "thead th",
+      "tamanhoFonte": "12px",
+      "peso": "650",
+      "cor": "rgb(69, 80, 92)",
+      "contraste": 7.26
+    },
+    {
+      "rotulo": "célula da tabela",
+      "seletor": "tbody td",
+      "tamanhoFonte": "15px",
+      "peso": "400",
+      "cor": "rgb(69, 80, 92)",
+      "contraste": 8.22
+    },
+    {
+      "rotulo": "hora da tabela",
+      "seletor": "tbody th",
+      "tamanhoFonte": "15px",
+      "peso": "600",
+      "cor": "rgb(16, 21, 28)",
+      "contraste": 18.32
+    },
+    {
+      "rotulo": "legenda do histórico",
+      "seletor": ".historico-legenda",
+      "tamanhoFonte": "14px",
+      "peso": "400",
+      "cor": "rgb(69, 80, 92)",
+      "contraste": 8.22
+    },
+    {
+      "rotulo": "título da falha",
+      "seletor": ".falha-titulo",
+      "tamanhoFonte": "15px",
+      "peso": "400",
+      "cor": "rgb(69, 80, 92)",
+      "contraste": 8.22
+    },
+    {
+      "rotulo": "código da falha",
+      "seletor": ".falha-codigo",
+      "tamanhoFonte": "14px",
+      "peso": "650",
+      "cor": "rgb(28, 63, 120)",
+      "contraste": 9.11
+    },
+    {
+      "rotulo": "situação confirmada",
+      "seletor": ".falha-situacao--confirmada",
+      "tamanhoFonte": "12px",
+      "peso": "650",
+      "cor": "rgb(255, 255, 255)",
+      "contraste": 8.22
+    },
+    {
+      "rotulo": "situação pendente",
+      "seletor": ".falha-situacao--pendente",
+      "tamanhoFonte": "12px",
+      "peso": "650",
+      "cor": "rgb(69, 80, 92)",
+      "contraste": 8.22
+    },
+    {
+      "rotulo": "nota do cenário",
+      "seletor": ".nota",
+      "tamanhoFonte": "13px",
+      "peso": "400",
+      "cor": "rgb(69, 80, 92)",
+      "contraste": 7.59
+    },
+    {
+      "rotulo": "rodapé",
+      "seletor": ".rodape p",
+      "tamanhoFonte": "13px",
+      "peso": "400",
+      "cor": "rgb(69, 80, 92)",
+      "contraste": 7.59
+    }
+  ]
+}

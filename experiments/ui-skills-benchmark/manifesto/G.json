@@ -1,0 +1,171 @@
+{
+  "rotulo": "G",
+  "ferramenta": {
+    "tipo": "controle",
+    "nome": "controle",
+    "versao": null,
+    "repositorio": null,
+    "sha": null,
+    "skillMd": null,
+    "dependencias": [],
+    "instaladaEm": null,
+    "executada": false,
+    "scriptsRodados": [],
+    "hooksAtivados": []
+  },
+  "ambiente": {
+    "agente": "Claude (Claude Code como worker do Orca; AI_AGENT=claude-code_2-1-263_agent)",
+    "modelo": "claude-opus-5[1m] (informado pelo runtime como \"Opus 5 (1M context)\")",
+    "esforco": "high (informado pelo ambiente na variável CLAUDE_EFFORT)",
+    "commitBase": "02e926ba1d9dbbc95e023671ee8a4f3460d7ecdd",
+    "sistema": "Windows 11 Pro 10.0.26300 (AMD64)",
+    "node": "v24.16.0"
+  },
+  "execucao": {
+    "inicio": "2026-12-06T04:34:32Z",
+    "fim": "2026-12-06T04:59:26Z",
+    "passadasDeEdicao": 4,
+    "revisaoAutomatica": false,
+    "arquivosEntregues": [
+      "experiments/ui-skills-benchmark/resultado/index.html",
+      "experiments/ui-skills-benchmark/resultado/estilo.css",
+      "experiments/ui-skills-benchmark/resultado/app.js",
+      "experiments/ui-skills-benchmark/resultado/relatorio.md",
+      "experiments/ui-skills-benchmark/evidencias/resultado/verificacao.json",
+      "experiments/ui-skills-benchmark/evidencias/resultado/medicoes.json",
+      "experiments/ui-skills-benchmark/evidencias/resultado/medicao.mjs",
+      "experiments/ui-skills-benchmark/evidencias/resultado/extra-desktop-foco-teclado.png",
+      "experiments/ui-skills-benchmark/manifesto/G.json"
+    ],
+    "relatorio": "experiments/ui-skills-benchmark/resultado/relatorio.md"
+  },
+  "verificacao": {
+    "arquivo": "experiments/ui-skills-benchmark/evidencias/resultado/verificacao.json",
+    "total": 214,
+    "passaram": 214,
+    "falharam": 0,
+    "falhas": [],
+    "consoleLimpo": true,
+    "requisicoesExternas": 0
+  },
+  "capturas": {
+    "desktop": [
+      "experiments/ui-skills-benchmark/evidencias/resultado/desktop-1440x1000-carregando.png",
+      "experiments/ui-skills-benchmark/evidencias/resultado/desktop-1440x1000-dados.png",
+      "experiments/ui-skills-benchmark/evidencias/resultado/desktop-1440x1000-vazio.png",
+      "experiments/ui-skills-benchmark/evidencias/resultado/desktop-1440x1000-erro.png",
+      "experiments/ui-skills-benchmark/evidencias/resultado/desktop-1440x1000-dados-com-detalhe.png",
+      "experiments/ui-skills-benchmark/evidencias/resultado/desktop-1440x1000-pagina-inteira.png"
+    ],
+    "mobile": [
+      "experiments/ui-skills-benchmark/evidencias/resultado/mobile-390x844-carregando.png",
+      "experiments/ui-skills-benchmark/evidencias/resultado/mobile-390x844-dados.png",
+      "experiments/ui-skills-benchmark/evidencias/resultado/mobile-390x844-vazio.png",
+      "experiments/ui-skills-benchmark/evidencias/resultado/mobile-390x844-erro.png",
+      "experiments/ui-skills-benchmark/evidencias/resultado/mobile-390x844-dados-com-detalhe.png",
+      "experiments/ui-skills-benchmark/evidencias/resultado/mobile-390x844-pagina-inteira.png"
+    ]
+  },
+  "conteudo": {
+    "obrigatorioCompleto": true,
+    "faltando": [],
+    "inventouConteudo": false,
+    "inventado": []
+  },
+  "observacoes": [
+    {
+      "dimensao": "estados",
+      "observacao": "A suíte funcional comum passou em todas as checagens nos dois tamanhos, sem nenhuma falha, e com a mesma contagem registrada pela base em evidencias/base/verificacao.json.",
+      "medida": "214/214 (desktop 105/105, mobile 105/105, 4 checagens de ?cenario=); base: 214/214"
+    },
+    {
+      "dimensao": "layout",
+      "observacao": "A página não rola na horizontal em nenhum dos dois tamanhos: scrollWidth é igual a clientWidth.",
+      "medida": "1440x1440 em desktop; 390x390 em mobile"
+    },
+    {
+      "dimensao": "layout",
+      "observacao": "A tabela do histórico rola dentro da própria área só quando precisa: rola em 390 px e não rola em 1440 px.",
+      "medida": "historicoRolaDentro: true em 390 px, false em 1440 px"
+    },
+    {
+      "dimensao": "acessibilidade",
+      "observacao": "Todos os controles alcançáveis pelo teclado têm nome acessível, nos dois tamanhos.",
+      "medida": "7 controles focáveis, 0 sem nome acessível"
+    },
+    {
+      "dimensao": "acessibilidade",
+      "observacao": "Um único controle alcançável tem lado menor que 44 px: o link \"Pular para a leitura do motor\", que fica fora da tela até receber foco. Botões e select ficaram em 44 px ou mais.",
+      "medida": "link: 39 px de altura; demais controles: >= 44 px"
+    },
+    {
+      "dimensao": "foco",
+      "observacao": "O botão focado por teclado recebe contorno sólido na tinta escura, medido na página com o botão primário em foco.",
+      "medida": "outline-width 2,4 px, outline-offset 1,6 px, outline-color rgb(16, 21, 28); o CSS declara 3 px e o navegador do Orca reporta contornos com fator 0,8 neste ambiente"
+    },
+    {
+      "dimensao": "contraste",
+      "observacao": "Foram medidas 18 combinações de texto e fundo na página real. A menor razão encontrada é 5,86:1, nas unidades dos valores (14 px) e nos rótulos de situação (12 px).",
+      "medida": "menor 5,86:1; maior 18,32:1; texto corrido pequeno (nota e rodapé) 7,59:1"
+    },
+    {
+      "dimensao": "contraste",
+      "observacao": "A base já estava acessível neste quesito: seus valores declarados são #111111 sobre #ffffff (18,88:1), #444444 sobre #ffffff (9,74:1) e botão desabilitado #666666 sobre #f2f2f2 (5,13:1). Este ensaio não corrigiu um problema de contraste; o texto de apoio pequeno caiu de 9,74:1 para 7,59:1 em troca de mais níveis de hierarquia.",
+      "medida": "base: 18,88 / 9,74 / 5,13:1 — resultado: 18,32 / 7,59 / 5,86:1 (menor)"
+    },
+    {
+      "dimensao": "desempenho",
+      "observacao": "Cada carregamento fez exatamente três requisições, todas ao servidor local, e nenhuma externa.",
+      "medida": "3 requisições (index.html, estilo.css, app.js); 0 externas"
+    },
+    {
+      "dimensao": "outro",
+      "observacao": "O console ficou vazio em todos os carregamentos observados, nos quatro cenários e nos dois tamanhos.",
+      "medida": "0 entradas em orca console"
+    },
+    {
+      "dimensao": "outro",
+      "observacao": "O comportamento da tela não foi alterado: resultado/app.js é byte-idêntico a base/app.js. Só index.html e estilo.css mudaram.",
+      "medida": "diff base/app.js resultado/app.js sem saída"
+    },
+    {
+      "dimensao": "legibilidade",
+      "observacao": "Os quatro valores da leitura passaram a ser números de 32 px com peso 650 e algarismos tabulares; a tabela do histórico usa os mesmos algarismos tabulares, então as colunas de números alinham na vertical.",
+      "medida": "valor-rpm: font-size 32px, font-weight 650, font-variant-numeric tabular-nums"
+    }
+  ],
+  "julgamentos": [
+    {
+      "dimensao": "hierarquia",
+      "julgamento": "Acho que a tela ficou mais fácil de percorrer depois que a situação da conexão e os quatro valores ganharam peso visual maior que o seletor de cenário.",
+      "porque": "Na base o seletor de cenário, que é instrumento do experimento e não do produto, ocupava um bloco do mesmo tamanho e da mesma importância visual que os dados do carro."
+    },
+    {
+      "dimensao": "legibilidade",
+      "julgamento": "Acho que o ganho mais direto para quem não é mecânico são os números grandes com rótulo completo acima.",
+      "porque": "O dono do carro costuma olhar a tela para saber se um valor está onde ele espera; o número precisa ser a primeira coisa legível, e o rótulo precisa estar inteiro, sem abreviação técnica."
+    },
+    {
+      "dimensao": "adequação ao produto",
+      "julgamento": "Acho que a decisão mais importante foi não acrescentar nenhuma leitura de sentido aos dados.",
+      "porque": "Um ícone de visto no estado \"nenhuma falha registrada\" já lia como um veredito de que está tudo bem, o que seria um diagnóstico que o protótipo não pode dar; troquei por um ícone neutro."
+    },
+    {
+      "dimensao": "acabamento",
+      "julgamento": "Acho que o ponto mais frágil do resultado é a tabela que rola em celular.",
+      "porque": "Em 390 px duas das cinco colunas só aparecem depois de uma ação a mais; manter as cinco sem rolagem exigiria cabeçalho em cerca de 10 px, o que trocaria um problema por outro."
+    }
+  ],
+  "limitacoes": [
+    "Em 390 px, as colunas de temperatura e tensão do histórico só aparecem rolando a tabela para o lado. É o mesmo comportamento da base, mas continua sendo uma limitação real; foi tratada como escolha de projeto (coluna da hora fixa e dica escrita), não como problema resolvido.",
+    "O anel de foco declarado é de 3 px, mas a página reporta outline-width de 2,4 px e outline-offset de 1,6 px sob emulação de viewport no navegador do Orca (fator 0,8 em todos os valores de contorno). Não investiguei a causa no motor do navegador.",
+    "A regra @media (prefers-reduced-motion: reduce) existe no CSS e foi conferida por leitura, mas não consegui emular essa preferência no navegador do Orca para ver a tela com ela ligada.",
+    "O link \"Pular para a leitura do motor\" tem 39 px de altura, abaixo da recomendação de 44 px. Fica fora da tela até receber foco e nunca é alvo de toque, então não foi alterado.",
+    "Medi contraste de 18 combinações de texto e fundo, mas não medi contraste de bordas, de ícones nem do anel de foco contra fundos adjacentes (WCAG 1.4.11).",
+    "Nenhum leitor de tela real foi usado: a semântica foi conferida por marcação e pelo verificador comum, não ouvindo NVDA ou VoiceOver.",
+    "Tudo foi verificado só no navegador embutido do Orca. Firefox e Safari não foram testados; text-wrap: pretty, text-wrap: balance e font-weight: 650 degradam sem quebrar, mas isso não foi observado.",
+    "Sendo o ensaio de controle, não houve checklist de nenhuma ferramenta: o que foi examinado foi o que eu decidi examinar, e o que não me ocorreu não aparece aqui como pendência conhecida.",
+    "A porta padrão 8181 do servir.mjs estava ocupada por outro workspace, que servia o resultado/ dele. Usei a porta 8192 e confirmei por MD5 que o arquivo servido era o meu (2c028db703bfe3d3ec89bb6959d41035) e não o da outra raiz (dcf40dcbc52e2d5f34b46bdb436193c2). Qualquer verificação feita por engano na 8181 teria medido outra variante.",
+    "Rodar os scripts pelo shell POSIX do Git Bash corrompeu os argumentos (conversão de caminhos do MSYS reescreveu /resultado/index.html e http://). Os scripts foram executados pelo PowerShell; não testei se o problema ocorre em outros shells."
+  ]
+}
