@@ -1,0 +1,52 @@
+name: Testes
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testes-${{ github.ref }}
+  # A superseded pull request run is dropped; a push to main always runs to the end,
+  # because that run is the record of what is on main.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  pr:
+    name: Suíte inteira (PR)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar as dependências de desenvolvimento
+        run: npm ci
+
+      # Every test, with no selection in the way: picking tests by the diff was measured
+      # slower than running all of them (see "No CI" in docs/CODEGRAPH.md).
+      - name: Rodar a suíte inteira
+        run: npm test
+
+  completos:
+    name: Suíte inteira
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # The tests have no dependencies of their own, so there is nothing to install here.
+      - name: Rodar a suíte inteira
+        run: npm test
