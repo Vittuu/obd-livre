@@ -134,3 +134,20 @@ Linux, e é um caso de nome curto 8.3 do Windows.
 
 O `.github/workflows/android.yml` continua como estava: ele roda `npm test` inteiro
 antes de compilar o APK no push para `main`.
+
+### Quanto isso custa hoje
+
+Medido no mesmo runner `ubuntu-latest`, na mesma corrida:
+
+| | Testes | Passo dos testes | Job inteiro |
+| --- | --- | --- | --- |
+| Seleção pelo diff (`js/data/sync.js` + `js/obd/dtc.js`) | 329 em 9 arquivos | 5 s | 20 s |
+| Suíte inteira | 935 em 23 arquivos | 7 s | 15 s |
+
+Com a suíte deste tamanho a seleção **não** economiza tempo de parede: os 2 s
+poupados nos testes não cobrem o `npm ci` (3 s), o `codegraph:init` (4 s) e o checkout
+com histórico completo. O que a seleção dá é o log curto — só os testes ligados ao
+diff — e a escala: ela cresce com a suíte, enquanto o custo fixo de indexar não cresce
+junto. Se a suíte continuar na casa dos 7 s, rodar `npm test` direto no PR é mais
+simples e mais seguro; vale revisar esta escolha quando o tempo da suíte passar de uns
+30 s.
