@@ -172,3 +172,23 @@ com o Bluetooth nativo imitado pelo simulador.
 | `js/ui/` | Telas, gráficos e componentes |
 | `tests/` | Testes automatizados (`node --test`) |
 | `docs/ARCHITECTURE.md` | Contratos entre os módulos e o formato das mensagens do ELM327 |
+
+## Análise do código com CodeGraph
+
+O [CodeGraph](https://github.com/colbymchenry/codegraph) indexa o repositório e
+responde quem chama o quê, o que uma mudança afeta e quais testes cobrem o trecho
+alterado. É só ferramenta de desenvolvimento: o app continua sem dependências em
+tempo de execução.
+
+```powershell
+npm ci
+npm run codegraph:init
+npm run codegraph:status
+```
+
+O índice fica em `.codegraph/`, é local de cada checkout e não é versionado. O
+`.mcp.json` da raiz já liga o servidor MCP, então agentes que abrem o projeto recebem
+a ferramenta `codegraph_explore` sem configuração por máquina.
+
+Veja [docs/CODEGRAPH.md](docs/CODEGRAPH.md) para as consultas (`explore`, `impact`,
+`affected`, `cycles`) e os detalhes da integração MCP.

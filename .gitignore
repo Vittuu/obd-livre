@@ -8,6 +8,9 @@ deploy/docker/.env
 deploy/docker/.stack
 *.env
 
+# CodeGraph: the index is local to each checkout
+.codegraph/
+
 # Android build
 android/.gradle/
 android/build/

@@ -11,6 +11,14 @@
     "test": "node --test tests/*.test.js",
     "start": "node tools/serve.mjs",
     "api": "node server/server.js",
-    "icons": "node tools/make-icons.mjs"
+    "icons": "node tools/make-icons.mjs",
+    "codegraph": "node tools/codegraph.mjs",
+    "codegraph:init": "node tools/codegraph.mjs init --yes",
+    "codegraph:sync": "node tools/codegraph.mjs sync",
+    "codegraph:status": "node tools/codegraph.mjs status",
+    "codegraph:mcp": "node tools/codegraph.mjs serve --mcp --path . --no-telemetry"
+  },
+  "devDependencies": {
+    "@colbymchenry/codegraph": "1.6.7"
   }
 }
