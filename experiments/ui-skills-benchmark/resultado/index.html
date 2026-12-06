@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Diagnóstico do veículo — OBD Livre (demonstração)</title>
+  <meta name="description" content="Protótipo de comparação de interface com dados de demonstração. Não é uma ferramenta de diagnóstico real.">
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <div id="app" data-testid="app" data-cenario="dados" data-conexao="conectado" data-leitura="ativa">
+
+    <!--
+      Regiões vivas estáveis, renderizadas vazias desde o início: é o que faz um anúncio
+      repetido ser lido de forma confiável. O texto é escrito pelo app.js.
+    -->
+    <div class="avisos-vivos">
+      <p class="so-leitor" role="status" data-testid="anuncio-situacao"></p>
+      <p class="so-leitor" role="alert" data-testid="anuncio-erro"></p>
+    </div>
+
+    <header class="cabecalho">
+      <h1>Diagnóstico do veículo</h1>
+      <p data-testid="aviso-demo" class="aviso aviso--demo">
+        <span class="aviso__marca" aria-hidden="true">i</span>
+        <span>Dados de demonstração. Nenhum veículo está conectado.</span>
+      </p>
+    </header>
+
+    <main id="conteudo">
+
+      <section class="cartao" aria-labelledby="titulo-conexao">
+        <h2 id="titulo-conexao">Conexão</h2>
+
+        <div class="situacoes">
+          <p class="situacao">
+            <span class="situacao__rotulo">Situação da conexão</span>
+            <strong class="situacao__valor" data-testid="status-conexao">Conectado</strong>
+          </p>
+          <p class="situacao">
+            <span class="situacao__rotulo">Situação da leitura</span>
+            <strong class="situacao__valor" data-testid="status-leitura">Lendo</strong>
+          </p>
+        </div>
+
+        <dl class="identificacao">
+          <div class="identificacao__par">
+            <dt>Veículo</dt>
+            <dd data-testid="veiculo">Chevrolet Onix 2020 · 1.0 Turbo Flex</dd>
+          </div>
+          <div class="identificacao__par">
+            <dt>Adaptador</dt>
+            <dd data-testid="adaptador">ELM327 Bluetooth</dd>
+          </div>
+        </dl>
+
+        <div class="acoes">
+          <button type="button" class="botao botao--principal" data-testid="btn-conexao">Desconectar</button>
+          <button type="button" class="botao" data-testid="btn-leitura">Pausar leitura</button>
+        </div>
+        <p class="dica" data-testid="dica-leitura" hidden>Conecte o adaptador para iniciar a leitura.</p>
+      </section>
+
+      <section class="cartao" aria-labelledby="titulo-leituras">
+        <h2 id="titulo-leituras">Leitura do motor</h2>
+
+        <div class="estado" data-testid="estado-carregando">
+          <div class="barra-carregando" aria-hidden="true"><span></span></div>
+          <p class="estado__texto">Lendo os valores do veículo…</p>
+        </div>
+
+        <div class="estado" data-testid="estado-vazio">
+          <p class="estado__titulo">Ainda não há valores desta leitura</p>
+          <p class="estado__texto" data-testid="estado-vazio-texto">Inicie a leitura para ver os dados.</p>
+        </div>
+
+        <div class="estado estado--erro" data-testid="estado-erro">
+          <p class="estado__titulo">A leitura foi interrompida</p>
+          <p class="estado__texto" data-testid="mensagem-erro">
+            Não foi possível falar com o adaptador ELM327. A leitura foi interrompida.
+          </p>
+          <p><button type="button" class="botao botao--principal" data-testid="btn-recuperar">Tentar de novo</button></p>
+        </div>
+
+        <ul class="grades" data-testid="regiao-leituras">
+          <li class="grade">
+            <span class="grade__rotulo">Rotação do motor</span>
+            <span class="grade__linha">
+              <strong class="grade__valor" data-testid="valor-rpm">850</strong>
+              <span class="grade__unidade">rpm</span>
+            </span>
+          </li>
+          <li class="grade">
+            <span class="grade__rotulo">Velocidade</span>
+            <span class="grade__linha">
+              <strong class="grade__valor" data-testid="valor-velocidade">0</strong>
+              <span class="grade__unidade">km/h</span>
+            </span>
+          </li>
+          <li class="grade">
+            <span class="grade__rotulo">Temperatura do líquido de arrefecimento</span>
+            <span class="grade__linha">
+              <strong class="grade__valor" data-testid="valor-temperatura">88</strong>
+              <span class="grade__unidade">°C</span>
+            </span>
+          </li>
+          <li class="grade">
+            <span class="grade__rotulo">Tensão da bateria</span>
+            <span class="grade__linha">
+              <strong class="grade__valor" data-testid="valor-tensao">13,8</strong>
+              <span class="grade__unidade">V</span>
+            </span>
+          </li>
+        </ul>
+
+        <div class="historico" data-testid="historico">
+          <h3 class="historico__titulo">Histórico desta leitura</h3>
+          <p class="historico__nota">Seis amostras tomadas de cinco em cinco segundos.</p>
+          <p class="historico__dica" data-testid="historico-dica" hidden>
+            A tabela rola para o lado. Use o dedo, a roda do mouse ou as setas do teclado.
+          </p>
+          <div class="rolagem" data-testid="historico-rolagem" role="region"
+               aria-label="Histórico desta leitura, tabela com rolagem horizontal" tabindex="0">
+            <table class="tabela">
+              <caption class="so-leitor">Histórico desta leitura: seis amostras tomadas de cinco em cinco segundos.</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Hora</th>
+                  <th scope="col"><span class="coluna__nome">Rotação</span> <span class="coluna__unidade">rpm</span></th>
+                  <th scope="col"><span class="coluna__nome">Velocidade</span> <span class="coluna__unidade">km/h</span></th>
+                  <th scope="col"><span class="coluna__nome">Temperatura</span> <span class="coluna__unidade">°C</span></th>
+                  <th scope="col"><span class="coluna__nome">Tensão</span> <span class="coluna__unidade">V</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-testid="historico-linha"><th scope="row">10:32:00</th><td>862</td><td>0</td><td>86</td><td>13,9</td></tr>
+                <tr data-testid="historico-linha"><th scope="row">10:32:05</th><td>857</td><td>0</td><td>87</td><td>13,9</td></tr>
+                <tr data-testid="historico-linha"><th scope="row">10:32:10</th><td>853</td><td>0</td><td>87</td><td>13,8</td></tr>
+                <tr data-testid="historico-linha"><th scope="row">10:32:15</th><td>848</td><td>0</td><td>88</td><td>13,8</td></tr>
+                <tr data-testid="historico-linha"><th scope="row">10:32:20</th><td>851</td><td>0</td><td>88</td><td>13,8</td></tr>
+                <tr data-testid="historico-linha"><th scope="row">10:32:25</th><td>850</td><td>0</td><td>88</td><td>13,8</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="cartao" aria-labelledby="titulo-falhas">
+        <h2 id="titulo-falhas">Falhas registradas</h2>
+
+        <div class="estado" data-testid="falhas-carregando">
+          <div class="barra-carregando" aria-hidden="true"><span></span></div>
+          <p class="estado__texto">Consultando as falhas…</p>
+        </div>
+
+        <p class="estado estado__texto" data-testid="falhas-vazio">Nenhuma falha registrada nesta leitura.</p>
+
+        <ul class="falhas" data-testid="lista-falhas">
+          <li>
+            <button type="button" class="falha" data-testid="falha-P0171" data-codigo="P0171">
+              <span class="falha__codigo">P0171</span>
+              <span class="falha__titulo">Mistura muito pobre no banco 1</span>
+              <span class="falha__situacao falha__situacao--confirmada">
+                <span class="so-leitor">Situação: </span>Confirmada
+              </span>
+              <span class="falha__seta" aria-hidden="true"></span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="falha" data-testid="falha-P0300" data-codigo="P0300">
+              <span class="falha__codigo">P0300</span>
+              <span class="falha__titulo">Falha de combustão em cilindro não identificado</span>
+              <span class="falha__situacao">
+                <span class="so-leitor">Situação: </span>Pendente
+              </span>
+              <span class="falha__seta" aria-hidden="true"></span>
+            </button>
+          </li>
+        </ul>
+
+        <div class="detalhe" data-testid="detalhe-falha" aria-labelledby="titulo-detalhe">
+          <h3 id="titulo-detalhe" class="detalhe__titulo" tabindex="-1">Detalhes da falha</h3>
+
+          <p class="detalhe__cabeca">
+            <strong class="detalhe__codigo" data-testid="detalhe-falha-codigo">P0171</strong>
+            <span class="detalhe__nome" data-testid="detalhe-falha-titulo">Mistura muito pobre no banco 1</span>
+          </p>
+
+          <p class="detalhe__descricao" data-testid="detalhe-falha-descricao">
+            A central indica que a mistura de ar e combustível do banco 1 está fora da faixa
+            esperada, para o lado pobre.
+          </p>
+
+          <dl class="detalhe__dados">
+            <div class="detalhe__par">
+              <dt>Sistema</dt>
+              <dd data-testid="detalhe-falha-sistema">Combustível e ar</dd>
+            </div>
+            <div class="detalhe__par">
+              <dt>Situação</dt>
+              <dd data-testid="detalhe-falha-situacao">Confirmada</dd>
+            </div>
+            <div class="detalhe__par">
+              <dt>Luz de injeção</dt>
+              <dd data-testid="detalhe-falha-luz">Acesa</dd>
+            </div>
+            <div class="detalhe__par">
+              <dt>Vista em</dt>
+              <dd data-testid="detalhe-falha-vista">3 partidas do motor</dd>
+            </div>
+            <div class="detalhe__par">
+              <dt>Quilometragem do registro</dt>
+              <dd data-testid="detalhe-falha-km">48.210 km</dd>
+            </div>
+          </dl>
+
+          <p data-testid="detalhe-falha-aviso" class="aviso aviso--detalhe">
+            <span class="aviso__marca" aria-hidden="true">i</span>
+            <span>Este protótipo apenas mostra o que a central registrou. Ele não indica causa nem reparo.</span>
+          </p>
+
+          <p><button type="button" class="botao" data-testid="btn-fechar-detalhe">Fechar detalhes</button></p>
+        </div>
+      </section>
+
+      <section class="cartao cartao--instrumento" aria-labelledby="titulo-cenario">
+        <h2 id="titulo-cenario">Cenário de demonstração</h2>
+        <p class="campo">
+          <label class="campo__rotulo" for="seletor-cenario">Mostrar a tela no cenário</label>
+          <select class="campo__controle" id="seletor-cenario" data-testid="seletor-cenario">
+            <option value="carregando">Carregando</option>
+            <option value="dados" selected>Dados disponíveis</option>
+            <option value="vazio">Vazio</option>
+            <option value="erro">Erro</option>
+          </select>
+        </p>
+        <p class="nota">
+          O cenário também pode ser aberto direto pelo endereço, com <code>?cenario=carregando</code>,
+          <code>?cenario=dados</code>, <code>?cenario=vazio</code> ou <code>?cenario=erro</code>.
+        </p>
+      </section>
+
+    </main>
+
+    <footer class="pe">
+      <p>
+        OBD Livre — protótipo de comparação de interface. Os valores, as falhas e o histórico
+        desta tela são fictícios e servem apenas para avaliar a interface.
+      </p>
+    </footer>
+
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

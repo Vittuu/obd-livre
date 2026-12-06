@@ -1,0 +1,489 @@
+﻿
+==========================================================
+ Medições da revisão better-interface — variante B
+ Servidor: http://127.0.0.1:8194/resultado/index.html
+ Navegador: browser embutido do Orca (orca tab/viewport/eval)
+ Gerado em: 2026-12-06T02:17:03.8992858-03:00
+==========================================================
+
+--- identidade dos arquivos servidos (SHA-256) ---
+index.html   disco=0DC6BE01358190D476380715088E38AB653688B9AF3278D5E0AE9656558C08BD  servido=0DC6BE01358190D476380715088E38AB653688B9AF3278D5E0AE9656558C08BD  IGUAIS
+estilo.css   disco=CC347C18274CC46E4012F59EDCCE8F04E5071EC79DFB3BB260AD1305D5C8C298  servido=CC347C18274CC46E4012F59EDCCE8F04E5071EC79DFB3BB260AD1305D5C8C298  IGUAIS
+app.js       disco=C4C08E9D925CFEE7951100179BE7203B49627F9884D918EDD80C4CB0DFDDDD10  servido=C4C08E9D925CFEE7951100179BE7203B49627F9884D918EDD80C4CB0DFDDDD10  IGUAIS
+
+=== 1. APARÊNCIA ESCURA (a que o navegador do Orca reporta), 1440x1000 ===
+== PARES DE TEXTO (reprovados primeiro) ==
+ok     6.56:1 (min 4.5) #bccacd on #323e41 (th) 13px/600 lh=18.2px | th "Hora"
+ok     6.56:1 (min 4.5) #bccacd on #323e41 (button[falha-P0300]) 13px/400 lh=18.2px | span "Situação: Pendente"
+ok     6.75:1 (min 4.5) #82d7e7 on #323e41 (button[falha-P0171]) 16px/700 lh=24px | span "P0171"
+ok     9.26:1 (min 4.5) #050e10 on #48c2d7 (span.aviso__marca) 12px/700 lh=16.8px | span "i"
+ok     9.26:1 (min 4.5) #050e10 on #48c2d7 (button[btn-conexao]) 16px/500 lh=24px | button[btn-conexao] "Desconectar"
+ok     9.32:1 (min 4.5) #bccacd on #1a2527 (section.cartao) 13px/400 lh=18.2px | span "Situação da conexão"
+ok     9.58:1 (min 4.5) #82d7e7 on #1a2527 (section.cartao) 18px/600 lh=23.4px | strong[status-conexao] "Conectado"
+ok    10.64:1 (min 4.5) #f1fdff on #323e41 (button[falha-P0171]) 16px/400 lh=22.4px | span "Mistura muito pobre no banco 1"
+ok    11.58:1 (min 4.5) #bccacd on #050e10 (body) 13px/400 lh=19.5px | label "Mostrar a tela no cenário"
+ok    11.91:1 (min 4.5) #82d7e7 on #050e10 (body) 13px/400 lh=18.2px | code "?cenario=carregando"
+ok    15.05:1 (min 4.5) #f1fdff on #00282f (p[aviso-demo]) 13px/400 lh=18.2px | span "Dados de demonstração. Nenhum veículo está conectado."
+ok    15.12:1 (min 4.5) #f1fdff on #1a2527 (section.cartao) 18px/600 lh=23.4px | h2 "Conexão"
+ok    15.12:1 (min 4.5) #f1fdff on #1a2527 (section.cartao) 16px/400 lh=24px | dd[veiculo] "Chevrolet Onix 2020 · 1.0 Turbo Flex"
+ok    15.12:1 (min 4.5) #f1fdff on #1a2527 (button[btn-leitura]) 16px/500 lh=24px | button[btn-leitura] "Pausar leitura"
+ok    15.12:1 (min 3) #f1fdff on #1a2527 (section.cartao) 36px/600 lh=39.6px | strong[valor-rpm] "850"
+ok    15.12:1 (min 4.5) #f1fdff on #1a2527 (section.cartao) 16px/600 lh=20.8px | h3 "Histórico desta leitura"
+ok    15.12:1 (min 4.5) #f1fdff on #1a2527 (section.cartao) 13px/500 lh=18.2px | th "10:32:00"
+ok    15.12:1 (min 4.5) #f1fdff on #1a2527 (section.cartao) 13px/400 lh=18.2px | td "862"
+ok    15.12:1 (min 4.5) #f1fdff on #1a2527 (span.falha__situacao) 13px/600 lh=18.2px | span "Situação: Confirmada"
+ok    18.79:1 (min 3) #f1fdff on #050e10 (body) 24px/600 lh=28.8px | h1 "Diagnóstico do veículo"
+ok    18.79:1 (min 4.5) #f1fdff on #050e10 (body) 18px/600 lh=23.4px | h2 "Cenário de demonstração"
+
+== BORDAS / 1.4.11 (3:1) ==
+ok     3.8:1 borda #8c9a9c (1px) sobre #323e41 | span
+ok    5.39:1 borda #8c9a9c (1px) sobre #1a2527 | button[btn-leitura]
+ok    7.45:1 borda #48c2d7 (1px) sobre #1a2527 | button[btn-conexao]
+
+== FOCAVEIS ==
+vis  123x 44          button[btn-conexao] "Desconectar" outline=none 3px rgb(5, 14, 16) off:0px
+vis  132x 44          button[btn-leitura] "Pausar leitura" outline=none 3px rgb(241, 253, 255) off:0px
+---    0x  0          button[btn-recuperar] "Tentar de novo" outline=none 3px rgb(5, 14, 16) off:0px
+vis  926x247          div[historico-rolagem] "Histórico desta leitura, tabela com rolagem horizontal" outline=none 3px rgb(241, 253, 255) off:0px
+vis  926x 50          button[falha-P0171] "P0171 Mistura muito pobre no banco 1 Situação: Confirmada" outline=none 3px rgb(241, 253, 255) off:0px
+vis  926x 50          button[falha-P0300] "P0300 Falha de combustão em cilindro não identificado Situaç" outline=none 3px rgb(241, 253, 255) off:0px
+---    0x  0          button[btn-fechar-detalhe] "Fechar detalhes" outline=none 3px rgb(241, 253, 255) off:0px
+vis  174x 44          select[seletor-cenario] "Carregando Dados disponíveis Vazio Erro" outline=none 3px rgb(241, 253, 255) off:0px
+
+== LAYOUT ==
+clientWidth=1425 scrollWidth=1425 scrollHeight=1507 temaEscuro=true movimentoReduzido=false ponteiro=fino
+estourando: []
+
+== MEDIDA (line length) ==
+p: 49 chars em 420px @13px ~= 65ch
+p: 138 chars em 420px @13px ~= 65ch
+p: 160 chars em 420px @13px ~= 65ch
+
+== CONSOLE ==
+{"entries":[],"truncated":false}
+
+== REDE (hosts) ==
+{"entries":[{"url":"http://127.0.0.1:8194/resultado/index.html?cenario=dados","method":"GET","status":200,"mimeType":"text/html","timestamp":1796534238981},{"url":"http://127.0.0.1:8194/resultado/estilo.css","method":"GET","status":200,"mimeType":"text/css","timestamp":1796534238981},{"url":"http://127.0.0.1:8194/resultado/app.js","method":"GET","status":200,"mimeType":"text/javascript","timestamp":1796534238981}],"truncated":false}
+
+=== 2. APARÊNCIA ESCURA, 390x844 ===
+== PARES DE TEXTO (reprovados primeiro) ==
+ok     6.56:1 (min 4.5) #bccacd on #323e41 (th) 13px/600 lh=18.2px | th "Hora"
+ok     6.56:1 (min 4.5) #bccacd on #323e41 (button[falha-P0300]) 13px/400 lh=18.2px | span "Situação: Pendente"
+ok     6.75:1 (min 4.5) #82d7e7 on #323e41 (button[falha-P0171]) 16px/700 lh=24px | span "P0171"
+ok     9.26:1 (min 4.5) #050e10 on #48c2d7 (span.aviso__marca) 12px/700 lh=16.8px | span "i"
+ok     9.26:1 (min 4.5) #050e10 on #48c2d7 (button[btn-conexao]) 16px/500 lh=24px | button[btn-conexao] "Desconectar"
+ok     9.32:1 (min 4.5) #bccacd on #1a2527 (section.cartao) 13px/400 lh=18.2px | span "Situação da conexão"
+ok     9.58:1 (min 4.5) #82d7e7 on #1a2527 (section.cartao) 18px/600 lh=23.4px | strong[status-conexao] "Conectado"
+ok    10.64:1 (min 4.5) #f1fdff on #323e41 (button[falha-P0171]) 16px/400 lh=22.4px | span "Mistura muito pobre no banco 1"
+ok    11.58:1 (min 4.5) #bccacd on #050e10 (body) 13px/400 lh=19.5px | label "Mostrar a tela no cenário"
+ok    11.91:1 (min 4.5) #82d7e7 on #050e10 (body) 13px/400 lh=18.2px | code "?cenario=carregando"
+ok    15.05:1 (min 4.5) #f1fdff on #00282f (p[aviso-demo]) 13px/400 lh=18.2px | span "Dados de demonstração. Nenhum veículo está conectado."
+ok    15.12:1 (min 4.5) #f1fdff on #1a2527 (section.cartao) 18px/600 lh=23.4px | h2 "Conexão"
+ok    15.12:1 (min 4.5) #f1fdff on #1a2527 (section.cartao) 16px/400 lh=24px | dd[veiculo] "Chevrolet Onix 2020 · 1.0 Turbo Flex"
+ok    15.12:1 (min 4.5) #f1fdff on #1a2527 (button[btn-leitura]) 16px/500 lh=24px | button[btn-leitura] "Pausar leitura"
+ok    15.12:1 (min 3) #f1fdff on #1a2527 (section.cartao) 36px/600 lh=39.6px | strong[valor-rpm] "850"
+ok    15.12:1 (min 4.5) #f1fdff on #1a2527 (section.cartao) 16px/600 lh=20.8px | h3 "Histórico desta leitura"
+ok    15.12:1 (min 4.5) #f1fdff on #1a2527 (section.cartao) 13px/500 lh=18.2px | th "10:32:00"
+ok    15.12:1 (min 4.5) #f1fdff on #1a2527 (section.cartao) 13px/400 lh=18.2px | td "862"
+ok    15.12:1 (min 4.5) #f1fdff on #1a2527 (span.falha__situacao) 13px/600 lh=18.2px | span "Situação: Confirmada"
+ok    18.79:1 (min 3) #f1fdff on #050e10 (body) 24px/600 lh=28.8px | h1 "Diagnóstico do veículo"
+ok    18.79:1 (min 4.5) #f1fdff on #050e10 (body) 18px/600 lh=23.4px | h2 "Cenário de demonstração"
+
+== BORDAS / 1.4.11 (3:1) ==
+ok     3.8:1 borda #8c9a9c (1px) sobre #323e41 | span
+ok    5.39:1 borda #8c9a9c (1px) sobre #1a2527 | button[btn-leitura]
+ok    7.45:1 borda #48c2d7 (1px) sobre #1a2527 | button[btn-conexao]
+
+== FOCAVEIS ==
+vis  123x 44          button[btn-conexao] "Desconectar" outline=none 3px rgb(5, 14, 16) off:0px
+vis  132x 44          button[btn-leitura] "Pausar leitura" outline=none 3px rgb(241, 253, 255) off:0px
+---    0x  0          button[btn-recuperar] "Tentar de novo" outline=none 3px rgb(5, 14, 16) off:0px
+vis  324x247          div[historico-rolagem] "Histórico desta leitura, tabela com rolagem horizontal" outline=none 3px rgb(241, 253, 255) off:0px
+vis  324x 78          button[falha-P0171] "P0171 Mistura muito pobre no banco 1 Situação: Confirmada" outline=none 3px rgb(241, 253, 255) off:0px
+vis  324x 99          button[falha-P0300] "P0300 Falha de combustão em cilindro não identificado Situaç" outline=none 3px rgb(241, 253, 255) off:0px
+---    0x  0          button[btn-fechar-detalhe] "Fechar detalhes" outline=none 3px rgb(241, 253, 255) off:0px
+vis  174x 44          select[seletor-cenario] "Carregando Dados disponíveis Vazio Erro" outline=none 3px rgb(241, 253, 255) off:0px
+
+== LAYOUT ==
+clientWidth=390 scrollWidth=390 scrollHeight=1883 temaEscuro=true movimentoReduzido=false ponteiro=grosso
+estourando: []
+
+== MEDIDA (line length) ==
+p: 49 chars em 324px @13px ~= 50ch
+p: 138 chars em 324px @13px ~= 50ch
+p: 160 chars em 358px @13px ~= 55ch
+
+== CONSOLE ==
+{"entries":[],"truncated":false}
+
+== REDE (hosts) ==
+{"entries":[{"url":"http://127.0.0.1:8194/resultado/index.html?cenario=dados","method":"GET","status":200,"mimeType":"text/html","timestamp":1796534250272},{"url":"http://127.0.0.1:8194/resultado/estilo.css","method":"GET","status":200,"mimeType":"text/css","timestamp":1796534250272},{"url":"http://127.0.0.1:8194/resultado/app.js","method":"GET","status":200,"mimeType":"text/javascript","timestamp":1796534250272}],"truncated":false}
+
+=== 3. APARÊNCIA CLARA, 1440x1000 ===
+Como o navegador do Orca reporta prefers-color-scheme: dark e não aceita emular
+a preferência, os tokens semânticos do :root 'pelado' (a aparência clara do
+próprio estilo.css) são resolvidos para hex e reaplicados em linha no <html>,
+com as transições desligadas, e os pares são medidos no navegador de verdade.
+== PARES DE TEXTO (reprovados primeiro) ==
+ok     4.79:1 (min 4.5) #5d6a6d on #e1f0f3 (th) 13px/600 lh=18.2px | th "Hora"
+ok     4.79:1 (min 4.5) #5d6a6d on #e1f0f3 (button[falha-P0300]) 13px/400 lh=18.2px | span "Situação: Pendente"
+ok     5.41:1 (min 4.5) #ffffff on #007585 (span.aviso__marca) 12px/700 lh=16.8px | span "i"
+ok     5.41:1 (min 4.5) #ffffff on #007585 (button[btn-conexao]) 16px/500 lh=24px | button[btn-conexao] "Desconectar"
+ok      5.6:1 (min 4.5) #5d6a6d on #ffffff (section.cartao) 13px/400 lh=18.2px | span "Situação da conexão"
+ok     6.57:1 (min 4.5) #005c69 on #e1f0f3 (button[falha-P0171]) 16px/700 lh=24px | span "P0171"
+ok     6.57:1 (min 4.5) #005c69 on #e1f0f3 (body) 13px/400 lh=18.2px | code "?cenario=carregando"
+ok     7.68:1 (min 4.5) #005c69 on #ffffff (section.cartao) 18px/600 lh=23.4px | strong[status-conexao] "Conectado"
+ok    13.42:1 (min 3) #1a2527 on #e1f0f3 (body) 24px/600 lh=28.8px | h1 "Diagnóstico do veículo"
+ok    13.42:1 (min 4.5) #1a2527 on #e1f0f3 (button[falha-P0171]) 16px/400 lh=22.4px | span "Mistura muito pobre no banco 1"
+ok    13.42:1 (min 4.5) #1a2527 on #e1f0f3 (body) 18px/600 lh=23.4px | h2 "Cenário de demonstração"
+ok     13.5:1 (min 4.5) #1a2527 on #d7f3f8 (p[aviso-demo]) 13px/400 lh=18.2px | span "Dados de demonstração. Nenhum veículo está conectado."
+ok     15.7:1 (min 4.5) #1a2527 on #ffffff (section.cartao) 18px/600 lh=23.4px | h2 "Conexão"
+ok     15.7:1 (min 4.5) #1a2527 on #ffffff (section.cartao) 16px/400 lh=24px | dd[veiculo] "Chevrolet Onix 2020 · 1.0 Turbo Flex"
+ok     15.7:1 (min 4.5) #1a2527 on #ffffff (button[btn-leitura]) 16px/500 lh=24px | button[btn-leitura] "Pausar leitura"
+ok     15.7:1 (min 3) #1a2527 on #ffffff (section.cartao) 36px/600 lh=39.6px | strong[valor-rpm] "850"
+ok     15.7:1 (min 4.5) #1a2527 on #ffffff (section.cartao) 16px/600 lh=20.8px | h3 "Histórico desta leitura"
+ok     15.7:1 (min 4.5) #1a2527 on #ffffff (section.cartao) 13px/500 lh=18.2px | th "10:32:00"
+ok     15.7:1 (min 4.5) #1a2527 on #ffffff (section.cartao) 13px/400 lh=18.2px | td "862"
+ok     15.7:1 (min 4.5) #1a2527 on #ffffff (span.falha__situacao) 13px/600 lh=18.2px | span "Situação: Confirmada"
+
+== BORDAS / 1.4.11 (3:1) ==
+ok    3.44:1 borda #748184 (1px) sobre #e1f0f3 | span
+ok    4.03:1 borda #748184 (1px) sobre #ffffff | button[btn-leitura]
+ok    5.41:1 borda #007585 (1px) sobre #ffffff | button[btn-conexao]
+
+== FOCAVEIS ==
+
+== LAYOUT ==
+clientWidth=1425 scrollWidth=1425 scrollHeight=undefined temaEscuro=false movimentoReduzido=false ponteiro=fino
+estourando: []
+
+== MEDIDA (line length) ==
+
+== CONSOLE ==
+{"entries":[]}
+
+== REDE (hosts) ==
+{"entries":[]}
+
+=== 4. REFLUXO E CONTEÚDO ESCONDIDO: 1440, 390 e 320 ===
+
+--- largura de janela 1440 ---
+{
+ "largura": 1425,
+ "scrollWidth": 1425,
+ "rolagem": {
+  "scrollWidth": 924,
+  "clientWidth": 924,
+  "excesso": 0
+ },
+ "dataRola": "nao",
+ "dicaVisivel": false,
+ "nomeColunaEscondido": false,
+ "nomeColunaTexto": "Rotação",
+ "estouraForaDeScroller": [],
+ "estouraDentroDeScroller": 0,
+ "textos": {
+  "vazio": "Ainda não há valores desta leitura Inicie a leitura para ver os dados.",
+  "falhasVazio": "Nenhuma falha registrada nesta leitura.",
+  "dicaLeitura": "Conecte o adaptador para iniciar a leitura.",
+  "anuncioSituacao": "",
+  "anuncioErro": ""
+ },
+ "visiveis": {
+  "carregando": false,
+  "vazio": false,
+  "erro": false,
+  "leituras": true,
+  "historico": true,
+  "listaFalhas": true,
+  "falhasVazio": false,
+  "detalhe": false,
+  "dicaLeitura": false,
+  "btnRecuperar": false
+ }
+}
+
+--- largura de janela 390 ---
+{
+ "largura": 375,
+ "scrollWidth": 375,
+ "rolagem": {
+  "scrollWidth": 307,
+  "clientWidth": 307,
+  "excesso": 0
+ },
+ "dataRola": "nao",
+ "dicaVisivel": false,
+ "nomeColunaEscondido": true,
+ "nomeColunaTexto": "Rotação",
+ "estouraForaDeScroller": [],
+ "estouraDentroDeScroller": 0,
+ "textos": {
+  "vazio": "Ainda não há valores desta leitura Inicie a leitura para ver os dados.",
+  "falhasVazio": "Nenhuma falha registrada nesta leitura.",
+  "dicaLeitura": "Conecte o adaptador para iniciar a leitura.",
+  "anuncioSituacao": "",
+  "anuncioErro": ""
+ },
+ "visiveis": {
+  "carregando": false,
+  "vazio": false,
+  "erro": false,
+  "leituras": true,
+  "historico": true,
+  "listaFalhas": true,
+  "falhasVazio": false,
+  "detalhe": false,
+  "dicaLeitura": false,
+  "btnRecuperar": false
+ }
+}
+
+--- largura de janela 320 ---
+{
+ "largura": 305,
+ "scrollWidth": 305,
+ "rolagem": {
+  "scrollWidth": 263,
+  "clientWidth": 235,
+  "excesso": 28
+ },
+ "dataRola": "sim",
+ "dicaVisivel": true,
+ "nomeColunaEscondido": true,
+ "nomeColunaTexto": "Rotação",
+ "estouraForaDeScroller": [],
+ "estouraDentroDeScroller": 0,
+ "textos": {
+  "vazio": "Ainda não há valores desta leitura Inicie a leitura para ver os dados.",
+  "falhasVazio": "Nenhuma falha registrada nesta leitura.",
+  "dicaLeitura": "Conecte o adaptador para iniciar a leitura.",
+  "anuncioSituacao": "",
+  "anuncioErro": ""
+ },
+ "visiveis": {
+  "carregando": false,
+  "vazio": false,
+  "erro": false,
+  "leituras": true,
+  "historico": true,
+  "listaFalhas": true,
+  "falhasVazio": false,
+  "detalhe": false,
+  "dicaLeitura": false,
+  "btnRecuperar": false
+ }
+}
+
+=== 5. COMPORTAMENTOS, FOCO DO DETALHE E ANIMAÇÕES DECLARADAS ===
+{
+ "desconectado": {
+  "statusConexao": "Desconectado",
+  "statusLeitura": "Parada",
+  "rotuloBotao": "Conectar",
+  "leituraDesabilitada": true,
+  "dicaVisivel": true,
+  "dicaTexto": "Conecte o adaptador para iniciar a leitura.",
+  "vazioVisivel": true,
+  "vazioTexto": "Ainda não há valores desta leitura Conecte o adaptador para ver os dados desta leitura.",
+  "falhasVazioTexto": "Conecte o adaptador para consultar as falhas.",
+  "anuncioSituacao": "Adaptador desconectado. A leitura parou.",
+  "anuncioErro": "",
+  "ariaPressedConexao": null,
+  "ariaPressedLeitura": null
+ },
+ "pausado": {
+  "statusLeitura": "Pausada",
+  "rotuloBotao": "Iniciar leitura",
+  "leiturasVisiveis": true,
+  "anuncio": "Leitura pausada. Os valores continuam na tela."
+ },
+ "detalhe": {
+  "visivel": true,
+  "focoNoTitulo": true,
+  "tabindexTitulo": "-1",
+  "ariaExpanded171": "true",
+  "ariaExpanded300": "false",
+  "codigo": "P0171",
+  "aviso": "i Este protótipo apenas mostra o que a central registrou. Ele não indica causa nem reparo."
+ },
+ "detalheFechado": {
+  "visivel": false,
+  "focoVoltou": true
+ },
+ "animacoes": [
+  {
+   "nome": "desliza",
+   "alvo": "SPAN",
+   "duracao": 1200,
+   "easing": "linear",
+   "propriedades": [
+    [
+     "translate"
+    ],
+    [
+     "translate"
+    ]
+   ]
+  },
+  {
+   "nome": "desliza",
+   "alvo": "SPAN",
+   "duracao": 1200,
+   "easing": "linear",
+   "propriedades": [
+    [
+     "translate"
+    ],
+    [
+     "translate"
+    ]
+   ]
+  }
+ ],
+ "aparenciaAtual": "escura"
+}
+
+=== 6. ANEL DE FOCO: NÃO VERIFICADO NO NAVEGADOR ===
+document.hasFocus() é false na aba embutida do Orca, então nem :focus nem
+:focus-visible casam e getComputedStyle devolve o estado em repouso. Medida
+do próprio navegador, com o botão focado por script e por Tab:
+{
+ "hasFocus": false,
+ "ativo": true,
+ "focus": false,
+ "focusVisible": false,
+ "outlineStyle": "none",
+ "outlineColor": "rgb(5, 14, 16)",
+ "outlineWidth": "3px",
+ "regras": [
+  ":focus-visible { outline-offset: 2px; }"
+ ]
+}
+
+=== 7. RAMPAS DE COR GERADAS (culori, OKLCH) E PARES PREVISTOS ===
+===== PRIMITIVAS =====
+/* neutro, hue 211.5, C 0.016 */
+  --neutral-50: #f1fdff; /* L=0.985 C=0.013 H=211.5 */
+  --neutral-100: #e1f0f3; /* L=0.945 C=0.016 H=211.5 */
+  --neutral-200: #d1dfe2; /* L=0.895 C=0.016 H=211.5 */
+  --neutral-300: #bccacd; /* L=0.83 C=0.016 H=211.5 */
+  --neutral-400: #a5b2b5; /* L=0.755 C=0.016 H=211.5 */
+  --neutral-500: #8c9a9c; /* L=0.675 C=0.016 H=211.5 */
+  --neutral-600: #748184; /* L=0.595 C=0.016 H=211.5 */
+  --neutral-700: #5d6a6d; /* L=0.515 C=0.016 H=211.5 */
+  --neutral-800: #475456; /* L=0.435 C=0.016 H=211.5 */
+  --neutral-900: #323e41; /* L=0.355 C=0.016 H=211.5 */
+  --neutral-950: #1a2527; /* L=0.255 C=0.016 H=211.5 */
+  --neutral-975: #0e191b; /* L=0.205 C=0.016 H=211.5 */
+  --neutral-1000: #050e10; /* L=0.155 C=0.016 H=211.5 */
+/* ciano (acento do OBD Livre), hue 211.5 */
+  --cyan-100: #d7f3f8; /* L=0.945 C=0.03 H=211.5 */
+  --cyan-200: #b3e7f1; /* L=0.895 C=0.055 H=211.5 */
+  --cyan-300: #82d7e7; /* L=0.83 C=0.085 H=211.5 */
+  --cyan-400: #48c2d7; /* L=0.755 C=0.11 H=211.5 */
+  --cyan-500: #00a9c0; /* L=0.675 C=0.117 H=211.5 */
+  --cyan-600: #008fa2; /* L=0.595 C=0.103 H=211.5 */
+  --cyan-700: #007585; /* L=0.515 C=0.09 H=211.5 */
+  --cyan-800: #005c69; /* L=0.435 C=0.076 H=211.5 */
+  --cyan-900: #00444e; /* L=0.355 C=0.062 H=211.5 */
+  --cyan-950: #00282f; /* L=0.255 C=0.044 H=211.5 */
+/* vermelho (danger), hue 25 */
+  --red-50: #fff8f8; /* L=0.985 C=0.007 H=25 */
+  --red-200: #ffcfca; /* L=0.895 C=0.055 H=25 */
+  --red-300: #ffb0a9; /* L=0.83 C=0.094 H=25 */
+  --red-400: #f78d85; /* L=0.755 C=0.13 H=25 */
+  --red-600: #d54644; /* L=0.595 C=0.18 H=25 */
+  --red-800: #902324; /* L=0.435 C=0.145 H=25 */
+  --red-950: #40100f; /* L=0.255 C=0.075 H=25 */
+
+separacao de hue acento/danger: 186.5 graus (min 15)
+acento do app #22d3ee: L=0.797 -> encaixa no passo 300 (L=0.83) / 400 (L=0.755)
+
+===== CLARO =====
+  --color-bg-page: #e1f0f3;
+  --color-bg-surface: #ffffff;
+  --color-bg-subtle: #e1f0f3;
+  --color-text-primary: #1a2527;
+  --color-text-secondary: #5d6a6d;
+  --color-text-disabled: #8c9a9c;
+  --color-text-on-accent: #ffffff;
+  --color-border-subtle: #d1dfe2;
+  --color-border-strong: #748184;
+  --color-separator: #bccacd;
+  --color-accent-subtle: #d7f3f8;
+  --color-accent-border: #008fa2;
+  --color-accent-solid: #007585;
+  --color-accent-solid-hover: #005c69;
+  --color-accent-text: #005c69;
+  --color-danger-subtle: #fff8f8;
+  --color-danger-border: #d54644;
+  --color-danger-text: #902324;
+  -- pares medidos --
+  ok     13.42:1 (min 4.5) #1a2527 / #e1f0f3 — texto principal sobre a pagina
+  ok      15.7:1 (min 4.5) #1a2527 / #ffffff — texto principal sobre o cartao
+  ok     13.42:1 (min 4.5) #1a2527 / #e1f0f3 — texto principal sobre o bloco tenue (cabecalho da tabela)
+  ok      4.79:1 (min 4.5) #5d6a6d / #e1f0f3 — texto secundario sobre a pagina
+  ok       5.6:1 (min 4.5) #5d6a6d / #ffffff — texto secundario sobre o cartao
+  ok      4.79:1 (min 4.5) #5d6a6d / #e1f0f3 — texto secundario sobre o bloco tenue
+  ok      7.68:1 (min 4.5) #005c69 / #ffffff — texto de acento sobre o cartao
+  ok      6.57:1 (min 4.5) #005c69 / #e1f0f3 — texto de acento sobre a pagina
+  ok      5.41:1 (min 4.5) #ffffff / #007585 — rotulo sobre o botao de acento
+  ok      7.68:1 (min 4.5) #ffffff / #005c69 — rotulo sobre o botao de acento em hover
+  ok      8.17:1 (min 4.5) #902324 / #fff8f8 — texto de erro sobre o bloco de erro
+  ok     14.98:1 (min 4.5) #1a2527 / #fff8f8 — texto principal sobre o bloco de erro
+  ok      4.03:1 (min 3) #748184 / #ffffff — borda de controle sobre o cartao (1.4.11)
+  ok      3.44:1 (min 3) #748184 / #e1f0f3 — borda de controle sobre a pagina (1.4.11)
+  ok      3.85:1 (min 3) #008fa2 / #ffffff — borda de acento sobre o cartao (1.4.11)
+  ok      5.41:1 (min 3) #007585 / #ffffff — preenchimento de acento sobre o cartao (1.4.11)
+  ok      4.62:1 (min 3) #007585 / #e1f0f3 — preenchimento de acento sobre a pagina (1.4.11)
+  ok      4.18:1 (min 3) #d54644 / #fff8f8 — borda do bloco de erro (1.4.11)
+  ok      4.39:1 (min 3) #d54644 / #ffffff — borda do bloco de erro sobre o cartao (1.4.11)
+  0 falhas
+
+===== ESCURO =====
+  --color-bg-page: #050e10;
+  --color-bg-surface: #1a2527;
+  --color-bg-subtle: #323e41;
+  --color-text-primary: #f1fdff;
+  --color-text-secondary: #bccacd;
+  --color-text-disabled: #748184;
+  --color-text-on-accent: #050e10;
+  --color-border-subtle: #475456;
+  --color-border-strong: #8c9a9c;
+  --color-separator: #475456;
+  --color-accent-subtle: #00282f;
+  --color-accent-border: #00a9c0;
+  --color-accent-solid: #48c2d7;
+  --color-accent-solid-hover: #82d7e7;
+  --color-accent-text: #82d7e7;
+  --color-danger-subtle: #40100f;
+  --color-danger-border: #d54644;
+  --color-danger-text: #ffb0a9;
+  -- pares medidos --
+  ok     18.79:1 (min 4.5) #f1fdff / #050e10 — texto principal sobre a pagina
+  ok     15.12:1 (min 4.5) #f1fdff / #1a2527 — texto principal sobre o cartao
+  ok     10.64:1 (min 4.5) #f1fdff / #323e41 — texto principal sobre o bloco tenue (cabecalho da tabela)
+  ok     11.58:1 (min 4.5) #bccacd / #050e10 — texto secundario sobre a pagina
+  ok      9.32:1 (min 4.5) #bccacd / #1a2527 — texto secundario sobre o cartao
+  ok      6.56:1 (min 4.5) #bccacd / #323e41 — texto secundario sobre o bloco tenue
+  ok      9.58:1 (min 4.5) #82d7e7 / #1a2527 — texto de acento sobre o cartao
+  ok     11.91:1 (min 4.5) #82d7e7 / #050e10 — texto de acento sobre a pagina
+  ok      9.26:1 (min 4.5) #050e10 / #48c2d7 — rotulo sobre o botao de acento
+  ok     11.91:1 (min 4.5) #050e10 / #82d7e7 — rotulo sobre o botao de acento em hover
+  ok      9.26:1 (min 4.5) #ffb0a9 / #40100f — texto de erro sobre o bloco de erro
+  ok     15.58:1 (min 4.5) #f1fdff / #40100f — texto principal sobre o bloco de erro
+  ok      5.39:1 (min 3) #8c9a9c / #1a2527 — borda de controle sobre o cartao (1.4.11)
+  ok       6.7:1 (min 3) #8c9a9c / #050e10 — borda de controle sobre a pagina (1.4.11)
+  ok      5.56:1 (min 3) #00a9c0 / #1a2527 — borda de acento sobre o cartao (1.4.11)
+  ok      7.45:1 (min 3) #48c2d7 / #1a2527 — preenchimento de acento sobre o cartao (1.4.11)
+  ok      9.26:1 (min 3) #48c2d7 / #050e10 — preenchimento de acento sobre a pagina (1.4.11)
+  ok      3.69:1 (min 3) #d54644 / #40100f — borda do bloco de erro (1.4.11)
+  ok      3.58:1 (min 3) #d54644 / #1a2527 — borda do bloco de erro sobre o cartao (1.4.11)
+  0 falhas
+
+===== CONTRASTE AUMENTADO (prefers-contrast: more) =====
+claro  text-secondary #5d6a6d (L=0.515) -> #323e41 (L=0.355) deltaL=0.160 | ratio sobre cartao 11.05
+escuro text-secondary #bccacd (L=0.83) -> #f1fdff (L=0.985) deltaL=0.155 | ratio sobre a pagina 18.79
+claro  border-strong #748184 -> #475456 | ratio sobre cartao 7.86
+escuro border-strong #8c9a9c -> #bccacd | ratio sobre a pagina 11.58
