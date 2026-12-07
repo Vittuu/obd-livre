@@ -1,0 +1,34 @@
+name: Android (PR)
+
+# O APK só era compilado depois do merge (android.yml roda em push para a main), então um erro
+# de compilação do Java só aparecia com a main já quebrada. Aqui o código Android é compilado
+# em todo PR que mexe nele, antes do merge.
+on:
+  pull_request:
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-pr.yml'
+      - '.github/workflows/android.yml'
+      - '.github/actions/preparar-android/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-pr-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compilar:
+    name: Compilar o Android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/preparar-android
+
+      # Debug, sem chave de assinatura e sem secrets: o objetivo é pegar erro de compilação,
+      # não produzir o APK publicado (isso continua só no android.yml, na main).
+      - name: Compilar (assembleDebug)
+        working-directory: android
+        run: gradle --no-daemon --stacktrace assembleDebug
