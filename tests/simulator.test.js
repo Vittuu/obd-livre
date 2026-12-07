@@ -4,6 +4,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CarSimulator, SIM_VIN } from '../js/sim/simulator.js';
 import { createSimTransport } from '../js/transport/sim.js';
+import { useVirtualClock } from './virtual-clock.js';
 
 // --- Helpers ------------------------------------------------------------------------------------
 
@@ -741,6 +742,10 @@ describe('delays and determinism', () => {
 // --- Transport ----------------------------------------------------------------------------------
 
 describe('simulator transport (js/transport/sim.js)', () => {
+  // The transport delivers replies with setTimeout and these tests wait with a deadline: on a virtual
+  // clock a busy machine can no longer stall the process past "3 s" while the replies are still due.
+  useVirtualClock();
+
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
   function collector(transport) {

@@ -7,6 +7,11 @@ import { createSimTransport } from '../js/transport/sim.js';
 import { ELM327 } from '../js/elm/elm327.js';
 import { OBD, LivePoller } from '../js/obd/obd.js';
 import { identifyAdapter } from '../js/elm/identify.js';
+import { useVirtualClock } from './virtual-clock.js';
+
+// The simulated adapter, the driver's timeouts and the poller's pauses all run on setTimeout: a virtual
+// clock keeps "N samples in 700 ms" and "nothing read while paused" true however busy the machine is.
+useVirtualClock();
 
 const FAST = 0.05; // delayScale: 20× faster than a real Bluetooth adapter
 
