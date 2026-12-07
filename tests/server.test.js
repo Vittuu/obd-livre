@@ -1394,16 +1394,22 @@ test('close() lets an in-flight request finish and its write reach the disk', as
       },
     );
     req.on('error', reject);
-    req.write(body.slice(0, 10)); // the request is in flight: the body is not complete yet
-    setTimeout(() => {
+    // close() only once the server has the request in hand (its own 'request' listener ran first, so
+    // the request already counts as in flight). Waiting a fixed 50 ms instead failed under load: the
+    // headers had not been parsed yet, so there was no request in flight to wait for and close() cut
+    // the connection — a different scenario from the one this test is about.
+    server.server.once('request', () => {
       closing = server.close().then(() => {
         closed = true;
       });
+      // Give close() 100 ms to (wrongly) finish while the body is still incomplete. A slow machine
+      // can only make this window shorter in effect, never turn a correct close() into a failure.
       setTimeout(() => {
         closedBeforeBodyEnded = closed;
         req.end(body.slice(10));
       }, 100);
-    }, 50);
+    });
+    req.write(body.slice(0, 10)); // the request is in flight: the body is not complete yet
   });
   assert.equal(closedBeforeBodyEnded, false, 'close() waits for the request in flight');
   assert.equal(response.status, 201);

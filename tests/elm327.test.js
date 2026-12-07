@@ -6,6 +6,11 @@ import assert from 'node:assert/strict';
 import { ELM327, ElmError, DEFAULT_TIMEOUTS } from '../js/elm/elm327.js';
 import { identifyAdapter, compareVersions, OFFICIAL_VERSIONS, ADAPTER_TESTS } from '../js/elm/identify.js';
 import { PROTOCOL_NAMES } from '../js/elm/parse.js';
+import { useVirtualClock } from './virtual-clock.js';
+
+// Every test here is about timing (replies vs. timeouts, late prompts vs. the resync window): run them
+// on a virtual clock so the order of events never depends on how busy the machine is.
+useVirtualClock();
 
 const FAST = { command: 150, request: 200, search: 600, reset: 120, resync: 40, settle: 0 };
 
@@ -224,6 +229,10 @@ test('timeout → TIMEOUT; the late reply is discarded before the next command',
   assert.deepEqual(t.cmds(), ['0105', 'ATRV']);
 });
 
+// Timeline (virtual ms after writing 0105): 40 timeout → resync waits 10 ms → 50 ATRV written →
+// 90 the late, empty '>' lands while ATRV waits (must be skipped, not taken as ATRV's reply) → 250 the
+// real ATRV reply. On the real clock a stall of ~50 ms collapsed 40/50/90 and the '>' landed during
+// the resync instead, so the path under test never ran.
 test('timeout: an empty late ">" arriving during the next command is skipped', async () => {
   const { elm, log } = await makeElm({
     '0105': { text: '', late: '>', lateDelay: 90 },

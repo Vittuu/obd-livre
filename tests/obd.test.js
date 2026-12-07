@@ -10,6 +10,11 @@ import { ELM327, ElmError } from '../js/elm/elm327.js';
 import {
   splitLines, detectError, parseResponse, makeError, negativeResponseError, isCanProtocol, bytesToHex,
 } from '../js/elm/parse.js';
+import { useVirtualClock } from './virtual-clock.js';
+
+// The LivePoller tests count requests around backoff pauses (250 ms, 500 ms) and poll with waitFor: a
+// virtual clock makes "exactly 5 calls before the backoff" independent of how busy the machine is.
+useVirtualClock();
 
 const ascii = (s) => [...s].map((c) => c.charCodeAt(0));
 const VIN = '9ZZTESTE0XX000001';
