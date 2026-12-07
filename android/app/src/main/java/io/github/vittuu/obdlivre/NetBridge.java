@@ -26,6 +26,7 @@ import java.util.concurrent.Executors;
  * Result event: window.__obdNative("http", {id, status, body, error}).
  */
 public final class NetBridge {
+    /** Largest response body read from the API (1 MiB); a bigger one fails instead of filling memory. */
     private static final int MAX_BODY = 1 << 20;
 
     private final WebView web;

@@ -28,14 +28,7 @@ jobs:
       - name: Testes (node --test)
         run: npm test
 
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.11.1'
+      - uses: ./.github/actions/preparar-android
 
       # The permanent signing key, kept in the repository secrets by tools/criar-chave-assinatura.ps1.
       # Android installs an update over the installed app only when both are signed with the same key.

@@ -1,0 +1,19 @@
+name: Preparar o build Android
+description: >
+  Java e Gradle nas versões que o app usa, com o cache do Gradle (dependências, wrapper e
+  build cache). Usado pelo APK da main (android.yml) e pela compilação dos PRs (android-pr.yml),
+  para que as versões fiquem num lugar só.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: 17
+
+    # setup-gradle guarda e restaura o cache do Gradle. Só as execuções da main gravam o cache;
+    # os PRs apenas leem, então um PR não suja o cache que a main usa.
+    - uses: gradle/actions/setup-gradle@v4
+      with:
+        gradle-version: '8.11.1'
