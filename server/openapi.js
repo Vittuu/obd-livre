@@ -983,16 +983,18 @@ export function createOpenApiDocument({ version = API_VERSION, serverUrl = API_B
               type: ['string', 'null'],
               format: 'date-time',
               description:
-                'Quando o celular entregou a viagem mais recente que o servidor recebeu (o firstReceivedAt dela): diz se ele ' +
+                'Quando chegou a viagem mais nova que o servidor recebeu (o firstReceivedAt dela): diz se o celular ' +
                 'está falando com o servidor. Uma correção de viagem antiga não desloca este campo.',
             },
             minutesSinceLastTripReceived: { type: ['integer', 'null'], minimum: 0, description: 'Minutos desde esse último envio.' },
             mayBeMissingTrips: {
               type: 'boolean',
               description:
-                'true quando a viagem mais recente do servidor terminou antes do fim da janela: pode haver viagem ainda ' +
-                'no celular. Peça ao usuário para abrir o OBD Livre e consulte de novo antes de concluir que o app estava ' +
-                'desligado. Nunca invente km.',
+                'true quando ainda pode chegar leitura da janela: ela vai até agora (pode haver viagem em andamento) ou ' +
+                'terminou há menos de 15 minutos sem nada chegando depois (sem rede, o app segura só os últimos ~10 minutos ' +
+                'de leituras e reenvia quando a conexão volta). Peça ao usuário para conferir se o OBD Livre está aberto e ' +
+                'alcançando o servidor e consulte de novo em alguns minutos. false depois disso: o que não chegou se perdeu. ' +
+                'Nunca invente km.',
             },
             text: { type: 'string', description: 'O que fazer a respeito, em português.' },
           },

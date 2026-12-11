@@ -212,10 +212,11 @@ test('route with no network: coming back to the front delivers it, and a later r
   const from = new Date(T0).toISOString();
   const to = new Date(T0 + 30 * MIN).toISOString();
   const route = `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
-  clock = T0 + 60 * MIN;
+  clock = T0 + 40 * MIN; // 10 min after the window: within the margin in which readings still arrive
   const before = await server.api(`/briefing?${route}`);
   assert.equal(before.status, 200);
   assert.equal(before.json.dataCompleteness.mayBeMissingTrips, true, 'a rota ainda está no celular');
+  clock = T0 + 60 * MIN;
 
   // --- the app comes back to the front, with network: one cue empties the queue and asks the
   // service back (the drive is over, so there is nothing to start).

@@ -1044,7 +1044,7 @@ test('GET /briefing answers in one call what the bot would ask in four', async (
   assert.equal(b.dataCompleteness.lastTripEndedAt, daysAgo(4));
   assert.equal(b.dataCompleteness.mayBeMissingTrips, false, 'the phone was heard from after the window ended');
   assert.equal(b.dataCompleteness.minutesSinceLastTripReceived, 0);
-  assert.match(b.dataCompleteness.text, /nada dessa janela ficou para trás/);
+  assert.match(b.dataCompleteness.text, /tudo o que ele mandou dessa janela já chegou/);
   assert.deepEqual(b.warnings, b.summary.warnings, 'nothing to add here');
 
   // A window of a route already closed, with no trip of its own: it says what to do, never a km.
@@ -1076,11 +1076,11 @@ test('GET /briefing answers in one call what the bot would ask in four', async (
   }
 });
 
-// Issue #7: the phone stayed offline for the whole window and, after it closed, the bot corrected an
-// old trip the way docs/BOT.md teaches (same id, one field). The correction rewrites that trip's
-// receivedAt; if that counted as a delivery, mayBeMissingTrips would turn false and the briefing
-// would promise that nothing of the window was left on the phone.
-test('GET /briefing: a correction after the window does not clear the warning of trips still on the phone', async () => {
+// Issue #7: the phone was offline at the end of the window and, right after it closed, the bot
+// corrected an old trip the way docs/BOT.md teaches (same id, one field). The correction rewrites that
+// trip's receivedAt; if that counted as a delivery, mayBeMissingTrips would turn false while the
+// readings the phone holds without network (the last ~10 minutes) can still arrive.
+test('GET /briefing: a correction after the window does not clear the warning of readings still on the way', async () => {
   const now = Date.now();
   const daysAgo = (days) => new Date(now - days * DAY_MS).toISOString();
   // Two trips the phone delivered when they ended, before the window. One of them was stored by a
@@ -1105,8 +1105,8 @@ test('GET /briefing: a correction after the window does not clear the warning of
   );
   const server = await start({ dataDir });
 
-  // The window is yesterday's route: no trip of its own, and nothing arrived after it closed.
-  const route = `from=${encodeURIComponent(daysAgo(2))}&to=${encodeURIComponent(daysAgo(1))}`;
+  // The window is a route that ended 5 minutes ago: no trip of its own, and nothing arrived after it.
+  const route = `from=${encodeURIComponent(daysAgo(1))}&to=${encodeURIComponent(new Date(now - 5 * 60_000).toISOString())}`;
   const before = await server.api(`/briefing?${route}`);
   assert.equal(before.status, 200);
   assert.equal(before.json.dataCompleteness.mayBeMissingTrips, true);
@@ -1128,7 +1128,8 @@ test('GET /briefing: a correction after the window does not clear the warning of
   assert.equal(after.json.dataCompleteness.mayBeMissingTrips, true, 'a write by the bot is not a delivery by the phone');
   assert.equal(after.json.dataCompleteness.lastTripReceivedAt, daysAgo(3));
   assert.equal(after.json.dataCompleteness.minutesSinceLastTripReceived, 3 * 24 * 60);
-  assert.match(after.json.dataCompleteness.text, /O celular enviou pela última vez há 3 dias\./);
+  assert.match(after.json.dataCompleteness.text, /O celular enviou leituras pela última vez há 3 dias\./);
+  assert.match(after.json.dataCompleteness.text, /Tailscale/);
   assert.ok(after.json.warnings.includes(after.json.dataCompleteness.text), 'the bot still reads it in the warnings');
 
   // And a trip that really arrives after the window still closes it, as it always did.
@@ -1136,7 +1137,7 @@ test('GET /briefing: a correction after the window does not clear the warning of
   assert.equal(late.status, 201);
   const synced = await server.api(`/briefing?${route}`);
   assert.equal(synced.json.dataCompleteness.mayBeMissingTrips, false);
-  assert.match(synced.json.dataCompleteness.text, /nada dessa janela ficou para trás/);
+  assert.match(synced.json.dataCompleteness.text, /tudo o que ele mandou dessa janela já chegou/);
   await server.close();
 });
 

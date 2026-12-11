@@ -472,6 +472,16 @@ function briefingConsumption(summary, unit) {
   };
 }
 
+/**
+ * How long after the end of a window its readings can still arrive. The app is only a bridge: it
+ * streams the readings live and, without network, holds just the last ~10 minutes in memory and
+ * resends them when the connection comes back; the server rebuilds an open trip at most once a minute
+ * and closes it 5 minutes after the last batch. Past this margin nothing of the window is still on its
+ * way: what did not arrive was lost with the connection, and asking the user to open the app again
+ * recovers nothing.
+ */
+export const LIVE_ARRIVAL_MS = 15 * 60_000;
+
 /** Whether the window's trips are all in: the reasoning docs/BOT.md used to describe by hand. */
 function briefingCompleteness(trips, summary, toMsValue, nowMs) {
   const lastTrip = latest(trips, 'endedAt');
@@ -484,13 +494,20 @@ function briefingCompleteness(trips, summary, toMsValue, nowMs) {
     const time = timeOf(trip?.firstReceivedAt ?? trip?.receivedAt);
     if (time !== null && (lastReceived === null || time > lastReceived)) lastReceived = time;
   }
+  // The last time the phone was heard from: a trip in progress keeps its first arrival from when it
+  // started, but its end moves with every reading that comes in (live).
+  const lastHeard = Math.max(lastReceived ?? -Infinity, lastEnded === null ? -Infinity : Math.min(lastEnded, nowMs));
   const openWindow = toMsValue >= nowMs;
-  // Nothing of the window is still on the phone when a trip ended after the window closed, or when a
-  // trip arrived for the first time after that: a sync empties the queue oldest first, so an arrival
-  // at that moment means every trip that had ended was already in.
+  // Everything the phone sent of the window is in when readings from after the window are already
+  // here (a trip, open or closed, whose last reading is after the end), or when a trip first arrived
+  // after the end: the readings go out live and the ones held without network are resent oldest
+  // first, so a later arrival means the earlier ones were sent.
   const closedByTrip = lastEnded !== null && lastEnded >= toMsValue;
   const closedBySync = lastReceived !== null && lastReceived >= toMsValue;
-  const mayBeMissingTrips = !closedByTrip && !closedBySync;
+  // And with no such evidence, once the window is LIVE_ARRIVAL_MS in the past, nothing more of it can
+  // arrive: nothing waits on the phone any longer.
+  const settled = !openWindow && nowMs - toMsValue >= LIVE_ARRIVAL_MS;
+  const mayBeMissingTrips = !closedByTrip && !closedBySync && !settled;
   const parts = [];
   if (lastEnded === null) parts.push('O servidor ainda não recebeu nenhuma viagem do celular.');
   else if (summary.trips.count === 0) {
@@ -501,20 +518,31 @@ function briefingCompleteness(trips, summary, toMsValue, nowMs) {
         `${formatDateTime(lastEnded)}.`,
     );
   }
-  if (lastReceived !== null) parts.push(`O celular enviou pela última vez ${agoText(nowMs - lastReceived)}.`);
-  if (!mayBeMissingTrips) {
+  if (Number.isFinite(lastHeard)) parts.push(`O celular enviou leituras pela última vez ${agoText(nowMs - lastHeard)}.`);
+  const lost =
+    'Se o celular ficou sem conexão com o servidor por mais de uns 10 minutos durante a rota, ou se o app foi fechado, ' +
+    'as leituras desse trecho se perderam: o app não guarda nada no celular. Nunca invente km.';
+  if (closedByTrip || closedBySync) {
     parts.push(
       closedByTrip
-        ? 'O servidor já tem viagem que terminou depois do fim da janela: nada dessa janela ficou no celular.'
-        : 'O celular já enviou viagens depois do fim da janela: nada dessa janela ficou para trás.',
+        ? 'O servidor já tem leituras de depois do fim da janela: tudo o que o celular mandou dessa janela já chegou.'
+        : 'O celular já mandou viagem nova depois do fim da janela: tudo o que ele mandou dessa janela já chegou.',
+    );
+  } else if (settled) {
+    parts.push(
+      'A janela terminou há mais de 15 minutos: o app manda as leituras ao vivo, então nada mais dessa janela vai chegar. ' +
+        `${lost} Se o usuário rodou e a janela não tem a viagem, use o km que ele informar.`,
     );
   } else if (openWindow) {
-    parts.push('A janela vai até agora, então pode haver viagem em andamento ou ainda não enviada.');
+    parts.push(
+      'A janela vai até agora, então pode haver viagem em andamento: ela já aparece aqui, atualizada no máximo a cada ' +
+        'minuto, e fecha quando a ignição desliga ou 5 minutos depois da última leitura.',
+    );
   } else {
     parts.push(
-      'Isso é antes do fim da janela, então o celular pode não ter enviado tudo: o app guarda as viagens e envia no fim ' +
-        'de cada viagem, ao abrir o app e a cada 2 minutos com ele aberto. Peça ao usuário para conferir o Tailscale no ' +
-        'celular e abrir o OBD Livre (ou tocar em Ajustes → Integração → Enviar agora) e consulte de novo. Nunca invente km.',
+      'A janela terminou há pouco, então leituras dos últimos minutos ainda podem chegar: sem rede, o app segura até uns ' +
+        '10 minutos de leituras e reenvia quando a conexão volta. Peça ao usuário para conferir se o OBD Livre está aberto ' +
+        `no celular e alcançando o servidor (Tailscale conectado) e consulte de novo em alguns minutos. ${lost}`,
     );
   }
   return {

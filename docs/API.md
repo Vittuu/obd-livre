@@ -360,10 +360,10 @@ traz um `text` com a **frase pronta em português**.
   },
   "dataCompleteness": {            // o celular já mandou tudo dessa janela?
     "tripsInPeriod": 23,
-    "lastTripEndedAt": "…", "lastTripReceivedAt": "…",  // a última entrega do celular (primeira chegada)
+    "lastTripEndedAt": "…", "lastTripReceivedAt": "…",  // a última viagem nova do celular (primeira chegada)
     "minutesSinceLastTripReceived": 4,
     "mayBeMissingTrips": false,
-    "text": "23 viagens nessa janela; … O servidor já tem viagem que terminou depois do fim da janela: nada dessa janela ficou no celular."
+    "text": "23 viagens nessa janela; … O servidor já tem leituras de depois do fim da janela: tudo o que o celular mandou dessa janela já chegou."
   },
   "warnings": [ "os avisos do resumo, da calibração e dos dados incompletos, sem repetir" ],
   "summary": { …o corpo inteiro de GET /summary para a mesma janela… }
@@ -372,12 +372,25 @@ traz um `text` com a **frase pronta em português**.
 
 - `route.km` é `null` quando a janela não teve viagem nenhuma — de propósito, para o bot não lançar
   0 km. O que fazer está em `dataCompleteness.text`.
-- `mayBeMissingTrips` é `false` quando alguma viagem terminou **depois** do fim da janela, ou quando o
-  celular entregou alguma viagem depois disso: a fila é enviada da mais antiga para a mais nova, então
-  uma entrega naquele momento significa que tudo o que já havia terminado estava lá. Nos outros casos é
-  `true`, e o texto diz o que pedir ao usuário. "Entregou" aqui é a **primeira** chegada de uma viagem
-  (`firstReceivedAt`): corrigir uma viagem antiga reescreve o `receivedAt` dela e **não** conta como
-  entrega, para o aviso não desaparecer por causa de uma escrita do próprio bot.
+- `mayBeMissingTrips` diz se ainda pode chegar alguma leitura da janela. O app não guarda viagens: ele
+  manda as leituras ao vivo e, sem rede, segura só os últimos ~10 minutos na memória, reenviando quando
+  a conexão volta (o que passar disso, ou o que estava no app quando ele foi fechado, se perde). Uma
+  viagem em andamento já aparece em `/trips`, atualizada no máximo a cada minuto, e fecha no fim da
+  viagem ou 5 minutos depois da última leitura. Por isso é `false` quando:
+  - alguma viagem, aberta ou fechada, tem leitura **depois** do fim da janela (`endedAt` depois dele);
+  - ou uma viagem **nova** chegou depois do fim da janela: as leituras seguradas sem rede são
+    reenviadas da mais antiga para a mais nova, então tudo o que era de antes já tinha sido mandado;
+  - ou a janela terminou há **15 minutos ou mais** (`LIVE_ARRIVAL_MS`: os 10 minutos que o app segura,
+    mais a atualização por minuto e uma folga): nada mais dela pode chegar, e o texto lembra que
+    leituras de um período sem conexão se perderam e que o bot nunca deve inventar km.
+
+  Nos outros casos (janela indo até agora, ou terminada há pouco) é `true`, e o texto diz o que pedir
+  ao usuário: conferir se o OBD Livre está aberto no celular e alcançando o servidor (Tailscale) e
+  consultar de novo em alguns minutos. "Chegou" aqui é a **primeira** chegada de uma viagem
+  (`firstReceivedAt`): corrigir uma viagem antiga reescreve o `receivedAt` dela e **não** conta, para o
+  aviso não desaparecer por causa de uma escrita do próprio bot. Na frase, "o celular enviou leituras
+  pela última vez" usa a mais recente entre essa primeira chegada e o `endedAt` da última viagem (uma
+  viagem em andamento chegou há tempo, mas o fim dela anda a cada leitura).
 - `lastFillup` e `lastClosedTank` olham **todo o histórico**, não só a janela (é o que o bot precisa
   para não duplicar um abastecimento e para falar do "último tanque").
 
@@ -434,10 +447,9 @@ Como cada valor sai:
 - **`version`** é um resumo (hash) só dos quatro valores de `vehicle`. Entre abastecimentos ela não
   muda, e o app não faz nada: silêncio total. O app guarda a última versão aplicada em
   `localStorage["obd-livre:server-settings"]`.
-- **Quando o app lê:** no ciclo de sincronização que ele já tem — no fim de cada viagem, ao abrir o app
-  e a cada 2 minutos com ele aberto —, mesmo sem viagem nenhuma para enviar. Assim um abastecimento
-  registrado pelo bot chega ao app antes da viagem seguinte. Sem endereço e token, ou com o envio
-  automático desligado em Ajustes → Integração, o app não faz requisição nenhuma.
+- **Quando o app lê:** sempre que está aberto e alcança o servidor, mesmo sem viagem. Assim um
+  abastecimento registrado pelo bot chega ao app antes da viagem seguinte. Sem endereço e token em
+  Ajustes → Integração, o app não faz requisição nenhuma.
 - **O servidor sempre ganha:** não há resolução de conflito. O usuário pode mudar esses valores na tela
   **Consumo** do app, e eles valem até o servidor publicar uma versão nova — aí a dele vale. A tela
   **Ajustes → Integração** mostra quais ajustes vieram do servidor, quando, por quê, e avisa que ele
@@ -464,21 +476,13 @@ Como cada valor sai:
    cada viagem), ou seja, o fator que faria a estimativa do app bater com a bomba nos trechos que ele viu.
    Média ponderada pelos km dos até 3 intervalos mais recentes.
 
-## Modo webhook (alternativa à API)
+## O app só fala com a OBD Livre API
 
-Se o seu bot tiver um endereço próprio para receber dados, escolha **Webhook** em Ajustes → Integração.
-O app manda cada viagem para esse endereço, exatamente como foi digitado, com `POST` e o corpo
-`{ "type": "trip", "source": "obd-livre", "trip": { …mesmos campos de POST /trips… } }`, e o token, se
-houver, em `Authorization: Bearer`. O botão "Testar conexão" manda `{ "type": "ping", "source": "obd-livre", "sentAt": "…" }`.
-
-- Resposta `2xx`: viagem entregue.
-- `400`, `409`, `410`, `413`, `415` ou `422`: viagem recusada. Ela sai da fila e fica guardada no app, em
-  "viagens recusadas" (Ajustes → Integração), com a mensagem do servidor, para reenviar ou descartar.
-- Qualquer outra resposta ou falha de rede: o app tenta de novo mais tarde, sem perder a viagem.
-- Redirecionamentos (`3xx`) não são seguidos, porque transformariam o `POST` em `GET`: use o endereço final.
-
-No modo webhook não há resumo, consumo real, calibração nem ajustes do veículo vindos do servidor:
-isso fica por conta do seu bot, e os ajustes do app continuam sendo os que o usuário digitar.
+O app é só a ponte entre o adaptador e este servidor: não há mais modo webhook, fila de viagens no
+celular, lista de "viagens recusadas" nem o botão "Ajustes → Integração → Enviar agora". Um bot que
+queira as viagens lê `GET /trips` ou `GET /briefing` daqui. Sem rede, o app segura só os últimos ~10
+minutos de leituras na memória e reenvia quando a conexão volta; se o app fechar ou ficar sem rede por
+mais tempo, o que não foi enviado se perde.
 
 ## Exemplos para o bot
 
