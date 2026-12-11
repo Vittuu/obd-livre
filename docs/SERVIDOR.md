@@ -66,7 +66,7 @@ deve mostrar `OBD Livre API no ar`.
 | O quê | Onde |
 |---|---|
 | Código (este repositório, montado só para leitura) | `/srv/projects/active/obd-livre` |
-| Dados: `db.json` e as cópias diárias (`db.json.bak-AAAA-MM-DD`, 7 dias) | `/srv/data/obd-livre` |
+| Dados: `db.json`, as cópias diárias (`db.json.bak-AAAA-MM-DD`, 7 dias) e a pasta `readings` (leituras ao vivo de cada viagem) | `/srv/data/obd-livre` |
 | Token (`OBD_API_TOKEN`) e endereço público (`OBD_API_PUBLIC_URL`) | `/srv/secrets/obd-livre.env` |
 | Stack: `docker-compose.yml` (link para `deploy/docker`) e `.env` com as escolhas | `/srv/stacks/apps/obd-livre` |
 
@@ -131,7 +131,9 @@ porta, troque também o `8642` do comando do Tailscale Serve.
 - O token continua obrigatório em todas as chamadas, menos `/`, `/health` e `/openapi.json`.
 - O container roda com o seu usuário, com o sistema de arquivos somente leitura (só a pasta de dados
   aceita gravação) e sem privilégios extras. Os logs têm rotação (3 arquivos de 1 MB).
-- Para uma cópia fora do servidor, copie a pasta `/srv/data/obd-livre`.
+- Para uma cópia fora do servidor, copie a pasta `/srv/data/obd-livre` inteira: as leituras ao vivo (pasta
+  `readings`) ficam fora do `db.json` e não entram nas cópias diárias dele. Elas crescem com o uso
+  (algumas centenas de kB por hora de viagem).
 
 ## Problemas comuns
 
