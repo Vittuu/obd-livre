@@ -82,8 +82,23 @@ test('safe: the database not deleted (error, blocked forever) means trying again
   assert.equal(storage.getItem(CLEANUP_DONE_KEY), null);
   assert.equal(storage.map.has('obd-livre:drive'), false, 'as chaves já saíram');
 
-  const blocked = await cleanupLegacyData({ storage, indexedDB: fakeIdb('never'), timeoutMs: 20 });
+  // Blocked forever (another tab holds the database and never lets go): the deadline ends the
+  // cleanup, so the app is never stuck on it. The test keeps the deadline and fires it itself: no
+  // real wait, and nothing left pending that never settles.
+  const deadlines = [];
+  const timers = {
+    setTimeout: (fn, ms) => { const d = { fn, ms }; deadlines.push(d); return d; },
+    clearTimeout: (d) => { d.cleared = true; },
+  };
+  const blockedIdb = fakeIdb('never');
+  const pending = cleanupLegacyData({ storage, indexedDB: blockedIdb, timers });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(blockedIdb.deleted, [LEGACY_DB], 'tentou apagar');
+  assert.deepEqual(deadlines.map((d) => d.ms), [10000], 'com prazo de 10 s');
+  deadlines[0].fn();
+  const blocked = await pending;
   assert.equal(blocked.done, false);
+  assert.equal(storage.getItem(CLEANUP_DONE_KEY), null, 'tenta de novo na próxima abertura');
 
   const throwing = { deleteDatabase() { throw new Error('SecurityError'); } };
   assert.equal((await cleanupLegacyData({ storage, indexedDB: throwing })).done, false);

@@ -26,19 +26,19 @@ function storageOf(storage) {
 }
 
 /** Deletes the database; resolves true when it is gone (or never existed), false on failure. */
-function deleteDatabase(idb, name, timeoutMs) {
+function deleteDatabase(idb, name, timeoutMs, timers) {
   return new Promise((resolve) => {
     let done = false;
     const finish = (ok) => {
       if (done) return;
       done = true;
-      clearTimeout(timer);
+      timers.clearTimeout(timer);
       resolve(ok);
     };
     // "blocked" (another page still holds it) is not an answer: the deletion goes through once that
-    // page lets go. Past the deadline the next start tries again.
-    const timer = setTimeout(() => finish(false), timeoutMs);
-    timer?.unref?.();
+    // page lets go. Past the deadline the next start tries again, so the cleanup always ends.
+    const timer = timers.setTimeout(() => finish(false), timeoutMs);
+    timer?.unref?.(); // in Node (tests) the deadline alone never holds the process open
     let req;
     try { req = idb.deleteDatabase(name); } catch { finish(false); return; }
     req.onsuccess = () => finish(true);
@@ -48,11 +48,13 @@ function deleteDatabase(idb, name, timeoutMs) {
 
 /**
  * Runs the cleanup unless it already ran.
- * @param {{ storage?: Storage, indexedDB?: IDBFactory|null, timeoutMs?: number }} [options]
+ * @param {{ storage?: Storage, indexedDB?: IDBFactory|null, timeoutMs?: number,
+ *   timers?: { setTimeout: Function, clearTimeout: Function } }} [options]
+ *   timers: where the deadline is kept (default the global ones; tests pass their own)
  * @returns {Promise<{ skipped: boolean, removedKeys: string[], database: boolean, done: boolean }>}
  *   removedKeys: keys that held something; database: the old database was deleted now
  */
-export async function cleanupLegacyData({ storage, indexedDB, timeoutMs = 10000 } = {}) {
+export async function cleanupLegacyData({ storage, indexedDB, timeoutMs = 10000, timers = globalThis } = {}) {
   const out = { skipped: false, removedKeys: [], database: false, done: false };
   const ls = storageOf(storage);
   if (!ls) return { ...out, skipped: true };
@@ -81,7 +83,7 @@ export async function cleanupLegacyData({ storage, indexedDB, timeoutMs = 10000 
   try { idb = indexedDB === undefined ? globalThis.indexedDB ?? null : indexedDB; } catch { idb = null; }
   let ok = true;
   if (idb && typeof idb.deleteDatabase === 'function') {
-    ok = await deleteDatabase(idb, LEGACY_DB, timeoutMs);
+    ok = await deleteDatabase(idb, LEGACY_DB, timeoutMs, timers);
     out.database = ok;
   }
   if (ok) {
