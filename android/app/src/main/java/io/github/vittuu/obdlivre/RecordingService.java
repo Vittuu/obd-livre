@@ -70,7 +70,7 @@ public final class RecordingService extends Service {
             ctx.startForegroundService(new Intent(ctx, RecordingService.class));
             return true;
         } catch (Exception e) {
-            Log.w(TAG, "Android recusou iniciar o serviço de gravação", e);
+            Log.w(TAG, "Android recusou iniciar o serviço de envio", e);
             return false;
         }
     }
@@ -190,8 +190,8 @@ public final class RecordingService extends Service {
         NotificationManager nm = getSystemService(NotificationManager.class);
         if (nm != null && nm.getNotificationChannel(CHANNEL) == null) {
             NotificationChannel c = new NotificationChannel(
-                    CHANNEL, "Gravação da viagem", NotificationManager.IMPORTANCE_LOW);
-            c.setDescription("Aviso discreto enquanto o app está lendo o carro.");
+                    CHANNEL, "Envio da viagem", NotificationManager.IMPORTANCE_LOW);
+            c.setDescription("Aviso discreto enquanto o app lê o carro e envia as leituras para o servidor.");
             c.setShowBadge(false);
             c.enableVibration(false);
             c.setSound(null, null);
@@ -204,8 +204,8 @@ public final class RecordingService extends Service {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle("Gravando a viagem")
-                .setContentText("Pode apagar a tela: o OBD Livre continua lendo o carro.")
+                .setContentTitle("Enviando para o servidor")
+                .setContentText("Pode apagar a tela: o OBD Livre continua lendo o carro e enviando as leituras.")
                 .setContentIntent(tap)
                 .setOngoing(true)
                 .setShowWhen(false)

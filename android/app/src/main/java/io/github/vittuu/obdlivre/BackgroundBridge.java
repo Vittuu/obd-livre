@@ -23,7 +23,7 @@ import org.json.JSONObject;
  * The notification permission (Android 13+) is only asked for when the first drive starts, never
  * when the app opens: requestNotifications() answers with
  * window.__obdNative("notifications", {granted}). Denied, the recording still goes on — only the
- * "Gravando a viagem" line in the shade is left out — so the page just says so once.
+ * "Enviando para o servidor" line in the shade is left out — so the page just says so once.
  *
  * Whether the service is up is not for start() to answer: the page is told as
  * window.__obdNative("background-state", {running}) whenever it really changes
@@ -126,7 +126,7 @@ public final class BackgroundBridge {
         emit("notifications", granted ? "{\"granted\":true}" : "{\"granted\":false}");
     }
 
-    /** True when the "Gravando a viagem" notification can be shown (Android 13+: the permission). */
+    /** True when the "Enviando para o servidor" notification can be shown (Android 13+: the permission). */
     private boolean notificationsAllowed() {
         try {
             NotificationManager nm = activity.getSystemService(NotificationManager.class);

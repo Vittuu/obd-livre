@@ -3,7 +3,7 @@
 import { el, icon, toast, copyText, fmtNum, replaceChildren } from './dom.js';
 import { identifyAdapter } from '../elm/identify.js';
 import { PROTOCOL_NAMES } from '../elm/parse.js';
-import { diagnosticReportText } from '../data/export.js';
+import { diagnosticReportText } from '../data/report.js';
 import { describeEnvironment, environmentInputs } from '../transport/util.js';
 import { isAndroidApp, bluetoothStatus } from '../transport/android.js';
 

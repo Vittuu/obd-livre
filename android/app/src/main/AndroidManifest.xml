@@ -20,7 +20,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Android 13+: asked when the first drive starts, never when the app opens. Denied, the
-         recording still works; only the "Gravando a viagem" line in the shade is left out. -->
+         recording still works; only the "Enviando para o servidor" line in the shade is left out. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />

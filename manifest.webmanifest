@@ -1,7 +1,7 @@
 {
   "name": "OBD Livre",
   "short_name": "OBD Livre",
-  "description": "Diagnóstico OBD-II livre e sem anúncios para adaptadores ELM327: painel ao vivo, gravação, códigos de falha e consumo.",
+  "description": "Diagnóstico OBD-II livre e sem anúncios para adaptadores ELM327: painel ao vivo, códigos de falha e consumo, com as leituras enviadas ao vivo para o seu servidor.",
   "lang": "pt-BR",
   "dir": "ltr",
   "start_url": "./",
