@@ -41,6 +41,8 @@ globalThis.localStorage = {
 
 const realNow = Date.now;
 const realFetch = globalThis.fetch;
+const realSetTimeout = globalThis.setTimeout;
+const realClearTimeout = globalThis.clearTimeout;
 
 /** Clock driven by the test: `advance(ms)` moves time and runs the timers that came due, in order. */
 function manualClock(start) {
@@ -142,13 +144,47 @@ const settle = async (turns = 20) => {
   for (let i = 0; i < turns; i++) await new Promise((resolve) => setImmediate(resolve));
 };
 
-/** Waits for `cond`, turn by turn: sending is real HTTP, so the answer comes when the I/O does. */
+/**
+ * Safety net in REAL time, never the test's clock: sending is real HTTP to the real server, so how
+ * many turns of the event loop an answer takes depends on the machine. Nothing here waits for it
+ * to pass; it only turns a hang into a failure instead of a cancelled test.
+ */
+const REAL_LIMIT_MS = 10_000;
+
+/**
+ * `promise`, or a failure naming `what` if REAL_LIMIT_MS of real time pass with no progress: the
+ * limit restarts whenever `progress()` changes (one more batch reached the server), so a slow
+ * machine sending many batches never trips it; only a hang does.
+ */
+async function within(promise, what, progress = () => 0) {
+  let timer;
+  const limit = new Promise((_, reject) => {
+    let seen = progress();
+    let last = performance.now();
+    const check = () => {
+      if (progress() !== seen) {
+        seen = progress();
+        last = performance.now();
+      }
+      if (performance.now() - last > REAL_LIMIT_MS) reject(new Error(`esperando: ${what}`));
+      else timer = realSetTimeout(check, 100);
+    };
+    timer = realSetTimeout(check, 100);
+  });
+  try {
+    return await Promise.race([promise, limit]);
+  } finally {
+    realClearTimeout(timer);
+  }
+}
+
+/** Waits for `cond`, turn by turn, however many turns the I/O needs (up to REAL_LIMIT_MS). */
 async function waitFor(cond, what) {
-  for (let i = 0; i < 50_000; i++) {
-    if (cond()) return;
+  const deadline = performance.now() + REAL_LIMIT_MS;
+  while (!cond()) {
+    if (performance.now() > deadline) assert.fail(`esperando: ${what}`);
     await new Promise((resolve) => setImmediate(resolve));
   }
-  assert.fail(`esperando: ${what}`);
 }
 
 /** One poll cycle 1 s after the previous one, with the car's own counter (0x31) advancing. */
@@ -275,7 +311,8 @@ test('route with no network: the briefing waits; back in front, each drive arriv
   globalThis.__obdNative?.('app-state', { visible: true });
   // The lost answer holds the first batch for one retry (5 s of the app's clock).
   for (let i = 0; i < 20 && (app.streamer.active || app.streamer.status().pendingBatches); i++) {
-    await waitFor(() => !app.streamer._flushing, 'o envio em andamento terminar');
+    // The send in progress is a promise: wait for it, not for a number of turns.
+    if (app.streamer._flushing) await within(app.streamer._flushing, 'o envio em andamento terminar', () => posts.length);
     if (app.streamer.queue.length) clock.advance(5000);
   }
   await waitFor(() => !app.streamer.active, 'a volta ao primeiro plano entregar a rota');
