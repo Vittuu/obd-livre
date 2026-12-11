@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="css/app.css">
   <script type="module">
     // Development only (not bundled in the APK): fakes the Java bridges of the Android app
-    // (window.AndroidBluetooth / AndroidFiles / AndroidApp) on top of the simulator, to preview the
+    // (window.AndroidBluetooth / AndroidApp) on top of the simulator, to preview the
     // app flows — device picker, native connection, files saved to Downloads — in a desktop browser.
     // Open http://localhost:8080/tools/android-preview.html with `npm start` running.
     import { CarSimulator } from './js/sim/simulator.js';
@@ -49,13 +49,6 @@
       },
       disconnect() { sim = null; session++; },
       openSettings() { console.log('[prévia] abrir configurações de Bluetooth'); },
-    };
-    window.AndroidFiles = {
-      saveText(name, mime, text) {
-        console.log('[prévia] salvar', name, mime, `${text.length} caracteres`);
-        return JSON.stringify({ ok: true, path: `Download/OBD Livre/${name}` });
-      },
-      shareText(name) { return JSON.stringify({ ok: true, path: `Download/OBD Livre/${name}` }); },
     };
     window.AndroidApp = {
       version: () => '0.2.prévia',

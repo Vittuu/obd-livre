@@ -1,8 +1,6 @@
 package io.github.vittuu.obdlivre;
 
 import android.app.Activity;
-import android.content.ActivityNotFoundException;
-import android.content.ClipData;
 import android.content.Intent;
 import android.graphics.Insets;
 import android.net.Uri;
@@ -12,7 +10,6 @@ import android.util.Log;
 import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.ConsoleMessage;
-import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -30,33 +27,27 @@ import java.util.Map;
 
 /**
  * Hosts the OBD Livre web app (bundled in assets/www) in a WebView and exposes the native bridges:
- * AndroidBluetooth (Bluetooth Classic SPP to the ELM327), AndroidFiles (save/share exports),
- * AndroidApp (keep screen on, app settings), AndroidNet (optional API sync) and AndroidBackground
- * (recording with the screen off). Everything runs offline: the pages are served from the APK
- * through a virtual https origin, so ES modules, IndexedDB and localStorage work normally. File
- * inputs (importing a session JSON) open the system file picker.
+ * AndroidBluetooth (Bluetooth Classic SPP to the ELM327), AndroidApp (keep screen on, app settings),
+ * AndroidNet (requests to the OBD Livre API, which receives the live readings) and AndroidBackground
+ * (reading and sending with the screen off). The pages are served from the APK through a virtual
+ * https origin, so ES modules and localStorage work normally.
  *
  * The page is told when the app goes to the background and comes back through
- * window.__obdNative("app-state", {visible}): while a drive is being recorded the WebView keeps
+ * window.__obdNative("app-state", {visible}): while a drive is being sent the WebView keeps
  * counting as visible to the engine (see BackgroundWebView), so the page's own visibilitychange
- * never fires and this is what it goes by to save the drive in progress.
+ * never fires and this is what it goes by (back in front: retry the sending, restart the service).
  */
 public class MainActivity extends Activity {
     static final String TAG = "OBDLivre";
     static final String HOST = "appassets.androidplatform.net";
     static final String START_URL = "https://" + HOST + "/www/index.html";
     static final int REQ_BLUETOOTH = 41;
-    static final int REQ_FILE = 42;
     static final int REQ_NOTIFICATIONS = 43;
-    /** Types offered by the file picker: session JSON, whatever type the file manager reports. */
-    private static final String[] IMPORT_MIME_TYPES = {"application/json", "text/plain", "application/octet-stream"};
 
     private BackgroundWebView web;
     private BluetoothBridge bluetooth;
     private NetBridge net;
     private BackgroundBridge background;
-    /** The page's pending file chooser; must be answered exactly once (null = cancelled). */
-    private ValueCallback<Uri[]> fileCallback;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -85,7 +76,6 @@ public class MainActivity extends Activity {
 
         bluetooth = new BluetoothBridge(this, web);
         web.addJavascriptInterface(bluetooth, "AndroidBluetooth");
-        web.addJavascriptInterface(new FileBridge(this), "AndroidFiles");
         web.addJavascriptInterface(new AppBridge(this), "AndroidApp");
         net = new NetBridge(web);
         web.addJavascriptInterface(net, "AndroidNet");
@@ -127,12 +117,6 @@ public class MainActivity extends Activity {
                 Log.d(TAG, m.message() + " (" + m.sourceId() + ":" + m.lineNumber() + ")");
                 return true;
             }
-
-            @Override
-            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
-                                             WebChromeClient.FileChooserParams params) {
-                return MainActivity.this.showFileChooser(callback);
-            }
         });
 
         if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) {
@@ -140,7 +124,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Main thread: hold the page visible to the engine while a drive is recorded (see onStop). */
+    /** Main thread: hold the page visible to the engine while a drive is sent (see onStop). */
     void setPageAlwaysVisible(boolean on) {
         if (web != null) web.setKeepPageVisible(on);
     }
@@ -199,62 +183,6 @@ public class MainActivity extends Activity {
         return "application/octet-stream";
     }
 
-    // ------------------------------------------------------------------------------- file chooser
-
-    /**
-     * &lt;input type=file&gt; (Gráficos → Importar): opens the system file picker. Only one chooser
-     * is pending at a time; the WebView's callback is always answered exactly once (with the picked
-     * file, or null when cancelled), otherwise the input stops working until the page reloads.
-     */
-    private boolean showFileChooser(ValueCallback<Uri[]> callback) {
-        completeFileChooser(null); // a previous request still pending: cancelled
-        fileCallback = callback;
-        if (!startFilePicker(Intent.ACTION_OPEN_DOCUMENT) && !startFilePicker(Intent.ACTION_GET_CONTENT)) {
-            Log.w(TAG, "Nenhum app para escolher arquivos");
-            completeFileChooser(null);
-        }
-        return true;
-    }
-
-    private boolean startFilePicker(String action) {
-        Intent pick = new Intent(action);
-        pick.addCategory(Intent.CATEGORY_OPENABLE);
-        pick.setType("*/*");
-        pick.putExtra(Intent.EXTRA_MIME_TYPES, IMPORT_MIME_TYPES);
-        try {
-            startActivityForResult(pick, REQ_FILE);
-            return true;
-        } catch (ActivityNotFoundException | SecurityException e) {
-            return false;
-        }
-    }
-
-    /** Answers the pending file chooser, if any (null = cancelled). */
-    private void completeFileChooser(Uri[] result) {
-        ValueCallback<Uri[]> callback = fileCallback;
-        fileCallback = null;
-        if (callback != null) callback.onReceiveValue(result);
-    }
-
-    /** The picked file, or null when the picker was cancelled or returned nothing usable. */
-    private static Uri[] pickedFiles(int resultCode, Intent data) {
-        Uri[] uris = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
-        if (uris != null || resultCode != RESULT_OK || data == null) return uris;
-        // Some file managers return the pick only in the ClipData.
-        ClipData clip = data.getClipData();
-        Uri first = clip != null && clip.getItemCount() > 0 ? clip.getItemAt(0).getUri() : null;
-        return first == null ? null : new Uri[]{first};
-    }
-
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        if (requestCode == REQ_FILE) {
-            completeFileChooser(pickedFiles(resultCode, data));
-            return;
-        }
-        super.onActivityResult(requestCode, resultCode, data);
-    }
-
     // ------------------------------------------------------------------------------- lifecycle
 
     @Override
@@ -262,7 +190,7 @@ public class MainActivity extends Activity {
     public void onBackPressed() {
         // Tabs are hash routes: Back walks the app's own history. On the first page the app goes to
         // the background instead of finishing (Android 10/11 would destroy the Activity, dropping
-        // the OBD link and the recording in progress), as Back does on Android 12+.
+        // the OBD link and the sending in progress), as Back does on Android 12+.
         if (web != null && web.canGoBack()) web.goBack();
         else moveTaskToBack(true);
     }
@@ -282,8 +210,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onStop() {
-        // The page may still count as visible (a drive being recorded): this is its only cue to
-        // save the drive in progress before Android gets the chance to kill the app.
+        // The page may still count as visible (a drive being sent): this is its only cue that
+        // the app went to the background (it starts the service again when it comes back).
         tellPage(false);
         super.onStop();
     }
@@ -306,7 +234,6 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        completeFileChooser(null);
         if (bluetooth != null) bluetooth.shutdown();
         if (net != null) net.shutdown();
         // Nothing left to read with: the service and its wake lock must not outlive the page.
