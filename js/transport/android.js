@@ -192,8 +192,8 @@ export function openAppSettings() {
 
 /** pt-BR messages for the background recording bridge (window.AndroidBackground). */
 const BACKGROUND_MESSAGES = {
-  UNSUPPORTED: 'Esta versão do app não grava com a tela apagada.',
-  SERVICE_DENIED: 'O Android não deixou o app seguir gravando com a tela apagada.',
+  UNSUPPORTED: 'Esta versão do app não continua lendo o carro com a tela apagada.',
+  SERVICE_DENIED: 'O Android não deixou o app seguir lendo o carro e enviando para o servidor com a tela apagada.',
 };
 
 function backgroundBridge() {
@@ -203,7 +203,7 @@ function backgroundBridge() {
 
 /**
  * State of the native background recording.
- * `notifications`: the "Gravando a viagem" notification can be shown (Android 13+: the permission).
+ * `notifications`: the "Enviando para o servidor" notification can be shown (Android 13+: the permission).
  * @returns {{ supported: boolean, running: boolean, notifications: boolean, sdk?: number }}
  */
 export function backgroundStatus() {

@@ -1,5 +1,5 @@
-// "Ajustes": connection tuning, display, data management, install/update, about.
-import { el, icon, card, toast, select, toggle, field, confirmDialog, fmtNum, replaceChildren } from './dom.js';
+// "Ajustes": connection tuning, the server (OBD Livre API), display, install/update, about.
+import { el, icon, card, toast, select, toggle, field, fmtNum, replaceChildren } from './dom.js';
 import { PROTOCOL_NAMES } from '../elm/parse.js';
 import { DEFAULT_DASHBOARD } from '../obd/pids.js';
 import { createIntegrationCard } from './integration-card.js';
@@ -11,7 +11,6 @@ export function createSettingsView(app) {
   const integration = createIntegrationCard(app);
   const connBody = el('div');
   const appBody = el('div');
-  const dataBody = el('div');
 
   function build() {
     const c = app.settings.connection;
@@ -65,49 +64,16 @@ export function createSettingsView(app) {
       el('p', { class: 'hint', text: window.AndroidApp?.version
         ? `App Android ${window.AndroidApp.version()} · telas ${app.version}.`
         : `Versão ${app.version}.` }));
-
-    renderData();
-  }
-
-  async function renderData() {
-    const usage = el('p', { class: 'hint', text: 'Calculando espaço usado…' });
-    const wipe = el('button', { class: 'btn danger-ghost', type: 'button' }, icon('trash'), 'Apagar todas as gravações');
-    wipe.addEventListener('click', async () => {
-      const ok = await confirmDialog({ title: 'Apagar todas as gravações?', message: 'Todas as gravações salvas neste aparelho serão apagadas. Exporte antes o que quiser guardar.', confirmText: 'Apagar tudo', danger: true });
-      if (!ok) return;
-      try {
-        const store = await app.ensureStore();
-        const list = await store.listSessions();
-        for (const s of list) {
-          if (app.recorder?.sessionId === s.id && app.recording) continue;
-          await store.deleteSession(s.id);
-        }
-        toast('Gravações apagadas.');
-        app.emit('sessions-changed');
-        renderData();
-      } catch (err) {
-        toast('Erro: ' + (err?.message || err), { type: 'error' });
-      }
-    });
-    replaceChildren(dataBody, usage, el('div', { class: 'btn-row wrap' }, wipe));
-    try {
-      const store = await app.ensureStore();
-      const [list, est] = await Promise.all([store.listSessions(), store.estimate()]);
-      usage.textContent = `${list.length} gravação(ões) salvas${est?.usage != null ? ` · ${fmtNum(est.usage / (1024 * 1024), 1)} MB usados` : ''}.`;
-    } catch {
-      usage.textContent = 'Armazenamento local indisponível neste navegador.';
-    }
   }
 
   element.append(
     card({ title: 'Conexão', subtitle: 'Padrões que funcionam na maioria dos carros. Mudanças valem na próxima conexão (ou toque em "Aplicar agora").' }, connBody),
     integration.element,
     card({ title: 'App' }, appBody),
-    card({ title: 'Dados' }, dataBody),
     card({ title: 'Sobre o OBD Livre' },
       el('ul', { class: 'checklist' },
         el('li', { text: 'Sem anúncios, sem cadastro e sem rastreamento.' }),
-        el('li', { text: 'Os dados ficam só neste aparelho: nada é enviado para servidor nenhum.' }),
+        el('li', { text: 'O celular não guarda as leituras: elas vão ao vivo só para o seu próprio servidor (OBD Livre API), configurado acima.' }),
         el('li', { text: 'Funciona com adaptadores ELM327 (inclusive clones baratos) por Bluetooth, Bluetooth LE ou USB.' }),
         el('li', { text: 'Use com segurança: não mexa no celular dirigindo; deixe-o num suporte ou peça para alguém acompanhar.' })),
       el('p', { class: 'hint', text: 'As descrições de códigos de falha são as genéricas do padrão SAE/ISO. Códigos específicos de montadora (P1xxx etc.) podem ter outro significado no seu carro.' })),

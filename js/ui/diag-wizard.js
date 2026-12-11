@@ -3,7 +3,7 @@
 import { el, icon, toast, copyText, fmtNum, replaceChildren } from './dom.js';
 import { identifyAdapter } from '../elm/identify.js';
 import { PROTOCOL_NAMES } from '../elm/parse.js';
-import { diagnosticReportText } from '../data/export.js';
+import { diagnosticReportText } from '../data/report.js';
 import { describeEnvironment, environmentInputs } from '../transport/util.js';
 import { isAndroidApp, bluetoothStatus } from '../transport/android.js';
 
@@ -104,7 +104,7 @@ export function createDiagWizard(app, { getMethod }) {
       text = 'O adaptador funciona, mas a central do carro não respondeu. Veja a lista de verificação acima ou toque em "Testar todos os protocolos".';
     } else if (problems.includes('clone')) {
       kind = 'warn';
-      text = 'Funciona com o seu carro, mas o adaptador é um clone com firmware limitado: leituras básicas, códigos de falha e gravação funcionam; alguns comandos avançados podem falhar.';
+      text = 'Funciona com o seu carro, mas o adaptador é um clone com firmware limitado: leituras básicas, códigos de falha e o envio ao servidor funcionam; alguns comandos avançados podem falhar.';
     } else if (problems.includes('tensao')) {
       kind = 'warn';
       text = 'A comunicação está boa, mas fique de olho na tensão da bateria/alternador.';

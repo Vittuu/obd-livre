@@ -2,7 +2,9 @@
 
 App OBD-II **gratuito, sem anúncios e sem cadastro** para adaptadores ELM327, inclusive os clones
 azuis baratos. É um **app Android (APK)** com Bluetooth nativo e também roda no **Chrome/Edge do
-computador** (Bluetooth ou USB). Funciona sem internet, e os dados ficam só no seu aparelho.
+computador** (Bluetooth ou USB). O celular é a **ponte** entre o adaptador e o seu próprio servidor
+(a [OBD Livre API](#o-servidor-obd-livre-api)): ele mostra tudo ao vivo e manda as leituras para lá,
+sem guardar nada no aparelho. O servidor guarda as leituras, monta as viagens e calcula o consumo.
 
 ## Instalar no celular (APK)
 
@@ -14,7 +16,9 @@ computador** (Bluetooth ou USB). Funciona sem internet, e os dados ficam só no 
    **OBD Livre** e toque em **Conectar**.
 
 Cada alteração enviada para o GitHub gera um APK novo automaticamente (GitHub Actions). As versões novas
-instalam por cima da anterior, sem perder dados. Requer Android 10 ou mais novo.
+instalam por cima da anterior, sem perder os ajustes. Requer Android 10 ou mais novo. A partir da
+versão 0.4 o app não guarda leituras no celular: ao abrir pela primeira vez, ele apaga as gravações, a
+fila de viagens e a viagem salva das versões anteriores (os ajustes do carro e do servidor ficam).
 
 > Quem instalou a primeira versão (v0.2.1) precisa desinstalá-la **uma vez** antes de instalar a
 > seguinte, porque a chave de assinatura mudou. Depois disso, as atualizações instalam por cima.
@@ -24,9 +28,9 @@ instalam por cima da anterior, sem perder dados. Requer Android 10 ou mais novo.
 | Tela | Recursos |
 |---|---|
 | **Início** | Conexão por Bluetooth, Serial/USB, Bluetooth LE ou **simulador**. Mostra adaptador, protocolo, centrais, tensão da bateria e velocidade de leitura. **Diagnóstico** passo a passo que diz onde está o problema: navegador, Bluetooth, adaptador (inclusive se é um clone limitado), bateria ou carro. Também testa todos os protocolos, um por um. |
-| **Painel** | Mostradores de rotação e velocidade, blocos configuráveis com mini-gráfico, mínimo e máximo. Botão **Gravar**. |
-| **Consumo** | km/L instantâneo e médio, distância, litros, custo em R$ e gasto parado. Feito para carros **flex**: gasolina E30 (a mistura obrigatória desde 01/08/2025), premium E25, etanol hidratado, mistura no tanque e GNV. Funciona com sensor MAP (a maioria dos nacionais) ou MAF, e tem **calibração por abastecimento**. |
-| **Gráficos** | Gráfico ao vivo com uma faixa por sensor. Lista de gravações, visualizador com zoom e resumo (mínimo, média e máximo). Exporta **CSV para Excel** (separador `;` e vírgula decimal), CSV padrão e JSON, e importa JSON. |
+| **Painel** | Mostradores de rotação e velocidade, blocos configuráveis com mini-gráfico, mínimo e máximo. Avisa com destaque quando o servidor não está configurado e as leituras não estão indo para lugar nenhum. |
+| **Consumo** | km/L instantâneo e médio, distância, litros, custo em R$ e gasto parado da conexão atual. Feito para carros **flex**: gasolina E30 (a mistura obrigatória desde 01/08/2025), premium E25, etanol hidratado, mistura no tanque e GNV. Funciona com sensor MAP (a maioria dos nacionais) ou MAF. A calibração vem do servidor, pelos abastecimentos registrados. |
+| **Gráficos** | Gráfico ao vivo dos últimos minutos, com uma faixa por sensor. O histórico completo fica no servidor. |
 | **Falhas** | Luz de injeção, códigos confirmados, pendentes e permanentes com **descrição em português**, quadro congelado e monitores de prontidão. Permite apagar códigos e copiar um relatório. |
 | **Terminal** | Comandos AT/OBD direto no adaptador, para quem quer mexer. |
 
@@ -42,12 +46,15 @@ apps oferecem. Tudo é testado na conexão e desligado sozinho se o adaptador n�
    o acesso a **"Dispositivos próximos"**.
 4. Nas próximas vezes, use **"Reconectar a OBDII"**.
 
-O app tenta três formas de conexão Bluetooth, já que alguns clones só aceitam uma delas. As exportações
-vão para **Downloads/OBD Livre** e o botão **Compartilhar** manda o CSV direto para WhatsApp, Drive ou e-mail.
+O app tenta três formas de conexão Bluetooth, já que alguns clones só aceitam uma delas.
+
+Enquanto o carro responde e o servidor está configurado, o app segue lendo e enviando **com a tela
+apagada**: uma notificação "Enviando para o servidor" fica na barra enquanto isso. Pode guardar o celular.
 
 Dicas:
 - **Feche outros apps de OBD** (Car Scanner, Torque…): o adaptador só conversa com um app por vez.
-- Deixe a tela ligada (o app pede isso sozinho). Com a tela apagada, o Android pode pausar a leitura.
+- Configure o servidor em **Ajustes → Integração** antes de sair: sem ele, as leituras não vão para lugar
+  nenhum (o app avisa).
 - Só a luz vermelha acesa no adaptador é normal: é a energia. A azul e a verde piscam quando há dados.
 
 ## Como usar no computador (Windows)
@@ -59,16 +66,18 @@ Dicas:
 Sem o carro por perto, use o **Simulador**: ele imita um ELM327 e um carro andando, com códigos de
 falha, para você conhecer todas as telas.
 
-## Integração com o seu bot (OBD Livre API)
+## O servidor (OBD Livre API)
 
-O app pode enviar cada viagem (km, tempo, litros estimados, custo e o contador de km da central)
-para a **OBD Livre API**, um servidor pequeno que guarda as viagens. O bot consulta o km de cada rota
-pelo horário, registra os abastecimentos, e o servidor calcula o **km/L real entre tanques cheios**.
+Enquanto o carro responde, o app manda as **leituras ao vivo** (todos os sensores numéricos de cada
+ciclo, em lotes a cada 5 segundos) para a **OBD Livre API**, um servidor pequeno que é seu. O servidor
+guarda as leituras, monta as viagens (km, tempo, litros, custo e o contador de km da central) com o
+mesmo cálculo que o app mostra na tela, e o seu bot consulta o km de cada rota pelo horário, registra os
+abastecimentos, e o servidor calcula o **km/L real entre tanques cheios**.
 
 Dos abastecimentos registrados o servidor também deduz os **ajustes do veículo** — combustível no
 tanque, proporção de etanol, preço por litro e fator de calibração — e o app os aplica **sozinho**, sem
 pedir nada: assim a mesma informação não precisa ser digitada no app e contada ao bot. Em **Ajustes →
-Integração** o app mostra quais ajustes vieram do servidor, quando e por quê.
+Servidor** o app mostra quais ajustes vieram do servidor, quando e por quê.
 
 O servidor pode rodar de dois jeitos:
 
@@ -98,7 +107,7 @@ Precisa do [Node.js](https://nodejs.org/) 22 ou mais novo no PC.
 5. **No bot**, passe o [docs/BOT.md](docs/BOT.md), o endereço `http://127.0.0.1:8642/api/v1` e o token.
 
 Com o Tailscale no PC e no celular, use no app o endereço `100.x` do PC (a janela do servidor mostra):
-assim as viagens chegam mesmo longe de casa.
+assim as leituras chegam mesmo longe de casa.
 
 Bom saber, no Windows:
 - O servidor faz uma cópia de segurança diária do `db.json` (`server\data\db.json.bak-AAAA-MM-DD`, 7 dias).
@@ -108,19 +117,19 @@ Bom saber, no Windows:
 - Pelo terminal, de dentro da pasta: `npm run api` (ou direto `node server\server.js`). No PowerShell
   os dois funcionam.
 
-### Como as viagens chegam
+### Como as leituras chegam
 
-As viagens ficam guardadas no celular e vão para o servidor no fim de cada viagem, ao abrir o app e a
-cada 2 minutos com ele aberto, sempre que o servidor estiver ao alcance. Pelo Tailscale, isso funciona de
-qualquer lugar, até pelo 4G. Se o servidor só for alcançado no Wi-Fi de casa, abra o OBD Livre ao chegar
-(ou toque em **Ajustes → Integração → Enviar agora**) antes de pedir ao bot o fechamento da rota.
-Viagens feitas no simulador nunca são enviadas.
+O servidor precisa estar ao alcance **durante a viagem**: pelo Tailscale, isso funciona de qualquer
+lugar, até pelo 4G. O celular não guarda nada no disco. Se a conexão cair no caminho (túnel, área sem
+sinal), as leituras esperam **só na memória**, até os últimos 10 minutos (ou 20 000 ciclos), e são
+reenviadas na ordem, sem duplicar, assim que a conexão volta. Mais tempo que isso sem conexão, as mais
+antigas se perdem (o app conta quantas em **Ajustes → Integração**); se o app for fechado nesse meio-tempo,
+o que estava na memória também se perde. Ao desligar a ignição (ou desconectar), o app avisa o servidor
+que a viagem acabou. Viagens feitas no simulador nunca são enviadas.
 
 - [docs/SERVIDOR.md](docs/SERVIDOR.md): o servidor sempre ligado (Linux, Docker e Tailscale).
 - [docs/API.md](docs/API.md): endpoints, formatos e o cálculo do consumo real.
 - [docs/BOT.md](docs/BOT.md): guia para passar ao seu bot (quando consultar, como interpretar cada número).
-- Se o seu bot tiver um endereço próprio para receber dados, escolha **Webhook** em Ajustes →
-  Integração: o app manda cada viagem direto para lá (veja "Modo webhook" no docs/API.md).
 
 ## Onde funciona
 
@@ -133,14 +142,16 @@ Viagens feitas no simulador nunca são enviadas.
 
 ## Privacidade
 
-- Nada sai do aparelho: sem servidor, sem conta, sem estatísticas de uso, sem anúncios.
-- O APK não acessa a internet: as telas vêm de dentro do próprio APK e qualquer outro endereço é bloqueado no código. Links externos, como "pesquisar" um código de falha, abrem no seu navegador.
-- A única exceção é a **integração**, que vem desligada: as viagens só são enviadas para o endereço que você configurar em Ajustes → Integração.
-- Gravações e ajustes ficam no armazenamento do app (IndexedDB e localStorage); as exportações vão para Downloads.
+- Sem conta, sem estatísticas de uso, sem anúncios. As leituras vão **só para o seu servidor**, no
+  endereço que você configurar em Ajustes → Integração; sem ele configurado, nada sai do aparelho.
+- O APK não acessa outros endereços: as telas vêm de dentro do próprio APK e qualquer outro endereço é bloqueado no código. Links externos, como "pesquisar" um código de falha, abrem no seu navegador.
+- O celular não guarda leituras nem viagens. Só ficam no aparelho os ajustes (carro, painel, endereço e token do servidor) no armazenamento do app (localStorage).
 
 ## Limitações conhecidas
 
-- O consumo é uma **estimativa** calculada a partir dos sensores. Calibre com um abastecimento para ficar preciso.
+- O consumo é uma **estimativa** calculada a partir dos sensores. O servidor calibra com os abastecimentos registrados pelo bot.
+- Sem conexão com o servidor por mais de 10 minutos seguidos, as leituras mais antigas daquele trecho se perdem (o celular não guarda nada no disco).
+- A versão para o navegador do computador (Serial/USB e Bluetooth LE) continua funcionando para ver os dados ao vivo, mas o uso pensado é o app Android.
 - Códigos específicos de montadora (P1xxx, U1xxx…) aparecem sem descrição ou com descrição genérica.
 - Só lê dados do padrão OBD-II/OBD-BR2 (motor e emissões). Parâmetros proprietários de cada montadora, como câmbio, ABS e airbag, exigem protocolos próprios.
 
@@ -172,7 +183,7 @@ com o Bluetooth nativo imitado pelo simulador.
 | `js/elm/` | Driver do ELM327: fila de comandos, inicialização, parser de respostas (CAN 11/29 bit, ISO-TP, linha K) e identificação de clones |
 | `js/obd/` | Serviço OBD (modos 01/02/03/04/07/09/0A), leitura contínua, tabela de PIDs, códigos de falha e cálculo de consumo |
 | `js/sim/` | Simulador de ELM327 + carro (usado nos testes e no modo Simulador) |
-| `js/data/` | Ajustes, gravações (IndexedDB), exportação CSV/JSON e estatísticas |
+| `js/data/` | Ajustes, conexão com a API (`sync.js`), envio ao vivo das leituras com o buffer em memória (`streamer.js`), limpeza única dos dados das versões antigas (`legacy.js`) e o relatório do diagnóstico |
 | `js/ui/` | Telas, gráficos e componentes |
 | `tests/` | Testes automatizados (`node --test`) |
 | `docs/ARCHITECTURE.md` | Contratos entre os módulos e o formato das mensagens do ELM327 |

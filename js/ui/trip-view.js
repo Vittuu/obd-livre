@@ -1,7 +1,8 @@
-// "Consumo": trip computer (instant/average economy, distance, fuel, cost) and fuel configuration
-// for Brazilian fuels, with fill-up calibration.
+// "Consumo": trip computer of the current connection (instant/average economy, distance, fuel,
+// cost), in memory only, and the fuel configuration for Brazilian fuels. The trips and the
+// calibration by fill-ups live on the server, which sends the calibration factor back.
 import { el, icon, card, kvRow, toast, fmtNum, fmtMoney, fmtClock, fmtDateTime, select, field, parseNum, confirmDialog, replaceChildren, rafThrottle } from './dom.js';
-import { FUELS, CORRECTION_MIN, CORRECTION_MAX, suggestCorrection } from '../obd/fuel.js';
+import { FUELS, CORRECTION_MIN, CORRECTION_MAX } from '../obd/fuel.js';
 
 const RANGE_TEXT = `${fmtNum(CORRECTION_MIN, 1)} e ${fmtNum(CORRECTION_MAX, 0)}`;
 
@@ -35,54 +36,16 @@ export function createTripView(app) {
   const methodEl = el('p', { class: 'hint' });
   const resetBtn = el('button', { class: 'btn ghost', type: 'button' }, icon('refresh'), 'Zerar viagem');
   resetBtn.addEventListener('click', async () => {
-    const ok = await confirmDialog({ title: 'Zerar a viagem?', message: 'Distância, combustível e custo voltam para zero.', confirmText: 'Zerar' });
+    const ok = await confirmDialog({ title: 'Zerar a viagem?', message: 'Distância, combustível e custo voltam para zero aqui na tela. O servidor continua com todas as leituras da viagem.', confirmText: 'Zerar' });
     if (ok) { app.resetTrip(); render(); toast('Viagem zerada.'); }
   });
-  const tripCard = card({ title: 'Viagem atual', actions: resetBtn }, hero, el('div', { class: 'kv-list' }, Object.values(rows).map((r) => r.element)), methodEl);
+  const tripCard = card({ title: 'Viagem atual', subtitle: 'Desde que o app conectou ao carro. As viagens completas ficam no servidor.', actions: resetBtn }, hero, el('div', { class: 'kv-list' }, Object.values(rows).map((r) => r.element)), methodEl);
 
   // --- Configuration
   const cfgBody = el('div', { class: 'grid-2' });
-  const cfgCard = card({ title: 'Seu carro e combustível', subtitle: 'Usado para estimar o consumo. Fica salvo só neste aparelho.' }, cfgBody);
+  const cfgCard = card({ title: 'Seu carro e combustível', subtitle: 'Usado para estimar o consumo na tela e enviado ao servidor junto com as leituras.' }, cfgBody);
 
-  // --- Calibration
-  const litersInput = el('input', { class: 'input', inputmode: 'decimal', placeholder: 'ex.: 38,5' });
-  const calBtn = el('button', { class: 'btn', type: 'button' }, icon('check'), 'Calcular e aplicar');
-  const calInfo = el('p', { class: 'hint' });
-  const calCard = card({ title: 'Calibrar com um abastecimento', subtitle: 'Deixa a estimativa tão precisa quanto a bomba do posto.' },
-    el('ol', { class: 'howto' },
-      el('li', { text: 'Encha o tanque até o desarme da bomba e toque em "Zerar viagem".' }),
-      el('li', { text: 'Use o carro normalmente com o app conectado (quanto mais quilômetros, melhor).' }),
-      el('li', { text: 'No próximo abastecimento, encha até o desarme de novo e informe abaixo quantos litros entraram.' })),
-    field('Litros (ou m³) que entraram no tanque', litersInput), calInfo, el('div', { class: 'btn-row' }, calBtn));
-
-  calBtn.addEventListener('click', async () => {
-    const actual = parseNum(litersInput.value);
-    const st = app.trip.state || {};
-    const estimated = st.fuelUsed;
-    if (!(actual > 0)) { toast('Informe quantos litros entraram no tanque.', { type: 'warn' }); return; }
-    if (!(estimated > 0.5)) { toast('A viagem ainda tem pouco consumo registrado. Rode mais com o app conectado.', { type: 'warn' }); return; }
-    const current = Number(app.settings.vehicle?.correction) || 1;
-    const s = suggestCorrection({ estimated, actual, current });
-    if (s.raw == null) { toast('Não foi possível calcular: confira os números.', { type: 'warn' }); return; }
-    if (!s.inRange) {
-      // Far off: the configuration is wrong (displacement, VE, fuel), not something to paper over.
-      toast(`O ajuste necessário (${fmtNum(s.raw, 2)}) ficou fora da faixa de ${RANGE_TEXT}. Confira a cilindrada, a eficiência volumétrica e o combustível escolhido: com eles errados a estimativa fica muito longe do real.`, { type: 'warn', ms: 12000 });
-      return;
-    }
-    const next = Math.round(s.value * 1000) / 1000;
-    const ok = await confirmDialog({
-      title: 'Aplicar calibração?',
-      message: `O app estimou ${fmtNum(estimated, 2)} e a bomba marcou ${fmtNum(actual, 2)}. O fator de correção vai de ${fmtNum(current, 3)} para ${fmtNum(next, 3)}.`,
-      confirmText: 'Aplicar',
-    });
-    if (!ok) return;
-    app.updateVehicle({ correction: next });
-    litersInput.value = '';
-    buildConfig();
-    toast('Calibração aplicada.', { type: 'ok' });
-  });
-
-  element.append(tripCard, cfgCard, calCard);
+  element.append(tripCard, cfgCard);
 
   function numberInput(value, decimals, onCommit, attrs = {}) {
     const input = el('input', { class: 'input', inputmode: 'decimal', value: value == null ? '' : fmtNum(value, decimals).replace(/\./g, ''), ...attrs });
@@ -122,9 +85,9 @@ export function createTripView(app) {
       field('Fator de correção', numberInput(v.correction ?? 1, 3, (n, inp) => {
         if (n < CORRECTION_MIN || n > CORRECTION_MAX) { toast(`Use um fator entre ${RANGE_TEXT}.`, { type: 'warn' }); inp.value = fmtNum(app.settings.vehicle.correction ?? 1, 3); return; }
         app.updateVehicle({ correction: n });
-      }), 'Ajustado automaticamente pela calibração abaixo.'),
+      }), 'O servidor ajusta sozinho a partir dos abastecimentos registrados.'),
       field(`Preço por ${unitLabel} (R$)`, numberInput(v.pricePerUnit, 2, (n) => app.updateVehicle({ pricePerUnit: n }))),
-      field('Apelido do carro', label, 'Aparece nas gravações exportadas.'));
+      field('Apelido do carro', label, 'Vai junto com as leituras para o servidor.'));
   }
 
   const render = rafThrottle(() => {
@@ -156,8 +119,6 @@ export function createTripView(app) {
     if (st.method && METHOD_TEXT[st.method]) methodEl.textContent = `Método: ${METHOD_TEXT[st.method]}`;
     else if (app.status === 'connected') methodEl.textContent = 'O carro não informa MAP nem MAF (nem a taxa de combustível): não dá para estimar o consumo.';
     else methodEl.textContent = 'Conecte ao carro para calcular. O cálculo roda sempre que o app está conectado, mesmo em outras abas.';
-    const st2 = app.trip.state || {};
-    calInfo.textContent = st2.fuelUsed > 0 ? `Consumo estimado desde que a viagem foi zerada: ${fmtNum(st2.fuelUsed, 2)} ${unit}.` : '';
   });
 
   let visible = false;

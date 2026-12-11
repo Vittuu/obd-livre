@@ -18,11 +18,11 @@ const CACHE_NAME = `${VERSION}@${SCOPE}`;
 /** App shell per docs/ARCHITECTURE.md sections 2 and 4.14 (no tests, docs, tools or sw.js). */
 const EXPECTED_SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css', './js/main.js', './js/pwa.js',
-  './js/obd/pids.js', './js/obd/dtc.js', './js/obd/dtc-db.js', './js/obd/obd.js', './js/obd/fuel.js',
+  './js/obd/pids.js', './js/obd/dtc.js', './js/obd/dtc-db.js', './js/obd/obd.js', './js/obd/fuel.js', './js/obd/trip-sample.js',
   './js/elm/parse.js', './js/elm/elm327.js', './js/elm/identify.js',
   './js/sim/simulator.js', './js/transport/sim.js', './js/transport/serial.js', './js/transport/ble.js',
   './js/transport/util.js', './js/transport/android.js',
-  './js/data/store.js', './js/data/export.js', './js/data/stats.js', './js/data/settings.js',
+  './js/data/streamer.js', './js/data/legacy.js', './js/data/report.js', './js/data/stats.js', './js/data/settings.js',
   './js/ui/chart.js', './js/ui/chart-math.js', './js/ui/dom.js', './js/ui/connect-view.js',
   './js/ui/dashboard-view.js', './js/ui/charts-view.js', './js/ui/dtc-view.js', './js/ui/trip-view.js',
   './js/ui/terminal-view.js', './js/ui/settings-view.js', './js/ui/diag-wizard.js', './js/ui/gauges.js',
@@ -233,8 +233,8 @@ test('install precaches every app-shell file individually and tolerates missing/
 });
 
 test('install gives up on a stalled download (no headers, or a body that stops) instead of hanging', async () => {
-  const noHeaders = `${SCOPE}js/data/store.js`;
-  const stuckBody = `${SCOPE}js/data/export.js`;
+  const noHeaders = `${SCOPE}js/data/streamer.js`;
+  const stuckBody = `${SCOPE}js/data/report.js`;
   const aborted = () => new DOMException('The operation was aborted.', 'AbortError');
   const worker = loadWorker({
     timeScale: 0.001, // DOWNLOAD_TIMEOUT_MS of 30 s becomes 30 ms
@@ -264,7 +264,7 @@ test('install gives up on a stalled download (no headers, or a body that stops) 
   assert.equal(cache.entries.has(stuckBody), false);
   assert.equal(cache.entries.size, EXPECTED_SHELL.length - 2);
   assert.equal(worker.fetchLog.filter((entry) => entry.url === noHeaders).length, 1, 'a timeout is not retried');
-  assert.match(worker.warnings.join('\n'), /store\.js.*export\.js|export\.js.*store\.js/);
+  assert.match(worker.warnings.join('\n'), /streamer\.js.*report\.js|report\.js.*streamer\.js/);
 });
 
 test('install never fails when CacheStorage is unavailable', async () => {

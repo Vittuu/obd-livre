@@ -23,7 +23,7 @@
 'use strict';
 
 /** Bump for every release that changes cached files; caches of other versions are deleted on activate. */
-const CACHE_VERSION = 'obd-livre-v5';
+const CACHE_VERSION = 'obd-livre-v6';
 const CACHE_PREFIX = 'obd-livre-';
 
 const SW_PATHNAME = new URL(self.location.href).pathname;
@@ -58,6 +58,7 @@ const PRECACHE_PATHS = [
   './js/obd/dtc-db.js',
   './js/obd/obd.js',
   './js/obd/fuel.js',
+  './js/obd/trip-sample.js',
   // ELM327 driver
   './js/elm/parse.js',
   './js/elm/elm327.js',
@@ -70,8 +71,9 @@ const PRECACHE_PATHS = [
   './js/transport/util.js',
   './js/transport/android.js',
   // Data
-  './js/data/store.js',
-  './js/data/export.js',
+  './js/data/streamer.js',
+  './js/data/legacy.js',
+  './js/data/report.js',
   './js/data/stats.js',
   './js/data/settings.js',
   // UI

@@ -52,8 +52,8 @@ quando quiser: ele não apaga dados, não troca o token e mantém as escolhas da
 ## Ligar o app e o bot
 
 - **Token:** no servidor, `cat /srv/secrets/obd-livre.env` mostra a linha `OBD_API_TOKEN=...`.
-- **No celular:** deixe o Tailscale conectado. No app, abra **Ajustes → Integração**, escolha **OBD
-  Livre API**, coloque o endereço `https://<servidor>.<sua-rede>.ts.net:8642` e o token, e toque em
+- **No celular:** deixe o Tailscale conectado. No app, abra **Ajustes → Integração**, coloque
+  o endereço `https://<servidor>.<sua-rede>.ts.net:8642` e o token, e toque em
   **Testar conexão**.
 - **No bot:** passe o [BOT.md](BOT.md), o endereço `https://<servidor>.<sua-rede>.ts.net:8642/api/v1`
   e o token. O computador do bot também precisa estar no Tailscale.
