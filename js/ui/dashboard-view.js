@@ -1,5 +1,6 @@
-// "Painel": live gauges and value tiles (configurable), recording control.
-import { el, icon, clear, fmtNum, openModal, rafThrottle, colorFor, replaceChildren } from './dom.js';
+// "Painel": live gauges and value tiles (configurable), and a clear notice when the readings of the
+// drive are going nowhere (no server set up).
+import { el, icon, clear, fmtNum, openModal, rafThrottle, colorFor } from './dom.js';
 import { createGauge, createTile } from './gauges.js';
 import { PIDS, PSEUDO, CATEGORIES, formatValue, DEFAULT_DASHBOARD } from '../obd/pids.js';
 
@@ -63,7 +64,6 @@ export function pidPicker(defs, selected) {
 
 export function createDashboardView(app) {
   const element = el('section', { class: 'view view-dashboard', hidden: true });
-  const recBtn = el('button', { class: 'btn rec-btn', type: 'button' });
   const editBtn = el('button', { class: 'btn ghost', type: 'button' }, icon('edit'), 'Editar painel');
   const rate = el('span', { class: 'muted small' });
   const offlineTitle = el('strong');
@@ -81,9 +81,17 @@ export function createDashboardView(app) {
       offlineText.textContent = 'Conecte na aba Início (ou use o simulador) para ver os dados ao vivo.';
     }
   }
+  // The app keeps nothing on the phone: without a server the drive is lost, and the user must know.
+  const noServer = el('div', { class: 'notice warn', hidden: true }, icon('alert'),
+    el('div', {}, el('strong', { text: 'As leituras não estão indo para lugar nenhum. ' }),
+      el('span', { text: 'O app não guarda nada no celular: informe o endereço e o token do servidor para que a viagem seja registrada.' }),
+      el('div', { class: 'btn-row' }, el('a', { class: 'btn', href: '#ajustes' }, 'Configurar o servidor'))));
+  function renderServer() {
+    noServer.hidden = !(app.drive && !app.streamer.status().configured);
+  }
   const gaugesEl = el('div', { class: 'gauges' });
   const tilesEl = el('div', { class: 'tiles' });
-  element.append(el('div', { class: 'toolbar' }, recBtn, rate, el('div', { class: 'spacer' }), editBtn), offline, gaugesEl, tilesEl);
+  element.append(el('div', { class: 'toolbar' }, rate, el('div', { class: 'spacer' }), editBtn), noServer, offline, gaugesEl, tilesEl);
 
   let gauges = {};
   const tiles = new Map();
@@ -113,7 +121,7 @@ export function createDashboardView(app) {
       tiles.set(pid, t);
       tilesEl.append(t.element);
     });
-    renderRec();
+    renderServer();
     render();
   }
 
@@ -152,13 +160,6 @@ export function createDashboardView(app) {
     }
   });
 
-  function renderRec() {
-    const on = app.recording;
-    replaceChildren(recBtn, icon(on ? 'stop' : 'rec'), on ? 'Parar gravação' : 'Gravar');
-    recBtn.classList.toggle('recording', on);
-    recBtn.disabled = !on && app.status !== 'connected';
-  }
-
   function renderRate() {
     const s = app.stats;
     rate.textContent = app.status === 'connected' && s ? `${fmtNum(s.cyclesPerSec, 1)} atualizações/s` : '';
@@ -187,16 +188,17 @@ export function createDashboardView(app) {
     build();
   }
 
-  recBtn.addEventListener('click', () => { if (app.recording) app.stopRecording(); else app.startRecording(); });
   editBtn.addEventListener('click', openEditor);
   app.on('sample', render);
   app.on('status', () => {
     // Losing/regaining the ECU does not change the layout: just refresh the notice and values.
     if (visible) { if (app.ecuLost || app.status === 'connected' && tiles.size) { renderOffline(); render(); } else build(); }
     renderRate();
+    renderServer();
   });
   app.on('supported', () => { if (visible) build(); });
-  app.on('recording', renderRec);
+  app.on('stream', renderServer);
+  app.on('drive-ended', renderServer);
   app.on('stats', renderRate);
 
   return {

@@ -1,12 +1,15 @@
 # OBD Livre — architecture and module contracts
 
-**What it is.** A free, ad-free, offline-capable web app (PWA) for cheap ELM327 OBD-II adapters.
-It runs in Chrome on Android (Bluetooth Classic SPP through the Web Serial API, Chrome 138+),
-in Chrome/Edge on desktop (COM ports through Web Serial), with Web Bluetooth for BLE adapters and a
-built-in simulator. Features: adapter/car diagnostic wizard, live dashboard, fast multi-PID polling,
-session recording (IndexedDB) with charts and CSV/JSON export, DTC read/clear with pt-BR descriptions,
-readiness monitors, freeze frame, vehicle info (VIN, calibration IDs, ECU name), fuel consumption for
-Brazilian fuels (E30 gasoline, hydrated ethanol, flex mixes), and a raw terminal.
+**What it is.** A free, ad-free app for cheap ELM327 OBD-II adapters, used as an Android app (APK: a
+WebView running the web app of `js/` with native Bluetooth). The phone is a **bridge** between the adapter
+and the user's own server, the OBD Livre API (`server/`, docs/API.md): it shows everything live and streams
+the readings to the API, keeping nothing on the device; the server stores the readings, builds the trips
+and computes the consumption with the same code the app shows (`js/obd/trip-sample.js` + `js/obd/fuel.js`).
+The same web app still runs in Chrome/Edge on desktop (COM ports through Web Serial, Web Bluetooth for BLE)
+and with a built-in simulator, but that is not where it is used. Features: adapter/car diagnostic wizard,
+live dashboard, fast multi-PID polling, live charts of the last minutes, DTC read/clear with pt-BR
+descriptions, readiness monitors, freeze frame, vehicle info (VIN, calibration IDs, ECU name), fuel
+consumption for Brazilian fuels (E30 gasoline, hydrated ethanol, flex mixes), and a raw terminal.
 
 **Reference vehicle (the user's real car — this path must be flawless):** ISO 15765-4 CAN, 11-bit IDs,
 500 kbaud (ELM protocol `6`), engine ECU answers at `7E8`, Android phone, generic blue ELM327
@@ -18,7 +21,7 @@ Bluetooth Classic clone. Other protocols must be handled sensibly.
 
 1. Plain JavaScript ES modules. No dependencies, no bundler, no TypeScript, no build step.
    `package.json` has `"type": "module"`; tests run with `npm test` (= `node --test tests/*.test.js`).
-2. Everything under `js/` **except** `js/transport/serial.js`, `js/transport/ble.js`, `js/data/store.js`,
+2. Everything under `js/` **except** `js/transport/serial.js`, `js/transport/ble.js`,
    `js/pwa.js` and `js/ui/**` must import and run in Node 24 (no DOM / `navigator` / `window` use at import
    time or inside pure functions). Browser-only modules must still *import* cleanly in Node when possible
    (guard `navigator` access inside functions).
@@ -29,7 +32,8 @@ Bluetooth Classic clone. Other protocols must be handled sensibly.
 6. Tests: `node:test` + `node:assert/strict`, in `tests/<area>.test.js`. No browser, no network in tests.
 7. **Only edit the files you own** (section 2). If a contract here is impossible or wrong, implement the
    closest sensible thing and report the deviation in your final summary.
-8. No runtime network access besides the OBD adapter. No analytics, ads, CDNs or remote fonts.
+8. No runtime network access besides the OBD adapter and the OBD Livre API the user configured. No
+   analytics, ads, CDNs or remote fonts. Nothing the car reports is kept on the device (settings only).
 9. Be defensive: cheap clones send garbage, NUL bytes, partial lines, lowercase hex, stray spaces,
    `\r\n` instead of `\r`. Never crash on malformed input; return an error object instead.
 10. Never hardcode real personal data (real VINs, names). The simulator uses the fake VIN `9ZZTESTE0XX000001`.
@@ -43,7 +47,7 @@ Bluetooth Classic clone. Other protocols must be handled sensibly.
 | B — ELM327 + OBD service | `js/elm/parse.js`, `js/elm/elm327.js`, `js/elm/identify.js`, `js/obd/obd.js`, `tests/parse.test.js`, `tests/elm327.test.js`, `tests/obd.test.js` |
 | C — Simulator | `js/sim/simulator.js`, `js/transport/sim.js`, `tests/simulator.test.js` |
 | D — Device transports | `js/transport/serial.js`, `js/transport/ble.js`, `js/transport/util.js`, `tests/transport.test.js` |
-| E — Data and fuel | `js/obd/fuel.js`, `js/data/store.js`, `js/data/export.js`, `js/data/stats.js`, `js/data/settings.js`, `tests/fuel.test.js`, `tests/export.test.js`, `tests/stats.test.js`, `tests/settings.test.js` |
+| E — Data and fuel | `js/obd/fuel.js`, `js/obd/trip-sample.js`, `js/data/streamer.js`, `js/data/sync.js`, `js/data/legacy.js`, `js/data/report.js`, `js/data/stats.js`, `js/data/settings.js`, `tests/fuel.test.js`, `tests/trip-sample.test.js`, `tests/streamer.test.js`, `tests/sync.test.js`, `tests/legacy.test.js`, `tests/report.test.js`, `tests/stats.test.js`, `tests/settings.test.js` |
 | F — Chart | `js/ui/chart.js`, `js/ui/chart-math.js`, `tests/chart-math.test.js` |
 | G — PWA shell | `manifest.webmanifest`, `sw.js`, `js/pwa.js`, `icons/*`, `tools/serve.mjs`, `tools/make-icons.mjs`, `iniciar.bat`, `.nojekyll` |
 | Lead | `index.html`, `css/app.css`, `js/main.js`, `js/ui/*` (except chart files), `README.md`, `package.json`, `docs/*` |
@@ -396,7 +400,7 @@ export class TripComputer {
   reset(): void                                           // also sets startedAt = now()
   setConfig(partialConfig): void                          // a change of unit (L ↔ m³) zeroes the fuel totals
   snapshot(): { version: 1, startedAt, unit, durationS, distanceKm, fuelUsed, distanceWithFuelKm, idleFuelUsed,
-                idleTimeS, gaps, method }                 // JSON-safe; main.js keeps it in localStorage
+                idleTimeS, gaps, method }                 // JSON-safe (the app no longer stores it)
   restore(snapshot): boolean   // validates every field (false = nothing changed); restores totals, startedAt and
                                // method, never integrates the time the app was closed
 }
@@ -426,49 +430,53 @@ export function updateSettings(patch: object): typeof DEFAULT_SETTINGS   // deep
 export function resetSettings(): typeof DEFAULT_SETTINGS
 ```
 
-### 4.11 `js/data/store.js` (E, browser IndexedDB)
-DB `obd-livre`, version 1. Stores: `sessions` (keyPath `id`, autoIncrement) and `chunks` (keyPath
-`['sessionId','seq']`, index `bySession`).
+### 4.11 `js/data/streamer.js` (E, pure; timers, clock and sending injectable)
+The live readings of each drive → `POST /api/v1/trips/{tripId}/readings` (docs/API.md), through
+`request()` of `sync.js` (the native bridge inside the Android app).
 ```js
-export async function openStore(): Promise<Store>
-// Store:
-//   createSession({ startedAt, vehicle: { label, vin, protocol /* name, ≤ 100 chars */, protocolCode? /* ≤ 8 chars */ },
-//                   columns: [{ id /* pid or pseudo */, key, name, unit, decimals }] }): Promise<number>
-//   appendFrames(sessionId, seq, frames: Array<[t, ...values]>): Promise<void>
-//   endSession(sessionId, { endedAt, frameCount, summary? }): Promise<void>
-//   listSessions(): Promise<SessionMeta[]>          // newest first
-//   getSession(id): Promise<SessionMeta>
-//   getFrames(sessionId): Promise<Array<[t, ...values]>>
-//   renameSession(id, label): Promise<void>
-//   deleteSession(id): Promise<void>
-//   importSession(meta, frames): Promise<number>
-//   estimate(): Promise<{ usage, quota } | null>
-export class Recorder {
-  constructor(store, { vehicle, columns, flushEveryMs = 5000, now })
-  async start(): Promise<number>        // sessionId
-  push(t: number, values: Array<number|null>): void   // aligned with columns
-  async stop(summary?): Promise<SessionMeta>
-  get sessionId(), get frameCount(), get startedAt(), get recording()
+export const BATCH_EVERY_MS = 5000, MAX_BATCH_CYCLES = 1000, BUFFER_MAX_MS = 10 * 60 * 1000,
+  BUFFER_MAX_CYCLES = 20000, RETRY_MAX_MS = 60000
+export function readingsOf(values: Map<pid, unknown>): Record<string, number> | null
+  // { "0D": 42, "1001": 12.6 }: keys pidKey(pid); finite numbers only; never the app's derived pseudo-PIDs (≥ 0x2000)
+export function isDefinitiveRejection(err): boolean   // 400 validation_error, 413, 422
+export class ReadingStreamer {
+  constructor({ send, configured, context, onStatus, onLog, timers, now, everyMs, maxBatchCycles,
+                maxBufferMs, maxBufferCycles, retryMaxMs })
+  startTrip(id, startedAt): void      // seq restarts at 0
+  push(t, values): boolean            // one polling cycle of the drive in progress
+  endTrip(): { id, batches } | null   // the rest in a batch with final: true (an empty one when nothing is left)
+  retryNow(): void                    // network back, app in front, address/token changed
+  flush(): Promise<void>; dispose(): void
+  status(): { state: 'not-configured'|'idle'|'live'|'sending'|'error', configured, tripId, lastSentAt,
+              lastError, bufferedCycles, bufferedSeconds, pendingBatches, dropped, rejected }
 }
+export function describeStreamStatus(status, { formatDate }): { line, short, error, warning }   // pt-BR
 ```
-Flushes automatically every `flushEveryMs` and on `stop()`. Survives page reload partially (chunks already flushed).
+- Every `everyMs` the open cycles of the drive are closed into batches of at most `maxBatchCycles`
+  (`{ seq, startedAt, final, vehicle, config, appVersion, samples }`, the context read when the batch is
+  closed, so a resend carries exactly the same body). Batches go **one at a time, oldest first**; the
+  next one only after the previous was accepted.
+- **Memory only.** While the server cannot be reached the batches wait in RAM. Past `maxBufferMs` of
+  readings (by their `t`, the batch on its way left out) or `maxBufferCycles` cycles, the oldest batches
+  are dropped whole (a final one is kept, emptied, so the server still learns the drive ended) and the
+  cycles are counted in `dropped`. Never the batch on its way.
+- **Failures.** No network, timeout, 5xx, 401 (token), 403, 404 (address is not the API), 408, 429 and
+  a 400 that is not the API's `validation_error` (a proxy): the batch stays first in line and is tried
+  again with a backoff of 5, 10, 20, 40, 60, 60… s, or at once on `retryNow`; the buffer limit keeps
+  memory bounded meanwhile, so a wrong token never holds anything forever, it only rolls the oldest out.
+  400 `validation_error` and 422: the batch can never pass, so its readings are dropped and counted in
+  `rejected` (a final batch is sent again with the same seq and no readings) and the sending goes on.
+  413: the batch is split in two (the first half keeps the seq, the second takes the drive's next one).
 
-### 4.12 `js/data/export.js` and `js/data/stats.js` (E)
+### 4.12 `js/data/legacy.js`, `js/data/report.js`, `js/data/stats.js` (E)
 ```js
-// export.js
-export function framesToCsv(meta, frames, { variant = 'br' /* 'br' → ';' + decimal comma + UTF-8 BOM | 'intl' → ',' + '.' */ }): string
-  // columns: data_hora (local time: 'br' → DD/MM/AAAA HH:mm:ss; 'intl' → YYYY-MM-DD HH:mm:ss.SSS; empty when
-  // out of the Date range), t_s (seconds since start, 3 decimals), then '<name> (<unit>)' per column
-export function sessionToJson(meta, frames): string
-export function parseSessionJson(text): { meta, frames }      // validates; throws Error(pt-BR) when invalid
-export function csvFilename(meta, variant): string             // obd-livre_2026-12-04_23-10_<label>.csv (safe chars)
-export function downloadText(filename, text, mime): void       // browser: Blob + <a download>
-export async function shareText(filename, text, mime): Promise<boolean>   // Web Share with files when available
+// legacy.js — once (flag obd-livre:legacy-cleanup), never throws
+export async function cleanupLegacyData({ storage, indexedDB, timeoutMs }): Promise<{ skipped, removedKeys, database, done }>
+  // removes obd-livre:sync-queue, sync-rejected, sync-state, drive, trip and the IndexedDB "obd-livre" of
+  // the old recordings; a webhook-mode config loses its address; done only once the database is gone
+// report.js
 export function diagnosticReportText(report): string           // plain-text report for the diagnostic wizard
 // stats.js
-export function columnStats(frames, colIndex): { min, max, avg, last, count }
-export function downsampleMinMax(points: Array<[t, v]>, buckets: number): Array<[t, v]>
-export function formatDuration(ms): string        // '1 h 02 min', '3 min 05 s', '12 s'
 export function formatNumberBR(v, decimals): string
 ```
 
@@ -496,6 +504,7 @@ colors from CSS custom properties on the container (`--chart-grid`, `--chart-tex
 - `manifest.webmanifest`: name "OBD Livre", short_name "OBD Livre", `start_url: "./"`, `scope: "./"`,
   display standalone, theme `#0b1220`, background `#0b1220`, icons 192/512 PNG + maskable 512 + SVG, lang pt-BR.
 - `sw.js`: versioned cache; precache the app shell (list of files in section 2 + index.html, css/app.css,
+  `js/data/sync.js`, `js/ui/integration-card.js`, `js/ui/device-picker.js`,
   js/main.js and js/ui/*.js the lead creates: `dom.js`, `connect-view.js`, `dashboard-view.js`, `charts-view.js`,
   `dtc-view.js`, `trip-view.js`, `terminal-view.js`, `settings-view.js`, `diag-wizard.js`, `gauges.js`);
   precache failures must not break install (cache what exists); then stale-while-revalidate for same-origin GETs;
@@ -511,38 +520,36 @@ colors from CSS custom properties on the container (`--chart-grid`, `--chart-tex
 - `iniciar.bat`: starts the server and opens `http://localhost:8080` in Chrome (fallback Edge/default browser).
 - `.nojekyll` for GitHub Pages. All paths relative so the app works under `https://user.github.io/repo/`.
 
-### 4.15 Drives and the integration (`js/main.js`, `js/data/sync.js`, `server/`)
-- **Drive** = one connection to the car, until ignition off or disconnect (never on the simulator).
-  `App#beginDrive` keeps the trip computer totals at the start, the car counters (0x31 / 0xA6: first and
-  last reading of the drive) and the max speed. `App#endDrive` builds the trip with the exported pure
-  `buildTripRecord(drive, { totals, endedAt, unit, method, vehicle, vin })` (null under 0.1 km and 2 min;
-  endedAt never before startedAt) and queues it with `queueTrip`.
-- **Persistence:** localStorage `obd-livre:trip` (TripComputer snapshot) and `obd-livre:drive` (the drive in
-  progress plus `vin` and `lastSeenAt`), both written by `App#saveTrip` every 15 s while samples arrive and
-  on hide/pagehide. At startup `App#recoverDrive` (after `restoreTrip`) validates a leftover drive with the
-  exported `parseSavedDrive`, queues it ending at `lastSeenAt`, and always removes the key: a drive the
-  system killed still reaches the API, never twice (same id).
-- **Sending:** `syncNow` sends the queue (`obd-livre:sync-queue`, up to `MAX_QUEUE` trips) in order:
-  API mode `POST <url>/api/v1/trips` with the Bearer token, webhook mode `POST <url as typed>` with
-  `{ type: 'trip', source: 'obd-livre', trip }`. A trip the server refuses for good (API: 400 with
-  `error.code` validation_error; webhook: 400/409/410/413/415/422) moves to `obd-livre:sync-rejected`
-  (shown in Ajustes → Integração, to resend or discard); any other failure stops the run and keeps the
-  queue. Triggers: end of a drive, 3 s after start, back to the foreground, every 2 min while open
-  (`App#startAutoSync`) and the `online` event; `App#autoSync` does nothing without configuration or
-  with automatic sending off, and at most once a minute. It runs with an empty queue too, because that
-  is also how the server's settings come in (below).
-- **Settings decided by the server** (API mode): at the end of each `syncNow` run that was not stopped
-  by a failure — including a run of the cycle with the queue already empty, so a new price reaches the
-  app without a trip to send — `pullServerSettings` reads `GET /vehicle-settings` and `applyServerSettings` writes
-  `vehicle.fuel`, `ethanolShare`, `pricePerUnit` and `correction` with `updateSettings`, with no
-  question asked — the server always wins, and there is no conflict resolution. The answer's `version`
-  is a hash of those four values only: the applied one is kept in `obd-livre:server-settings` and
-  nothing happens while it is the same, so between fill-ups the app is silent. `planServerSettings` is
-  the pure part (it drops a value out of range, a fuel the app does not know, and a factor measured in
-  another unit than the fuel in use) and gives the pt-BR "antes → depois" lines the Integração card and
-  the toast show. A failure reading them never becomes an error of the queue. `syncNow` returns
-  `vehicle`, which the Integração card turns into `app.updateVehicle` so the live trip computer sees
-  the new values.
+### 4.15 Drives and the integration (`js/main.js`, `js/data/streamer.js`, `js/data/sync.js`, `server/`)
+- **Drive** = from the car answering until ignition off or disconnect (never on the simulator:
+  `App#beginDrive` returns early for `transport.kind === 'sim'`). `beginDrive` gives it an id (`newId()`,
+  the API's id rule) and opens it in the streamer; `App#onSample` pushes every polling cycle to it;
+  `App#endDrive` closes it (final batch) and reads the server's settings. A transient read error ends the
+  drive and the next answer starts a new one (`onPollError` / `onSample`), with the service of the screen
+  off held in between (`startBackgroundGrace`).
+- **Nothing on the device.** The trip computer (`App#trip`, Consumo) is the one of the current connection,
+  in memory, reset by `App#attach`; "Zerar viagem" only resets the figures on screen. The history of the
+  charts is the last minutes in memory. Only settings are stored (`obd-livre:settings`, `sync-config`,
+  `server-settings`, the last adapter, the chart choices). At boot `cleanupLegacyData` removes, once, what
+  older versions kept (recordings, trip queue, refused trips, saved drive, trip snapshot).
+- **Screen off (Android).** `App#updateBackgroundRecording` keeps the foreground service (`RecordingService`,
+  notification "Enviando para o servidor") up while a drive is being sent (`App#streaming`: a drive and a
+  configured server). With no server there is nowhere for the readings to go, so the phone is not held
+  awake; the Painel shows a notice, the top bar a pill, and a toast tells it once per run.
+- **Sending:** `js/data/streamer.js` (4.11). The batches carry `config` (= `App#trip.config`, the
+  TripConfig the server must compute with), `vehicle` (`label` + VIN) and `appVersion`.
+- **Settings decided by the server**: `App#sync` (end of each drive, 3 s after start, back to the
+  foreground, every 2 min while open — `App#startAutoSync` — and the `online` event, at most once a
+  minute through `App#autoSync`, which also calls `streamer.retryNow()`) runs `pullServerSettings`:
+  `GET /vehicle-settings`, and `applyServerSettings` writes `vehicle.fuel`, `ethanolShare`,
+  `pricePerUnit` and `correction` with `updateSettings`, with no question asked — the server always
+  wins, and there is no conflict resolution. The answer's `version` is a hash of those four values only:
+  the applied one is kept in `obd-livre:server-settings` and nothing happens while it is the same, so
+  between fill-ups the app is silent. `planServerSettings` is the pure part (it drops a value out of
+  range, a fuel the app does not know, and a factor measured in another unit than the fuel in use) and
+  gives the pt-BR "antes → depois" lines the Integração card shows. `App#sync` turns an applied patch
+  into `app.updateVehicle`, so the live trip computer and the next batches see the new values whatever
+  screen is open.
 - **Server** (`server/`, docs/API.md): `api.js` routes + validation, `store.js` db.json (atomic writes,
   daily copy `db.json.bak-AAAA-MM-DD`, refuses to start on a damaged file), `summary.js` the pure math of
   GET /summary, /calibration, /briefing and /vehicle-settings (tank intervals, the car's km from the
