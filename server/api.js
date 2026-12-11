@@ -14,6 +14,9 @@ import {
   LIST_LIMIT,
   MAX_BODY_BYTES,
   MAX_NUMBER,
+  MAX_READING_SAMPLES,
+  MAX_READING_SEQ,
+  READING_KEY_PATTERN,
   SERVICE_NAME,
   TEXT_LIMITS,
   TRIP_METHODS,
@@ -32,6 +35,9 @@ import {
 /** Oversized bodies up to this size are read to the end before the 413, so the client reliably gets the answer. */
 const DRAIN_LIMIT = 8 * MAX_BODY_BYTES;
 const ID_REGEX = new RegExp(ID_PATTERN);
+const PID_KEY_REGEX = new RegExp(READING_KEY_PATTERN);
+/** Methods of the app's trip configuration (TripConfig in js/obd/fuel.js). */
+const CONFIG_METHODS = Object.freeze(['auto', ...TRIP_METHODS]);
 const UTF8 = new TextDecoder('utf-8', { fatal: true });
 const API_SEGMENTS = API_BASE_PATH.split('/').filter(Boolean);
 const AUTH_REALM = 'Bearer realm="obd-livre-api"';
@@ -83,7 +89,9 @@ export const ROUTES = Object.freeze([
   route('GET', '/trips', 'listTrips', true, (ctx) => listRecords(ctx, 'trips')),
   route('POST', '/trips', 'saveTrip', true, saveTrip),
   route('GET', '/trips/{id}', 'getTrip', true, (ctx) => getRecord(ctx, 'trips')),
-  route('DELETE', '/trips/{id}', 'deleteTrip', true, (ctx) => deleteRecord(ctx, 'trips')),
+  route('DELETE', '/trips/{id}', 'deleteTrip', true, deleteTrip),
+  route('POST', '/trips/{tripId}/readings', 'saveTripReadings', true, saveReadings),
+  route('GET', '/trips/{tripId}/readings', 'getTripReadings', true, getReadings),
   route('GET', '/fillups', 'listFillups', true, (ctx) => listRecords(ctx, 'fillups')),
   route('POST', '/fillups', 'saveFillup', true, saveFillup),
   route('GET', '/fillups/{id}', 'getFillup', true, (ctx) => getRecord(ctx, 'fillups')),
@@ -99,16 +107,17 @@ export const ROUTES = Object.freeze([
 /**
  * Creates the request handler.
  * @param {{ store: import('./store.js').Store, token: string, version?: string,
- *   log?: (line: string) => void, now?: () => number }} options `log` gets one line per request
- *   (never the token) plus the details of 500s; `now` is the clock (epoch ms) for defaults.
+ *   live?: import('./readings.js').LiveTrips, log?: (line: string) => void, now?: () => number }} options
+ *   `live` keeps the readings the app streams (without it the readings routes answer 500); `log` gets
+ *   one line per request (never the token) plus the details of 500s; `now` is the clock (epoch ms).
  * @returns {(req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => Promise<void>}
  *   never rejects
  */
-export function createHandler({ store, token, version = API_VERSION, log = () => {}, now = Date.now } = {}) {
+export function createHandler({ store, token, version = API_VERSION, live = null, log = () => {}, now = Date.now } = {}) {
   if (!store || typeof store.all !== 'function') throw new TypeError('createHandler: informe o store.');
   if (typeof token !== 'string' || token === '') throw new TypeError('createHandler: informe o token.');
   const expectedDigest = sha256(token);
-  const shared = { store, version, now };
+  const shared = { store, version, now, live };
 
   return async function handleRequest(req, res) {
     const started = Date.now();
@@ -437,6 +446,20 @@ function notFound(kind) {
 }
 
 async function saveTrip({ store, body, now }) {
+  const { created, record } = await storeTrip(store, body, now);
+  return ok(record, created ? 201 : 200);
+}
+
+/**
+ * Validates and stores a trip with the rules of POST /trips (merge with the stored record,
+ * firstReceivedAt/receivedAt). The trips the server builds from the live readings go through here too,
+ * so they cannot differ from a trip the app sent.
+ * @param {import('./store.js').Store} store
+ * @param {Record<string, unknown>} body the JSON of POST /trips
+ * @param {() => number} now
+ * @returns {Promise<{ created: boolean, record: object }>} rejects with a 400 HttpError when invalid
+ */
+export async function storeTrip(store, body, now) {
   const { id, fields } = parseTrip(body);
   const receivedAt = new Date(now()).toISOString();
   const { created, record } = await store.upsert('trips', id, (existing) => ({
@@ -448,7 +471,50 @@ async function saveTrip({ store, body, now }) {
     firstReceivedAt: existing ? (existing.firstReceivedAt ?? null) : receivedAt,
     receivedAt,
   }));
-  return ok(record, created ? 201 : 200);
+  return { created, record };
+}
+
+/** DELETE /trips/{id}: the record and the readings it was built from. */
+async function deleteTrip(ctx) {
+  const { store, params, live } = ctx;
+  if (!live) return deleteRecord(ctx, 'trips');
+  if (!ID_REGEX.test(params.id)) throw notFound('trips');
+  const removed = await live.remove(params.id, () => store.remove('trips', params.id));
+  if (!removed.record && !removed.readings) throw notFound('trips');
+  return ok({ deleted: true });
+}
+
+/** POST /trips/{tripId}/readings: one batch of the readings the app streams. */
+async function saveReadings({ live, params, body }) {
+  const id = readTripId(params);
+  const batch = parseReadings(body);
+  const { duplicate, stored } = await requireLive(live).addBatch(id, batch);
+  return ok({ ok: true, tripId: id, seq: batch.seq, duplicate, stored });
+}
+
+/** GET /trips/{tripId}/readings */
+async function getReadings({ live, params, query }) {
+  const id = readTripId(params);
+  const { from, to } = readRange(query);
+  const readings = await requireLive(live).readings(id, { from, to });
+  if (!readings) throw new HttpError(404, 'not_found', 'Não há leituras guardadas para esta viagem.');
+  return ok(readings);
+}
+
+function readTripId(params) {
+  if (!ID_REGEX.test(params.tripId)) {
+    throw invalid(
+      'tripId',
+      'O id da viagem no endereço deve ter de 1 a 128 caracteres, começando por letra ou número, ' +
+        'só com letras sem acento, números e os símbolos - _ . :',
+    );
+  }
+  return params.tripId;
+}
+
+function requireLive(live) {
+  if (!live) throw new Error('createHandler: as leituras ao vivo não foram configuradas (opção live).');
+  return live;
 }
 
 /** Trip fields in the order of docs/API.md, with the value a brand-new trip gets without them. */
@@ -657,6 +723,9 @@ function readLimit(query) {
 // ---------------------------------------------------------------------------------------------
 // Validation
 
+/** Largest instant accepted in the readings (the largest valid Date). */
+const MAX_EPOCH_MS = 8.64e15;
+
 function invalid(field, message) {
   return new HttpError(400, 'validation_error', message, { field });
 }
@@ -807,4 +876,69 @@ function parseFillup(body) {
   if (sent('station')) fields.station = read.text('station', TEXT_LIMITS.station);
   if (sent('note')) fields.note = read.text('note', TEXT_LIMITS.note);
   return { id, fields };
+}
+
+/**
+ * Validates a batch of live readings (POST /trips/{tripId}/readings). An invalid batch is refused
+ * whole; unknown fields are ignored.
+ * @returns {{ seq: number, startedAt: string, final: boolean, vehicle: { label: string|null, vin: string|null }|null,
+ *   config: Record<string, unknown>|null, appVersion: string|null, samples: Array<{ t: number, v: Record<string, number> }> }}
+ */
+function parseReadings(body) {
+  const read = fieldReader(body);
+  if (!Object.hasOwn(body, 'seq') || body.seq === null) throw invalid('seq', 'O campo seq é obrigatório.');
+  if (!Number.isInteger(body.seq) || body.seq < 0 || body.seq > MAX_READING_SEQ) {
+    throw invalid('seq', `O campo seq deve ser um número inteiro de 0 a ${MAX_READING_SEQ} (o número do lote na viagem: 0, 1, 2…).`);
+  }
+  const startedAt = read.date('startedAt', { required: true });
+  const final = read.flag('final') ?? false;
+  let vehicle = null;
+  const vehicleReader = read.object('vehicle');
+  if (vehicleReader) {
+    vehicle = { label: vehicleReader.text('label', TEXT_LIMITS.label), vin: vehicleReader.text('vin', TEXT_LIMITS.vin) };
+    if (vehicle.label === null && vehicle.vin === null) vehicle = null;
+  }
+  let config = null;
+  const configReader = read.object('config');
+  if (configReader) {
+    config = {
+      fuel: configReader.choice('fuel', FUEL_CODES),
+      ethanolShare: configReader.number('ethanolShare', { max: 1 }),
+      displacementL: configReader.number('displacementL', { exclusiveMin: true, max: 20 }),
+      ve: configReader.number('ve', { exclusiveMin: true, max: 2 }),
+      correction: configReader.number('correction', { exclusiveMin: true, max: 10 }),
+      pricePerUnit: configReader.number('pricePerUnit'),
+      method: configReader.choice('method', CONFIG_METHODS),
+    };
+    for (const key of Object.keys(config)) if (config[key] === null) delete config[key];
+  }
+  const appVersion = read.text('appVersion', TEXT_LIMITS.appVersion);
+  if (!Array.isArray(body.samples)) {
+    throw invalid('samples', 'O campo samples é obrigatório: uma lista de leituras, por exemplo [{"t": 1765000000000, "v": {"0D": 42}}] (pode ser vazia).');
+  }
+  if (body.samples.length > MAX_READING_SAMPLES) {
+    throw invalid('samples', `O campo samples pode ter no máximo ${MAX_READING_SAMPLES} leituras por lote; este tem ${body.samples.length}. Divida em lotes menores.`);
+  }
+  const samples = body.samples.map((sample, index) => parseSample(sample, `samples[${index}]`));
+  return { seq: body.seq, startedAt, final, vehicle, config, appVersion, samples };
+}
+
+function parseSample(sample, at) {
+  if (!isPlainObject(sample)) throw invalid(at, `Cada item de samples deve ser um objeto {"t": …, "v": {…}} (problema em ${at}).`);
+  const { t, v } = sample;
+  if (typeof t !== 'number' || !Number.isFinite(t) || t < 0 || t > MAX_EPOCH_MS) {
+    throw invalid(`${at}.t`, `O campo ${at}.t deve ser o instante da leitura em milissegundos desde 1970 (por exemplo 1765000000000).`);
+  }
+  if (!isPlainObject(v)) throw invalid(`${at}.v`, `O campo ${at}.v deve ser um objeto com as leituras, por exemplo {"0D": 42}.`);
+  const values = {};
+  for (const [key, value] of Object.entries(v)) {
+    if (!PID_KEY_REGEX.test(key)) {
+      throw invalid(`${at}.v`, `A chave "${key.slice(0, 20)}" em ${at}.v não é um PID: use hexadecimal maiúsculo, de 2 a 4 dígitos, como "0D" ou "1001".`);
+    }
+    if (typeof value !== 'number' || !Number.isFinite(value) || Math.abs(value) > MAX_NUMBER) {
+      throw invalid(`${at}.v.${key}`, `O valor de ${at}.v.${key} deve ser um número (valores que não são números não vão nas leituras).`);
+    }
+    values[key] = value;
+  }
+  return { t, v: values };
 }
