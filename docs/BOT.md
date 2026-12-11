@@ -16,6 +16,10 @@ um servidor sempre ligado, que você acessa pelo Tailscale. Cada viagem traz:
 - velocidade máxima;
 - o contador de km da central do motor no início e no fim.
 
+O app manda as leituras ao vivo e o servidor monta a viagem: uma viagem **em andamento** já aparece
+em `/trips` e no `/briefing`, atualizada no máximo uma vez por minuto, e fica completa quando a
+ignição desliga ou, se o app perdeu a conexão, até 5 minutos depois do último dado recebido.
+
 Use esses números **no lugar das leituras manuais** (hodômetro, Trip A/B, km/L e barrinhas do painel)
 sempre que existirem.
 

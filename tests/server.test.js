@@ -28,6 +28,9 @@ import {
 } from '../server/server.js';
 import { ROUTES, parseIsoDate } from '../server/api.js';
 import { createOpenApiDocument, API_VERSION, FUEL_CODES, TRIP_METHODS } from '../server/openapi.js';
+import { IDLE_CLOSE_MS, LIVE_UPDATE_MS, READINGS_DIR, buildTrip, fileNameFor } from '../server/readings.js';
+import { TripComputer } from '../js/obd/fuel.js';
+import { TripSampleBuilder, pidFromKey } from '../js/obd/trip-sample.js';
 
 // The ready-made sentences carry dates in the server's time zone, so the expected strings only
 // hold if the test declares the same zone the server runs in (TZ in docker-compose.yml, which
@@ -251,7 +254,7 @@ test('GET /health and HEAD /health answer without a token', async () => {
   const server = await start();
   const health = await server.api('/health', { token: null });
   assert.equal(health.status, 200);
-  assert.deepEqual(health.json, { ok: true, service: 'obd-livre-api', version: '1.3.0' });
+  assert.deepEqual(health.json, { ok: true, service: 'obd-livre-api', version: '1.4.0' });
   assert.equal(health.headers.get('content-type'), 'application/json; charset=utf-8');
   assert.equal(health.headers.get('cache-control'), 'no-store');
   const head = await server.api('/health', { method: 'HEAD', token: null });
@@ -1600,4 +1603,397 @@ test('iniciar-api.bat is ASCII, uses CRLF, checks for node and runs server\\serv
   assert.match(text, /https:\/\/nodejs\.org\//);
   assert.match(text, /\nnode server\\server\.js\r?\n/);
   assert.match(text, /\npause\r?\n/);
+});
+
+// ---------------------------------------------------------------------------------------------
+// Live readings: POST/GET /trips/{tripId}/readings and the trips the server builds from them
+
+/**
+ * Clock driven by the test: `advance(ms)` moves time and runs the timers that came due, in order.
+ * Nothing waits for the real clock, and a busy machine cannot change which timer fires first.
+ */
+function manualClock(start = Date.parse('2026-12-05T08:00:00.000Z')) {
+  let now = start;
+  let seq = 0;
+  const timers = new Set();
+  return {
+    now: () => now,
+    setTimeout(fn, ms) {
+      const timer = { at: now + Math.max(1, Number(ms) || 0), seq: seq++, fn };
+      timers.add(timer);
+      return timer;
+    },
+    clearTimeout(timer) {
+      timers.delete(timer);
+    },
+    advance(ms) {
+      const until = now + ms;
+      for (;;) {
+        const due = [...timers].filter((t) => t.at <= until).sort((a, b) => a.at - b.at || a.seq - b.seq)[0];
+        if (!due) break;
+        timers.delete(due);
+        now = Math.max(now, due.at);
+        due.fn();
+      }
+      now = until;
+    },
+    get pending() {
+      return timers.size;
+    },
+  };
+}
+
+const DRIVE_START = Date.parse('2026-12-05T08:00:00.000Z');
+const LIVE_CONFIG = Object.freeze({ fuel: 'gasolina_c', displacementL: 1.6, ve: 0.85, correction: 1.05, pricePerUnit: 6.29, method: 'auto' });
+
+/** One reading per second: steady speed, MAF, rpm, IAT, battery, the car's km counter and odometer. */
+function driveSamples({ from = DRIVE_START, seconds, speed = 60, counterStart = 12034 }) {
+  const samples = [];
+  for (let i = 0; i < seconds; i++) {
+    const km = (speed * i) / 3600;
+    samples.push({
+      t: from + i * 1000,
+      v: { '0D': speed + (i % 7 === 0 ? 5 : 0), '0C': 2100, 10: 11.5, '0F': 27, 1001: 13.9, 31: counterStart + Math.floor(km), A6: 48000 + Math.floor(km) },
+    });
+  }
+  return samples;
+}
+
+/** What the app shows for the same readings: TripSampleBuilder + TripComputer fed in order of t. */
+function appFigures(samples, config = LIVE_CONFIG) {
+  const computer = new TripComputer(config);
+  const builder = new TripSampleBuilder();
+  for (const { t, v } of [...samples].sort((a, b) => a.t - b.t)) {
+    const values = new Map(Object.entries(v).map(([key, value]) => [pidFromKey(key), value]));
+    computer.update(builder.push(t, values, { flex: config.fuel === 'flex' }));
+  }
+  const r = (x, n) => Math.round(x * 10 ** n) / 10 ** n;
+  return { distanceKm: r(computer.state.distanceKm, 3), fuelUsed: r(computer.state.fuelUsed, 3), state: computer.state };
+}
+
+function batch(seq, samples, extra = {}) {
+  return {
+    seq,
+    startedAt: new Date(DRIVE_START).toISOString(),
+    final: false,
+    vehicle: { label: 'Meu carro', vin: '9ZZTESTE0XX000001' },
+    config: LIVE_CONFIG,
+    appVersion: '0.4.0',
+    samples,
+    ...extra,
+  };
+}
+
+const readingsFile = (server, id) => path.join(server.dataDir, READINGS_DIR, `${fileNameFor(id)}.ndjson`);
+const closedFile = (server, id) => path.join(server.dataDir, READINGS_DIR, `${fileNameFor(id)}.closed`);
+const fileLines = (file) => fs.readFileSync(file, 'utf8').split('\n').filter(Boolean);
+
+test('POST /readings stores a batch on disk before answering; the same seq again changes nothing', async () => {
+  const server = await start({ clock: manualClock() });
+  const id = 'drive-0001';
+  const samples = driveSamples({ seconds: 20 });
+  const first = await server.api(`/trips/${id}/readings`, { method: 'POST', body: batch(0, samples) });
+  assert.equal(first.status, 200);
+  assert.deepEqual(first.json, { ok: true, tripId: id, seq: 0, duplicate: false, stored: 20 });
+  const lines = fileLines(readingsFile(server, id));
+  assert.equal(lines.length, 1);
+  const stored = JSON.parse(lines[0]);
+  assert.equal(stored.seq, 0);
+  assert.equal(stored.receivedAt, new Date(DRIVE_START).toISOString());
+  assert.deepEqual(stored.samples, samples);
+  assert.deepEqual(stored.config, LIVE_CONFIG);
+
+  const again = await server.api(`/trips/${id}/readings`, { method: 'POST', body: batch(0, samples.slice(0, 3)) });
+  assert.equal(again.status, 200);
+  assert.deepEqual(again.json, { ok: true, tripId: id, seq: 0, duplicate: true, stored: 20 });
+  assert.equal(fileLines(readingsFile(server, id)).length, 1, 'nothing written again');
+  const read = await server.api(`/trips/${id}/readings`);
+  assert.equal(read.json.samples.length, 20);
+});
+
+test('concurrent batches of one trip are all stored once, even the same seq sent twice at the same time', async () => {
+  const server = await start({ clock: manualClock() });
+  const samples = driveSamples({ seconds: 100 });
+  const sends = [];
+  for (let seq = 0; seq < 10; seq++) {
+    const body = batch(seq, samples.slice(seq * 10, seq * 10 + 10));
+    sends.push(server.api('/trips/paralela-1/readings', { method: 'POST', body }));
+    sends.push(server.api('/trips/paralela-1/readings', { method: 'POST', body }));
+  }
+  const answers = await Promise.all(sends);
+  assert.ok(answers.every((res) => res.status === 200));
+  assert.equal(answers.filter((res) => res.json.duplicate).length, 10);
+  assert.equal(fileLines(readingsFile(server, 'paralela-1')).length, 10);
+  assert.deepEqual((await server.api('/trips/paralela-1/readings')).json.samples, samples);
+});
+
+test('POST /readings refuses an invalid batch whole, with the field and a message in Portuguese', async () => {
+  const server = await start({ clock: manualClock() });
+  const good = driveSamples({ seconds: 2 });
+  const cases = [
+    [{ ...batch(0, good), seq: undefined }, 'seq'],
+    [batch(-1, good), 'seq'],
+    [batch(1.5, good), 'seq'],
+    [batch('3', good), 'seq'],
+    [{ ...batch(0, good), startedAt: undefined }, 'startedAt'],
+    [{ ...batch(0, good), startedAt: 'ontem' }, 'startedAt'],
+    [{ ...batch(0, good), final: 'sim' }, 'final'],
+    [{ ...batch(0, good), samples: undefined }, 'samples'],
+    [batch(0, [...good, { t: '1765000000000', v: {} }]), 'samples[2].t'],
+    [batch(0, [{ t: -5, v: {} }]), 'samples[0].t'],
+    [batch(0, [{ t: DRIVE_START }]), 'samples[0].v'],
+    [batch(0, [{ t: DRIVE_START, v: { '0d': 42 } }]), 'samples[0].v'],
+    [batch(0, [{ t: DRIVE_START, v: { SPEED: 42 } }]), 'samples[0].v'],
+    [batch(0, [{ t: DRIVE_START, v: { 12345: 1 } }]), 'samples[0].v'],
+    [batch(0, [{ t: DRIVE_START, v: { '0D': '42' } }]), 'samples[0].v.0D'],
+    [batch(0, [{ t: DRIVE_START, v: { '0D': null } }]), 'samples[0].v.0D'],
+    [batch(0, Array.from({ length: 1001 }, (_, i) => ({ t: DRIVE_START + i, v: {} }))), 'samples'],
+    [{ ...batch(0, good), config: { fuel: 'diesel' } }, 'config.fuel'],
+    [{ ...batch(0, good), config: { method: 'chute' } }, 'config.method'],
+    [{ ...batch(0, good), config: { ethanolShare: 2 } }, 'config.ethanolShare'],
+    [{ ...batch(0, good), vehicle: 'carro' }, 'vehicle'],
+    [{ ...batch(0, good), appVersion: 'x'.repeat(51) }, 'appVersion'],
+  ];
+  for (const [body, field] of cases) {
+    const res = await server.api('/trips/drive-0002/readings', { method: 'POST', body });
+    assert.equal(res.status, 400, `${field}: ${res.text}`);
+    assert.equal(res.json.error.code, 'validation_error');
+    assert.equal(res.json.error.field, field);
+    assert.ok(res.json.error.message.includes(field.split('.')[0].split('[')[0]), `${field}: ${res.json.error.message}`);
+  }
+  const badId = await server.api(`/trips/${encodeURIComponent('-sem-letra')}/readings`, { method: 'POST', body: batch(0, good) });
+  assert.equal(badId.status, 400);
+  assert.equal(badId.json.error.field, 'tripId');
+  const huge = await server.api('/trips/drive-0002/readings', { method: 'POST', body: JSON.stringify({ ...batch(0, []), pad: 'x'.repeat(1024 * 1024) }) });
+  assert.equal(huge.status, 413);
+  // 1000 samples with every PID fit in one batch.
+  const full = await server.api('/trips/drive-0003/readings', { method: 'POST', body: batch(0, driveSamples({ seconds: 1000 })) });
+  assert.equal(full.status, 200);
+  assert.equal(full.json.stored, 1000);
+
+  assert.equal((await server.api('/trips/drive-0002/readings')).status, 404, 'nothing of the refused batches was stored');
+  assert.equal(fs.existsSync(readingsFile(server, 'drive-0002')), false);
+});
+
+test('final: true builds the trip in /trips with the same km and liters the app computes from the same readings', async () => {
+  const server = await start({ clock: manualClock(DRIVE_START + 700_000) });
+  const id = '2f6c3a1e-8d4b-4c1e-9a7f-0b1c2d3e4f51';
+  const samples = driveSamples({ seconds: 600, speed: 72 });
+  // Batches of 100 cycles, sent out of order (a resend after a network failure arrives late).
+  const batches = [0, 1, 2, 3, 4, 5].map((seq) => batch(seq, samples.slice(seq * 100, seq * 100 + 100)));
+  for (const seq of [0, 2, 1, 4, 3]) assert.equal((await server.api(`/trips/${id}/readings`, { method: 'POST', body: batches[seq] })).status, 200);
+  const last = await server.api(`/trips/${id}/readings`, { method: 'POST', body: { ...batches[5], final: true } });
+  assert.equal(last.status, 200);
+  assert.equal(last.json.duplicate, false);
+
+  const expected = appFigures(samples);
+  const res = await server.api(`/trips/${id}`);
+  assert.equal(res.status, 200);
+  const trip = res.json;
+  assert.ok(expected.distanceKm > 11 && expected.fuelUsed > 0.5, 'a real drive');
+  assert.equal(trip.distanceKm, expected.distanceKm);
+  assert.equal(trip.fuelUsed, expected.fuelUsed);
+  assert.equal(trip.fuelUnit, 'L');
+  assert.equal(trip.method, 'maf');
+  assert.equal(trip.startedAt, new Date(DRIVE_START).toISOString());
+  assert.equal(trip.endedAt, new Date(samples.at(-1).t).toISOString());
+  assert.equal(trip.durationS, Math.round(expected.state.durationS));
+  assert.equal(trip.maxSpeedKmh, 77);
+  assert.equal(trip.avgKmPerUnit, Math.round((expected.state.distanceKm / expected.state.fuelUsed) * 100) / 100);
+  assert.equal(trip.cost, Math.round(expected.state.fuelUsed * 6.29 * 100) / 100);
+  assert.equal(trip.fuel, 'gasolina_c');
+  assert.equal(trip.ethanolShare, null);
+  assert.equal(trip.correction, 1.05);
+  assert.equal(trip.carDistanceStartKm, 12034);
+  assert.equal(trip.carDistanceEndKm, samples.at(-1).v['31']);
+  assert.equal(trip.odometerStartKm, 48000);
+  assert.equal(trip.odometerEndKm, samples.at(-1).v.A6);
+  assert.deepEqual(trip.vehicle, { label: 'Meu carro', vin: '9ZZTESTE0XX000001' });
+  assert.equal(trip.appVersion, '0.4.0');
+  assert.equal(trip.firstReceivedAt, new Date(DRIVE_START + 700_000).toISOString());
+  assert.equal(trip.receivedAt, trip.firstReceivedAt);
+  assert.ok(fs.existsSync(closedFile(server, id)), 'closed');
+  assert.equal((await server.api('/trips')).json.count, 1);
+
+  // GET readings: ordered by t, without duplicates, and the from/to filter on t.
+  const read = await server.api(`/trips/${id}/readings`);
+  assert.equal(read.status, 200);
+  assert.equal(read.json.tripId, id);
+  assert.equal(read.json.startedAt, new Date(DRIVE_START).toISOString());
+  assert.deepEqual(read.json.samples, samples);
+  const window = await server.api(
+    `/trips/${id}/readings?from=${new Date(DRIVE_START + 10_000).toISOString()}&to=${new Date(DRIVE_START + 20_000).toISOString()}`,
+  );
+  assert.deepEqual(window.json.samples, samples.slice(10, 20));
+  assert.equal((await server.api(`/trips/${id}/readings?from=amanha`)).status, 400);
+  assert.equal((await server.api('/trips/nao-existe/readings')).status, 404);
+  assert.match((await server.api('/trips/nao-existe/readings')).json.error.message, PORTUGUESE);
+});
+
+test('flex: the ethanol PID is used, and buildTrip gives the same figures as the app for a flex tank', () => {
+  const config = { fuel: 'flex', ethanolShare: 0.4, pricePerUnit: null };
+  const samples = driveSamples({ seconds: 300 }).map((s) => ({ ...s, v: { ...s.v, 52: 60 } }));
+  const trip = buildTrip('flex-1', [{ ...batch(0, samples), config }]);
+  const expected = appFigures(samples, config);
+  assert.equal(trip.distanceKm, expected.distanceKm);
+  assert.equal(trip.fuelUsed, expected.fuelUsed);
+  assert.equal(trip.fuel, 'flex');
+  assert.equal(trip.ethanolShare, 0.4);
+  assert.equal(trip.cost, null, 'no price, no cost');
+  // Without the ethanol PID the share in the config decides: a different (larger) amount of fuel.
+  assert.notEqual(buildTrip('flex-2', [{ ...batch(0, driveSamples({ seconds: 300 })), config }]).fuelUsed, trip.fuelUsed);
+});
+
+test('a drive too short to be a trip stays out of /trips, but its readings are kept', async () => {
+  const server = await start({ clock: manualClock() });
+  const id = 'curta-1';
+  const samples = driveSamples({ seconds: 90, speed: 0 });
+  const res = await server.api(`/trips/${id}/readings`, { method: 'POST', body: batch(0, samples, { final: true }) });
+  assert.equal(res.status, 200);
+  assert.equal((await server.api(`/trips/${id}`)).status, 404);
+  assert.equal((await server.api(`/trips/${id}/readings`)).json.samples.length, 90);
+  // final with no samples at all, too.
+  assert.equal((await server.api('/trips/vazia-1/readings', { method: 'POST', body: batch(0, [], { final: true }) })).status, 200);
+  assert.equal((await server.api('/trips/vazia-1')).status, 404);
+  assert.equal((await server.api('/trips')).json.count, 0);
+});
+
+test('an open trip is updated at most once a minute and closes after 5 minutes without a batch', async () => {
+  const clock = manualClock(DRIVE_START + 180_000);
+  const server = await start({ clock });
+  const id = 'aberta-1';
+  const samples = driveSamples({ seconds: 240 });
+  await server.api(`/trips/${id}/readings`, { method: 'POST', body: batch(0, samples.slice(0, 180)) });
+  const live = (await server.api(`/trips/${id}`)).json;
+  assert.equal(live.distanceKm, appFigures(samples.slice(0, 180)).distanceKm, 'the bot sees the trip in progress');
+  assert.equal(fs.existsSync(closedFile(server, id)), false);
+
+  clock.advance(30_000); // less than a minute: stored, but the record waits
+  await server.api(`/trips/${id}/readings`, { method: 'POST', body: batch(1, samples.slice(180, 210)) });
+  assert.deepEqual((await server.api(`/trips/${id}`)).json, live);
+
+  clock.advance(LIVE_UPDATE_MS - 30_000); // a minute after the last update
+  await server.api(`/trips/${id}/readings`, { method: 'POST', body: batch(2, samples.slice(210, 240)) });
+  const updated = (await server.api(`/trips/${id}`)).json;
+  assert.equal(updated.distanceKm, appFigures(samples).distanceKm);
+  assert.equal(updated.firstReceivedAt, live.firstReceivedAt);
+  assert.equal(updated.receivedAt, new Date(clock.now()).toISOString());
+
+  clock.advance(IDLE_CLOSE_MS - 1);
+  await server.live.flush();
+  assert.equal(fs.existsSync(closedFile(server, id)), false, 'not yet');
+  clock.advance(1);
+  await server.live.flush();
+  assert.ok(fs.existsSync(closedFile(server, id)), 'closed after 5 minutes without a batch');
+  const closed = (await server.api(`/trips/${id}`)).json;
+  assert.equal(closed.distanceKm, appFigures(samples).distanceKm);
+  assert.equal(closed.receivedAt, new Date(clock.now()).toISOString(), 'the closing always writes');
+  assert.equal(clock.pending, 0, 'no timer left behind');
+});
+
+test('a batch after the trip closed recomputes the same trip, without duplicating it', async () => {
+  const clock = manualClock(DRIVE_START + 400_000);
+  const server = await start({ clock });
+  const id = 'reaberta-1';
+  const samples = driveSamples({ seconds: 360 });
+  await server.api(`/trips/${id}/readings`, { method: 'POST', body: batch(0, samples.slice(0, 120)) });
+  await server.api(`/trips/${id}/readings`, { method: 'POST', body: batch(2, samples.slice(240), { final: true }) });
+  const first = (await server.api(`/trips/${id}`)).json;
+  assert.ok(fs.existsSync(closedFile(server, id)));
+
+  clock.advance(10 * 60_000); // the missing batch arrives long after
+  const late = await server.api(`/trips/${id}/readings`, { method: 'POST', body: batch(1, samples.slice(120, 240)) });
+  assert.equal(late.json.duplicate, false);
+  const trip = (await server.api(`/trips/${id}`)).json;
+  assert.ok(trip.distanceKm > first.distanceKm);
+  assert.equal(trip.distanceKm, appFigures(samples).distanceKm);
+  assert.equal(trip.firstReceivedAt, first.firstReceivedAt);
+  assert.equal((await server.api('/trips')).json.count, 1);
+  assert.equal(fs.existsSync(closedFile(server, id)), false, 'reopened');
+  clock.advance(IDLE_CLOSE_MS);
+  await server.live.flush();
+  assert.ok(fs.existsSync(closedFile(server, id)), 'and closed again');
+});
+
+test('a trip open when the server stopped is closed after the restart (at once, or when its 5 minutes are up)', async () => {
+  const clock = manualClock(DRIVE_START + 200_000);
+  const dataDir = await makeDataDir();
+  const one = await start({ clock, dataDir });
+  const samples = driveSamples({ seconds: 180 });
+  // Two trips stay open: the record goes out with their first batch, the second batch (less than a
+  // minute later) only reaches the disk.
+  await one.api('/trips/r-velha/readings', { method: 'POST', body: batch(0, samples.slice(0, 150)) });
+  clock.advance(1000);
+  await one.api('/trips/r-velha/readings', { method: 'POST', body: batch(1, samples.slice(150)) });
+  clock.advance(3 * 60_000);
+  await one.api('/trips/r-nova/readings', { method: 'POST', body: batch(0, samples.slice(0, 150)) });
+  clock.advance(1000);
+  await one.api('/trips/r-nova/readings', { method: 'POST', body: batch(1, samples.slice(150)) });
+  await one.close();
+  assert.equal(clock.pending, 0, 'close() stops the timers');
+
+  clock.advance(2 * 60_000 - 1000); // r-velha: 5 min since its last batch; r-nova: 2 min
+  const two = await start({ clock, dataDir });
+  const full = appFigures(samples).distanceKm;
+  assert.equal((await two.api('/trips/r-velha')).json.distanceKm, full, 'closed by the start-up sweep');
+  assert.ok(fs.existsSync(closedFile(two, 'r-velha')));
+  assert.ok((await two.api('/trips/r-nova')).json.distanceKm < full, 'still open');
+  clock.advance(IDLE_CLOSE_MS - 119_000 - 1);
+  await two.live.flush();
+  assert.equal(fs.existsSync(closedFile(two, 'r-nova')), false, 'its 5 minutes count from its last batch, not from the restart');
+  clock.advance(1);
+  await two.live.flush();
+  assert.equal((await two.api('/trips/r-nova')).json.distanceKm, full);
+  assert.ok(fs.existsSync(closedFile(two, 'r-nova')));
+  // The seq index comes back from the file: a resend after the restart is still a duplicate.
+  const resend = await two.api('/trips/r-velha/readings', { method: 'POST', body: batch(1, samples.slice(150)) });
+  assert.equal(resend.json.duplicate, true);
+  assert.equal(fileLines(readingsFile(two, 'r-velha')).length, 2);
+});
+
+test('DELETE /trips/{id} also deletes the readings; a drive with readings only can be deleted too', async () => {
+  const server = await start({ clock: manualClock(DRIVE_START + 400_000) });
+  await server.api('/trips/apagar-1/readings', { method: 'POST', body: batch(0, driveSamples({ seconds: 300 }), { final: true }) });
+  assert.equal((await server.api('/trips/apagar-1')).status, 200);
+  const res = await server.api('/trips/apagar-1', { method: 'DELETE' });
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.json, { deleted: true });
+  assert.equal((await server.api('/trips/apagar-1')).status, 404);
+  assert.equal((await server.api('/trips/apagar-1/readings')).status, 404);
+  assert.equal(fs.existsSync(readingsFile(server, 'apagar-1')), false);
+  assert.equal(fs.existsSync(closedFile(server, 'apagar-1')), false);
+
+  await server.api('/trips/apagar-2/readings', { method: 'POST', body: batch(0, driveSamples({ seconds: 10, speed: 0 })) });
+  assert.equal((await server.api('/trips/apagar-2', { method: 'DELETE' })).status, 200, 'short drive: readings only');
+  assert.equal((await server.api('/trips/apagar-2/readings')).status, 404);
+  assert.equal((await server.api('/trips/apagar-2', { method: 'DELETE' })).status, 404);
+  // Trips sent with POST /trips (bot, older apps) are deleted as before.
+  await server.api('/trips', { method: 'POST', body: TRIP });
+  assert.equal((await server.api(`/trips/${TRIP.id}`, { method: 'DELETE' })).status, 200);
+  assert.equal((await server.api(`/trips/${TRIP.id}`)).status, 404);
+});
+
+test('a last line cut short by a crash is ignored and cut off; the server starts and goes on', async () => {
+  const dataDir = await makeDataDir();
+  const dir = path.join(dataDir, READINGS_DIR);
+  await fsp.mkdir(dir, { recursive: true });
+  const id = 'Queda:1';
+  const samples = driveSamples({ seconds: 60 });
+  const line = JSON.stringify({ tripId: id, seq: 0, receivedAt: new Date(DRIVE_START).toISOString(), ...batch(0, samples.slice(0, 30)) });
+  const file = path.join(dir, `${fileNameFor(id)}.ndjson`);
+  assert.equal(path.basename(file), '%51ueda%3A1.ndjson', 'no ":" (Windows) and no capital letters (case-insensitive disks)');
+  await fsp.writeFile(file, `${line}\n${line.slice(0, 80)}`);
+
+  const clock = manualClock(DRIVE_START + 60_000);
+  const server = await start({ clock, dataDir });
+  const path1 = `/trips/${encodeURIComponent(id)}/readings`;
+  assert.equal((await server.api(path1)).json.samples.length, 30, 'the half line is ignored');
+  const next = await server.api(path1, { method: 'POST', body: batch(1, samples.slice(30), { final: true }) });
+  assert.equal(next.status, 200);
+  const lines = fileLines(file);
+  assert.equal(lines.length, 2);
+  for (const text of lines) JSON.parse(text); // both complete
+  assert.equal((await server.api(path1)).json.samples.length, 60);
+  assert.ok(server.lines.some((l) => /incompleta/.test(l)), 'the cut is logged');
+  assert.equal((await server.api(`/trips/${encodeURIComponent(id)}`)).json.distanceKm, appFigures(samples).distanceKm);
 });

@@ -1,8 +1,10 @@
 # OBD Livre API
 
 Servidor pequeno (Node.js 22+, sem dependências) que junta as **viagens** medidas pelo app OBD Livre
-com os **abastecimentos** que você registra (por exemplo, pelo seu bot). Com os dois, ele calcula
-o que nenhum dos lados sabe sozinho:
+com os **abastecimentos** que você registra (por exemplo, pelo seu bot). O app é só a ponte entre o
+adaptador OBD e o servidor: ele manda as **leituras ao vivo**, e é o servidor que as guarda, monta as
+viagens e calcula o consumo, com o mesmo código que o app usa na tela. Com viagens e abastecimentos, ele
+calcula o que nenhum dos lados sabe sozinho:
 
 - **consumo real** entre tanques cheios (km do carro ÷ litros da bomba);
 - **custo por km** e gasto por período;
@@ -11,7 +13,7 @@ o que nenhum dos lados sabe sozinho:
   calibração), deduzidos dos abastecimentos e aplicados sozinhos pelo app.
 
 ```
- App OBD Livre ──(viagens)──▶  OBD Livre API  ◀──(abastecimentos, consultas)── bot "Extra"
+ App OBD Livre ──(leituras)─▶  OBD Livre API  ◀──(abastecimentos, consultas)── bot "Extra"
        ▲                            │
        └─── ajustes do veículo ─────┘
 ```
@@ -44,14 +46,15 @@ mostra os endereços:
 | `PORT` | `8642` | Porta HTTP. Se outro programa já usar a porta, o servidor avisa ao iniciar e explica como trocar (linha `PORT` do `iniciar-api.bat`). |
 | `HOST` | `0.0.0.0` | Interface (o padrão aceita conexões da rede local, para o celular alcançar) |
 | `OBD_API_TOKEN` | gerado na primeira execução | Token de acesso (sobrescreve o do `config.json`) |
-| `OBD_API_DATA` | `server/data` | Pasta dos dados (`db.json`, `config.json` e as cópias de segurança) |
+| `OBD_API_DATA` | `server/data` | Pasta dos dados (`db.json`, `config.json`, as cópias de segurança e a pasta `readings`) |
 | `OBD_API_PUBLIC_URL` | vazio | Endereço que o app e o bot usam quando o servidor fica atrás do Docker e do Tailscale Serve (ex.: `https://servidor.sua-rede.ts.net:8642`). Com ele, a mensagem de início mostra só esse endereço. O `instalar.sh` preenche. |
 
 **Windows e o celular:** numa rede marcada como **pública**, o firewall do Windows bloqueia as conexões
 que vêm do celular. Em **Configurações → Rede e Internet → Wi-Fi → (sua rede)**, escolha **Rede privada**
 em "Tipo de perfil de rede", e permita o Node.js em redes privadas quando o Windows perguntar.
 
-**Os dados** ficam em `server/data`: `db.json` (viagens e abastecimentos) e `config.json` (token). Antes da
+**Os dados** ficam em `server/data`: `db.json` (viagens e abastecimentos), `config.json` (token) e a pasta
+`readings`, com as leituras ao vivo de cada viagem (veja `POST /trips/{tripId}/readings`). Antes da
 primeira gravação de cada dia o servidor copia o `db.json` para `db.json.bak-AAAA-MM-DD` e guarda as 7
 cópias mais recentes. Se o `db.json` estiver danificado, o servidor **não inicia** e explica como voltar
 para uma cópia. Não edite o `db.json` com o servidor aberto: ele regrava o arquivo e desfaz a edição. Ao
@@ -85,19 +88,21 @@ atualizar o OBD Livre, leve a pasta `server/data` junto.
 ## Endpoints
 
 ### `GET /` e `GET /api/v1` (sem token)
-Respondem `{ "ok": true, "service": "obd-livre-api", "version": "1.3.0", "message": "OBD Livre API no ar…" }`.
+Respondem `{ "ok": true, "service": "obd-livre-api", "version": "1.4.0", "message": "OBD Livre API no ar…" }`.
 Serve para conferir, no navegador do celular, que ele alcança o PC.
 
 ### `GET /health` (sem token)
-`200 { "ok": true, "service": "obd-livre-api", "version": "1.3.0" }`
+`200 { "ok": true, "service": "obd-livre-api", "version": "1.4.0" }`
 
 ### `GET /openapi.json` (sem token)
 Especificação OpenAPI 3.1 de toda a API, com a descrição de cada campo. Frameworks de bot que importam
 ferramentas a partir de OpenAPI podem usar este endereço direto.
 
-### `POST /trips`, usado pelo app
+### `POST /trips`, usado pelo bot e por versões antigas do app
 Registra (ou atualiza, pelo `id`) uma viagem. Uma viagem vai da conexão com o carro até desligar
-a ignição ou desconectar.
+a ignição ou desconectar. O app atual não usa mais esta rota: ele manda as leituras ao vivo
+(`POST /trips/{tripId}/readings`, abaixo) e o servidor grava a viagem com estes mesmos campos. Ela
+continua aceita para o bot (correções) e para as versões antigas do app.
 
 ```json
 {
@@ -158,7 +163,74 @@ que já recebeu como `to` da janela seguinte).
 correção sem listar e filtrar.
 
 ### `DELETE /trips/{id}`
-`200 { "deleted": true }` ou `404`.
+`200 { "deleted": true }` ou `404`. Apaga também as leituras ao vivo da viagem; uma viagem curta demais,
+que só tem leituras, também pode ser apagada assim. `404` só quando não há nem viagem nem leituras.
+
+### `POST /trips/{tripId}/readings`, usado pelo app
+O app passou a mandar as **leituras ao vivo**, em vez de montar a viagem no celular: ele não grava mais
+nada no aparelho. Durante a viagem ele envia **lotes** com os ciclos de leitura do adaptador, e o
+servidor guarda, monta a viagem e calcula o consumo. `tripId` segue a mesma regra do `id` das viagens; o
+app gera um por viagem (da conexão com o carro até desligar a ignição ou desconectar), e ele vira o `id`
+da viagem em `/trips`.
+
+```json
+{
+  "seq": 0,                          // obrigatório: número do lote na viagem (0, 1, 2…)
+  "startedAt": "2026-12-05T08:02:11.000Z",  // obrigatório: início da viagem (vale o do 1º lote guardado)
+  "final": false,                    // true no último lote: a viagem acabou (pode vir com samples vazio)
+  "vehicle": { "label": "Meu carro", "vin": "9BW…" },  // opcional; vale o do lote mais recente
+  "config": {                        // opcional: os ajustes de consumo do app; vale o do lote mais recente
+    "fuel": "flex", "ethanolShare": 0.5, "displacementL": 1.0, "ve": 0.85,
+    "correction": 1.0, "pricePerUnit": 6.29, "method": "auto"
+  },
+  "appVersion": "0.4.0",
+  "samples": [                       // obrigatório: de 0 a 1000 ciclos de leitura, em ordem de t
+    { "t": 1765000000000, "v": { "0D": 42, "0C": 1800, "0B": 38.5, "1001": 12.6 } }
+  ]
+}
+```
+- **`t`** é o instante do ciclo em milissegundos desde 1970. **`v`** tem um valor por PID: a chave é o
+  PID em hexadecimal maiúsculo, de 2 a 4 dígitos (`"0D"` velocidade, `"0C"` rotação, `"31"` contador de
+  km da central, `"A6"` hodômetro, `"1001"`…), e o valor é um número. O app manda todos os PIDs
+  numéricos lidos no ciclo, menos os que ele mesmo calcula (consumo instantâneo, km/L, distância).
+- **Lote inválido é recusado inteiro** (`400 validation_error`, com `field` apontando o problema, por
+  exemplo `samples[3].v.0D`). Corpo de no máximo 1 MB, como o resto da API.
+- **Resposta:** `200 { "ok": true, "tripId": "…", "seq": 0, "duplicate": false, "stored": 12 }`, só
+  depois de o lote estar gravado no disco. `stored` é quantas leituras desse lote o servidor guardou.
+- **Idempotência:** reenviar o mesmo `seq` da mesma viagem não grava nada de novo e responde `200` com
+  `duplicate: true`. Lotes podem chegar **fora de ordem** (um reenvio depois de falta de rede): o servidor
+  ordena as leituras por `t`. Quando dois lotes discordam em `vehicle`, `config` ou `appVersion`, vale o
+  de maior `seq`.
+
+**Como a viagem é montada.** Todas as leituras guardadas, ordenadas por `t`, passam pelo mesmo
+computador de bordo do app (`js/obd/trip-sample.js` e `js/obd/fuel.js`) com o `config` mais recente, então
+o servidor chega aos mesmos km e litros que o app mostra. Daí saem `distanceKm`, `fuelUsed`, `fuelUnit`,
+`idleFuelUsed`, `durationS`, `avgKmPerUnit`, `method` e `cost` (litros × `pricePerUnit`; `null` sem
+preço). `maxSpeedKmh` é a maior leitura do PID `0D`; `carDistanceStartKm`/`EndKm` são a primeira e a
+última do PID `31`, e `odometerStartKm`/`EndKm`, do PID `A6`. `endedAt` é a última leitura (nunca antes
+de `startedAt`). A viagem é gravada em `/trips` pelo mesmo caminho do `POST /trips` (mesma validação,
+mesmos `firstReceivedAt` e `receivedAt`), então `/briefing`, `/summary`, `/calibration` e o bot a enxergam
+como qualquer outra viagem.
+
+- **Viagem em andamento:** enquanto chegam lotes, a viagem em `/trips` é atualizada **no máximo uma vez
+  por minuto**, para o bot já enxergar a viagem que está acontecendo.
+- **Fim da viagem:** com o lote `final: true`, ou depois de **5 minutos sem lote novo** — inclusive se o
+  servidor reiniciou no meio: ao voltar, ele fecha as viagens paradas há 5 minutos e conta o tempo das
+  outras. Ao fechar, a viagem é sempre recalculada com tudo o que chegou.
+- **Lote atrasado:** um lote que chega depois do fechamento reabre a viagem e a recalcula, com o mesmo
+  `id`, sem duplicar.
+- **Viagem curta demais** (menos de 0,1 km **e** menos de 2 minutos, a mesma regra do app) não entra em
+  `/trips`, mas as leituras ficam guardadas.
+- **Onde ficam:** fora do `db.json`, em `readings/<tripId>.ndjson` dentro da pasta de dados, uma linha
+  por lote, só acrescentando (o nome do arquivo troca por `%XX` os caracteres que o Windows não aceita e
+  as letras maiúsculas). O arquivo `<tripId>.closed` marca uma viagem já fechada. Se o servidor cair no
+  meio de uma gravação, a última linha, incompleta, é ignorada e descartada na leitura seguinte: aquele
+  lote nunca foi confirmado ao app, que o reenvia.
+
+### `GET /trips/{tripId}/readings?from=&to=`
+As leituras guardadas da viagem: `{ "tripId": "…", "startedAt": "…", "samples": [ { "t": …, "v": { … } } ] }`,
+ordenadas por `t`, sem lotes repetidos. `from` e `to` (opcionais, ISO 8601) filtram pelo instante da
+leitura, em `[from, to)`. `404` quando não há leituras dessa viagem.
 
 ### `POST /fillups`, usado pelo bot
 Registra (ou atualiza, pelo `id`) um abastecimento.

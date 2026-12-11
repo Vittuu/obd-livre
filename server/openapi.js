@@ -8,7 +8,7 @@
  */
 
 /** Version reported by GET /health and in the OpenAPI document. */
-export const API_VERSION = '1.3.0';
+export const API_VERSION = '1.4.0';
 /** Every route lives under this path. */
 export const API_BASE_PATH = '/api/v1';
 /** Service name reported by GET /health. */
@@ -28,6 +28,12 @@ export const LIST_LIMIT = Object.freeze({ min: 1, max: 1000, default: 100 });
 export const ID_PATTERN = '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$';
 /** Largest value accepted in any numeric field (keeps sums meaningful). */
 export const MAX_NUMBER = 1e9;
+/** Most samples in one batch of POST /trips/{tripId}/readings (the same as server/readings.js). */
+export const MAX_READING_SAMPLES = 1000;
+/** Highest batch number (seq) of the readings. */
+export const MAX_READING_SEQ = 1e9;
+/** Keys of the readings: PID in uppercase hex, 2 to 4 digits ("0D", "1001"). */
+export const READING_KEY_PATTERN = '^[0-9A-F]{2,4}$';
 /** Maximum lengths of the free-text fields. */
 export const TEXT_LIMITS = Object.freeze({ label: 100, vin: 32, appVersion: 50, station: 120, note: 1000 });
 
@@ -189,6 +195,8 @@ export function createOpenApiDocument({ version = API_VERSION, serverUrl = API_B
         'Servidor pequeno que junta as **viagens** medidas pelo app OBD Livre com os **abastecimentos** que você registra',
         '(por exemplo, pelo seu bot) e calcula o consumo real entre tanques cheios, o custo por km e o fator de calibração do app.',
         '',
+        '- **O app manda as leituras ao vivo** (`POST /trips/{tripId}/readings`) e o servidor monta as viagens e calcula o',
+        '  consumo com o mesmo código do app. `POST /trips` continua aceito (bot e versões antigas do app).',
         '- **Comece por `GET /briefing`:** numa só chamada vêm os km da rota, o consumo, o último abastecimento, a',
         '  calibração e os avisos. `/summary`, `/trips`, `/fillups` e `/calibration` ficam para o detalhe.',
         '- **Autenticação:** cabeçalho `Authorization: Bearer <token>` em todas as rotas, exceto `GET /health`,',
@@ -281,9 +289,44 @@ export function createOpenApiDocument({ version = API_VERSION, serverUrl = API_B
           tags: ['viagens'],
           operationId: 'deleteTrip',
           summary: 'Apaga uma viagem',
+          description: 'Apaga também as leituras ao vivo de que ela foi montada. 404 quando não há nem viagem nem leituras com esse id.',
           parameters: [parameter('Id')],
           responses: {
             200: jsonResponse('Viagem apagada.', schema('Deleted')),
+            401: response('Unauthorized'),
+            404: response('NotFound'),
+          },
+        },
+      },
+      '/trips/{tripId}/readings': {
+        post: {
+          tags: ['viagens'],
+          operationId: 'saveTripReadings',
+          summary: 'Recebe um lote de leituras ao vivo do app',
+          description:
+            'O app é só a ponte entre o adaptador OBD e o servidor: manda as leituras de cada ciclo em lotes numerados ' +
+            '(seq 0, 1, 2… por viagem). O servidor guarda cada lote no disco antes de responder, monta a viagem em ' +
+            '/trips (mesmo id) com o mesmo cálculo do app e a fecha com final: true ou depois de 5 minutos sem lote novo. ' +
+            'Reenviar um seq já guardado não duplica nada (duplicate: true); lotes fora de ordem são ordenados por t. ' +
+            'Um lote inválido é recusado inteiro.',
+          parameters: [parameter('TripId')],
+          requestBody: { required: true, content: jsonContent(schema('ReadingsInput')) },
+          responses: {
+            200: jsonResponse('Lote guardado (ou já estava guardado: duplicate true).', schema('ReadingsAccepted')),
+            400: response('BadRequest'),
+            401: response('Unauthorized'),
+            413: response('PayloadTooLarge'),
+          },
+        },
+        get: {
+          tags: ['viagens'],
+          operationId: 'getTripReadings',
+          summary: 'Lê as leituras guardadas de uma viagem',
+          description: 'Todas as leituras recebidas da viagem, ordenadas por t, sem lotes repetidos. from e to (opcionais) filtram pelo instante da leitura.',
+          parameters: [parameter('TripId'), parameter('From'), parameter('To')],
+          responses: {
+            200: jsonResponse('As leituras guardadas.', schema('Readings')),
+            400: response('BadRequest'),
             401: response('Unauthorized'),
             404: response('NotFound'),
           },
@@ -455,6 +498,13 @@ export function createOpenApiDocument({ version = API_VERSION, serverUrl = API_B
           description: `Quantidade máxima de itens (${LIST_LIMIT.min} a ${LIST_LIMIT.max}).`,
           schema: { type: 'integer', minimum: LIST_LIMIT.min, maximum: LIST_LIMIT.max, default: LIST_LIMIT.default },
         },
+        TripId: {
+          name: 'tripId',
+          in: 'path',
+          required: true,
+          description: 'Identificador da viagem, gerado pelo app no início de cada viagem; vira o id da viagem em /trips.',
+          schema: { type: 'string', pattern: ID_PATTERN },
+        },
         Id: {
           name: 'id',
           in: 'path',
@@ -535,6 +585,67 @@ export function createOpenApiDocument({ version = API_VERSION, serverUrl = API_B
             trips: { type: 'array', items: schema('Trip') },
             count: { type: 'integer', minimum: 0, description: 'Quantidade de viagens nesta resposta.' },
             hasMore: { type: 'boolean', description: 'true quando há mais viagens no período além do limit: peça de novo com um limit maior ou um período menor.' },
+          },
+        },
+        ReadingSample: {
+          type: 'object',
+          required: ['t', 'v'],
+          properties: {
+            t: { type: 'number', minimum: 0, description: 'Instante do ciclo de leitura, em milissegundos desde 1970 (epoch ms).', examples: [1765000000000] },
+            v: {
+              type: 'object',
+              description:
+                'Valores lidos no ciclo: chave = PID em hexadecimal maiúsculo, de 2 a 4 dígitos ("0D" velocidade, "0C" rotação, ' +
+                '"1001"…), valor = número. Vão todos os PIDs numéricos lidos, menos os que o próprio app calcula.',
+              propertyNames: { pattern: READING_KEY_PATTERN },
+              additionalProperties: { type: 'number' },
+              examples: [{ '0D': 42, '0C': 1800, '0B': 38.5, 1001: 12.6 }],
+            },
+          },
+        },
+        ReadingsInput: {
+          type: 'object',
+          required: ['seq', 'startedAt', 'samples'],
+          properties: {
+            seq: { type: 'integer', minimum: 0, maximum: MAX_READING_SEQ, description: 'Número do lote na viagem: 0, 1, 2… Reenviar o mesmo seq não duplica nada.' },
+            startedAt: { ...dateTime('Início da viagem (vai em todo lote; vale o do primeiro lote guardado).'), examples: ['2026-12-05T08:02:11.000Z'] },
+            final: { type: 'boolean', default: false, description: 'true no último lote: a viagem acabou (ignição desligada ou desconectou). Pode vir com samples vazio.' },
+            vehicle: nullableRef('Vehicle', 'Veículo; vale o do lote mais recente (maior seq).'),
+            config: {
+              type: ['object', 'null'],
+              description: 'Configuração de consumo do app (TripConfig); vale a do lote mais recente. Campos desconhecidos são ignorados.',
+              properties: {
+                fuel: { type: 'string', enum: [...FUEL_CODES] },
+                ethanolShare: { type: 'number', minimum: 0, maximum: 1 },
+                displacementL: { type: 'number', exclusiveMinimum: 0, maximum: 20 },
+                ve: { type: 'number', exclusiveMinimum: 0, maximum: 2 },
+                correction: { type: 'number', exclusiveMinimum: 0, maximum: 10 },
+                pricePerUnit: { type: ['number', 'null'], minimum: 0, maximum: MAX_NUMBER },
+                method: { type: 'string', enum: ['auto', ...TRIP_METHODS] },
+              },
+            },
+            appVersion: optionalText('Versão do app.', TEXT_LIMITS.appVersion),
+            samples: { type: 'array', maxItems: MAX_READING_SAMPLES, items: schema('ReadingSample'), description: `Ciclos de leitura, em ordem de t (0 a ${MAX_READING_SAMPLES}).` },
+          },
+        },
+        ReadingsAccepted: {
+          type: 'object',
+          required: ['ok', 'tripId', 'seq', 'duplicate', 'stored'],
+          properties: {
+            ok: { type: 'boolean', const: true },
+            tripId: { type: 'string', pattern: ID_PATTERN },
+            seq: { type: 'integer', minimum: 0 },
+            duplicate: { type: 'boolean', description: 'true quando esse seq já estava guardado: nada foi gravado de novo.' },
+            stored: { type: 'integer', minimum: 0, description: 'Leituras guardadas desse lote.' },
+          },
+        },
+        Readings: {
+          type: 'object',
+          required: ['tripId', 'startedAt', 'samples'],
+          properties: {
+            tripId: { type: 'string', pattern: ID_PATTERN },
+            startedAt: dateTime('Início da viagem, do primeiro lote guardado.'),
+            samples: { type: 'array', items: schema('ReadingSample'), description: 'Leituras ordenadas por t.' },
           },
         },
         FillupInput: {
