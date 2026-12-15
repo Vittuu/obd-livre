@@ -157,6 +157,8 @@ function makeServer() {
   const repo = path.join(root, 'repo');
   const serverDir = path.join(ROOT, 'server');
   fs.cpSync(serverDir, path.join(repo, 'server'), { recursive: true, filter: (src) => !path.relative(serverDir, src).startsWith('data') });
+  // The server builds the trips with the app's own fuel code (server/readings.js imports js/obd/).
+  fs.cpSync(path.join(ROOT, 'js'), path.join(repo, 'js'), { recursive: true });
   fs.cpSync(DIR, path.join(repo, 'deploy', 'docker'), { recursive: true, filter: (src) => !/\.(env|stack)$/.test(src) });
   const bin = path.join(root, 'bin');
   fs.mkdirSync(bin);

@@ -9,6 +9,7 @@ import { ELM327 } from './elm/elm327.js';
 import { OBD, LivePoller } from './obd/obd.js';
 import { PIDS, PSEUDO } from './obd/pids.js';
 import { TripComputer } from './obd/fuel.js';
+import { TripSampleBuilder } from './obd/trip-sample.js';
 import { openStore, Recorder } from './data/store.js';
 import { queueTrip, syncNow, loadSyncConfig, isConfigured, pendingTrips } from './data/sync.js';
 import { requestSerialTransport, getGrantedSerialTransports } from './transport/serial.js';
@@ -295,6 +296,7 @@ export class App extends Emitter {
     this._opSeq = 0;
     this._lastTripSave = 0;
     this.trip = new TripComputer(this.tripConfig());
+    this.tripSamples = new TripSampleBuilder();
     this.restoreTrip();
     this.recoverDrive(); // a drive cut short last time (needs the restored totals)
   }
@@ -757,34 +759,7 @@ export class App extends Emitter {
       // the system keeps the last ones it saw (see saveDrive).
       if (values.has(0x31) || values.has(0xA6)) this.captureCounters(this.drive);
     }
-    const get = (pid) => {
-      const v = values.get(pid);
-      if (v != null) return v;
-      const l = this.latest.get(pid);
-      return l && t - l.t < STALE_MS && l.value != null ? l.value : undefined;
-    };
-    // Deceleration fuel cut-off: with the MAP method the air flow stays positive while coasting
-    // in gear, but the injectors are off. Fuel system status 4 (open loop: high load OR fuel cut)
-    // only means fuel cut at low load while moving. Use this cycle's reading only — a stale 4 would
-    // zero the fuel after coasting ends. A commanded lambda near the 2.0 ceiling also means cut-off.
-    const sys = values.get(0x03);
-    const load = get(0x04);
-    const speedNow = get(0x0D);
-    const lambdaNow = get(0x44);
-    const fuelCut = (sys === 4 && load != null && load < 30 && speedNow != null && speedNow > 10)
-      || (lambdaNow != null && lambdaNow >= 1.9);
-    this.trip.update({
-      t,
-      speedKmh: get(0x0D),
-      mafGs: get(0x10),
-      mapKpa: get(0x0B),
-      rpm: get(0x0C),
-      iatC: get(0x0F),
-      lambda: fuelCut ? undefined : lambdaNow,
-      fuelRateLph: get(0x5E),
-      ethanolPct: this.settings.vehicle?.fuel === 'flex' ? get(0x52) : undefined,
-      fuelCut,
-    });
+    this.trip.update(this.tripSamples.push(t, values, { flex: this.settings.vehicle?.fuel === 'flex' }));
     // Every 15 s while samples arrive (this also moves the saved drive's lastSeenAt). Also when the
     // clock was set back: otherwise nothing would be saved until it caught up.
     if (Math.abs(t - (this._lastTripSave || 0)) > 15000) this.saveTrip();

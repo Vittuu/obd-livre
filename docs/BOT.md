@@ -16,6 +16,10 @@ um servidor sempre ligado, que você acessa pelo Tailscale. Cada viagem traz:
 - velocidade máxima;
 - o contador de km da central do motor no início e no fim.
 
+O app manda as leituras ao vivo e o servidor monta a viagem: uma viagem **em andamento** já aparece
+em `/trips` e no `/briefing`, atualizada no máximo uma vez por minuto, e fica completa quando a
+ignição desliga ou, se o app perdeu a conexão, até 5 minutos depois do último dado recebido.
+
 Use esses números **no lugar das leituras manuais** (hodômetro, Trip A/B, km/L e barrinhas do painel)
 sempre que existirem.
 
@@ -71,12 +75,16 @@ O que ler na resposta:
     se forem, some.
   - `route.trips`: quantas viagens (liga/desliga) houve. `route.hours`: horas com o carro ligado, em
     horas decimais (2,63 = 2 h 38 min).
-- **`dataCompleteness`** — se o celular já mandou tudo. Quando `mayBeMissingTrips` é `true`, as
-  viagens podem **ainda estar no celular**: o app guarda e só envia quando alcança o servidor (no fim
-  de cada viagem, ao abrir o app e a cada 2 minutos com ele aberto). O campo `text` diz exatamente o
-  que pedir ao usuário (conferir o Tailscale no celular e abrir o OBD Livre, ou tocar em **Ajustes →
-  Integração → Enviar agora**); depois, consulte de novo. Só conclua que o app não estava conectado se
-  continuar vazio; aí use o km que o usuário informar, como antes. **Nunca invente km.**
+- **`dataCompleteness`** — se tudo o que o celular mandou já chegou. O app **não guarda viagens**:
+  ele manda as leituras ao vivo e, sem rede, segura só os últimos ~10 minutos na memória, reenviando
+  quando a conexão volta. Por isso `mayBeMissingTrips` só é `true` com a janela indo até agora (pode
+  haver viagem em andamento) ou terminada há menos de 15 minutos sem nada chegando depois. Nesse caso
+  o campo `text` diz o que pedir ao usuário: conferir se o OBD Livre está aberto no celular e alcançando
+  o servidor (Tailscale conectado); depois de alguns minutos, consulte de novo. Passado esse tempo,
+  nada mais daquela janela vai chegar: se o celular ficou sem conexão por mais tempo, ou o app foi
+  fechado, as leituras desse trecho **se perderam** — o `route.kmWithoutApp` mostra o que o contador do
+  carro rodou sem o app, e, se a janela ficou sem a viagem, use o km que o usuário informar, como
+  antes. **Nunca invente km.**
 - **`consumption`** — `realKmPerUnit` é o **km/L real** (km do carro ÷ litros da bomba, entre tanques
   cheios): é o número mais confiável, melhor que o km/L do painel, que zera ao abastecer.
   `costPerKm` é o R$ por km pelo que foi pago na bomba. `estimatedKmPerUnit` é a estimativa do app.
@@ -141,8 +149,10 @@ POST /fillups
   e `distanceKm` não podem ser apagados, e `fuelUnit` e `correction` ignoram `null`.
 - Normalmente você não mexe em viagens: elas são do app. Se precisar, vale a mesma regra. Corrigir uma
   viagem **não** muda o `dataCompleteness` do `/briefing`: o servidor guarda a primeira chegada de cada
-  registro (`firstReceivedAt`) separada da última escrita (`receivedAt`), e o aviso de viagem que pode
-  ter ficado no celular olha só a primeira. Ou seja, a sua correção nunca apaga esse aviso.
+  registro (`firstReceivedAt`) separada da última escrita (`receivedAt`), e o aviso de leituras que
+  ainda podem chegar olha só a primeira. Ou seja, a sua correção nunca apaga esse aviso. Uma viagem que
+  o app ainda está mandando é recalculada pelo servidor e pode desfazer a sua correção: corrija só
+  viagens já fechadas.
 
 Para **conferir** o que ficou gravado, sem listar e filtrar:
 
@@ -171,9 +181,9 @@ Por isso:
 - **A calibração é aplicada sozinha.** Não existe mais "Ajustes → Integração → Aplicar calibração":
   depois de cada tanque cheio o app pega o fator novo na sincronização seguinte. Você pode só contar
   ao usuário o que mudou, usando `calibration.text` do `/briefing`.
-- **Quando isso chega ao celular:** no fim de cada viagem, ao abrir o app e a cada 2 minutos com ele
-  aberto — mesmo sem viagem para enviar. Então, se o usuário abastecer e você registrar na hora, o
-  preço e a mistura novos já valem antes da viagem seguinte, desde que o celular alcance o servidor.
+- **Quando isso chega ao celular:** o app lê os ajustes do servidor sempre que está aberto e
+  alcança o servidor, mesmo sem viagem. Então, se o usuário abastecer e você registrar na hora, o
+  preço e a mistura novos já valem na viagem seguinte, desde que o celular alcance o servidor.
 - Se quiser conferir, `GET /vehicle-settings` mostra cada valor, o motivo dele em português
   (`reasons`) e o que faltou (`warnings`) — por exemplo um abastecimento sem `fuel` ou sem os litros,
   que é algo que **você** pode corrigir.
@@ -239,5 +249,6 @@ mensagem em português. Em erros de validação vem também `error.field`, com o
 - Se a API não responder (`connection refused`, tempo esgotado ou erro `502`), o servidor do OBD Livre
   está fora do ar, ou este computador saiu do Tailscale. Avise o usuário: no servidor Linux, o comando
   `docker ps --filter name=obd-livre-api` mostra se o container está rodando; com o servidor no
-  Windows, ele precisa abrir o `iniciar-api.bat` e deixar a janela aberta. O app guarda as viagens no
-  celular e envia quando o servidor voltar.
+  Windows, ele precisa abrir o `iniciar-api.bat` e deixar a janela aberta. O app não guarda viagens:
+  com o servidor fora do ar, ele segura só os últimos ~10 minutos de leituras e reenvia quando o
+  servidor voltar; o que rodou antes disso se perde (o contador do carro ainda mostra os km).

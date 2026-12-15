@@ -19,8 +19,9 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { createHandler } from './api.js';
+import { createHandler, storeTrip } from './api.js';
 import { API_BASE_PATH, API_VERSION } from './openapi.js';
+import { openLiveTrips } from './readings.js';
 import { CorruptDatabaseError, fileTimestamp, openStore, renameWithRetry, writeFileAtomic } from './store.js';
 
 /** Project folder (parent of server/). */
@@ -169,10 +170,13 @@ export async function loadOrCreateToken(dataDir, { log = () => {} } = {}) {
 /**
  * Starts the API server.
  * @param {{ port?: number, host?: string, dataDir?: string, token?: string|null,
- *   log?: (line: string) => void }} [options] port 0 picks a free port; without `token` the one in
- *   <dataDir>/config.json is used (created on the first run); `log` gets warnings and one line per request.
+ *   log?: (line: string) => void, clock?: { now: () => number, setTimeout: Function, clearTimeout: Function } }} [options]
+ *   port 0 picks a free port; without `token` the one in <dataDir>/config.json is used (created on the
+ *   first run); `log` gets warnings and one line per request; `clock` (tests) drives the receipt times
+ *   and the closing of idle trips (default: the real clock).
  * @returns {Promise<{ url: string, port: number, host: string, token: string, tokenCreated: boolean,
- *   dataDir: string, server: import('node:http').Server, close: () => Promise<void> }>}
+ *   dataDir: string, server: import('node:http').Server, live: import('./readings.js').LiveTrips,
+ *   close: () => Promise<void> }>}
  *   `url` is the API base (e.g. http://127.0.0.1:8642/api/v1); `close()` stops accepting connections,
  *   lets in-flight requests finish (up to 5 s) and waits for pending writes. Rejects with the listen
  *   error (err.code 'EADDRINUSE', 'EACCES', …) or a data-folder error.
@@ -183,6 +187,7 @@ export async function startServer({
   dataDir = DEFAULT_DATA_DIR,
   token = null,
   log = (line) => console.log(line),
+  clock = null,
 } = {}) {
   const dir = path.resolve(dataDir);
   await fsp.mkdir(dir, { recursive: true });
@@ -197,7 +202,14 @@ export async function startServer({
   }
 
   const store = await openStore(dir, { log });
-  const handler = createHandler({ store, token, version: API_VERSION, log });
+  const now = clock ? () => clock.now() : Date.now;
+  const live = await openLiveTrips(dir, {
+    writeTrip: (record) => storeTrip(store, record, now),
+    now,
+    timers: clock ?? globalThis,
+    log,
+  });
+  const handler = createHandler({ store, token, version: API_VERSION, live, log, now });
   const server = http.createServer();
   server.headersTimeout = 20_000;
   server.requestTimeout = 60_000;
@@ -232,6 +244,7 @@ export async function startServer({
           setTimeout(cut, SHUTDOWN_GRACE_MS).unref();
         }
       });
+      await live.close();
       await store.flush();
     })();
     return closing;
@@ -245,6 +258,7 @@ export async function startServer({
     tokenCreated,
     dataDir: dir,
     server,
+    live,
     close,
   };
 }

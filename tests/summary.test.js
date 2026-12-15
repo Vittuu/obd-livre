@@ -19,6 +19,7 @@ import {
   MAX_CALIBRATION_INTERVALS,
   MAX_LISTED_INTERVALS,
   DEFAULT_PERIOD_DAYS,
+  LIVE_ARRIVAL_MS,
 } from '../server/summary.js';
 import { FUEL_CONSTANTS, blendGasEthanol, fuelFromEthanolPercent } from '../js/obd/fuel.js';
 
@@ -794,21 +795,33 @@ test('computeBriefing says whether the phone already sent everything, instead of
   const { trips, fillups } = scenarioTwoFullTanks();
   const window = { from: nov(6), to: nov(8) };
 
-  // The newest trip ended before the window closed, and nothing arrived after it: maybe missing.
-  const open = computeBriefing({ trips: trips.slice(0, 2), fillups, ...window, now: Date.parse(nov(9)) });
+  // The newest trip ended before the window closed, nothing arrived after it, and the window closed
+  // a few minutes ago: the readings the phone holds without network may still arrive.
+  const soon = Date.parse(window.to) + LIVE_ARRIVAL_MS - 60_000;
+  const open = computeBriefing({ trips: trips.slice(0, 2), fillups, ...window, now: soon });
   assert.equal(open.dataCompleteness.mayBeMissingTrips, true);
   assert.equal(open.dataCompleteness.tripsInPeriod, 0);
   assert.equal(open.dataCompleteness.lastTripEndedAt, nov(4));
   assert.match(open.dataCompleteness.text, /^Nenhuma viagem terminou nessa janela; a mais recente que o servidor tem terminou em 04\/11\/2026 09:00\./);
-  assert.match(open.dataCompleteness.text, /Ajustes → Integração → Enviar agora/);
+  assert.match(open.dataCompleteness.text, /OBD Livre está aberto no celular e alcançando o servidor \(Tailscale conectado\)/);
+  assert.match(open.dataCompleteness.text, /as leituras desse trecho se perderam/);
+  assert.doesNotMatch(open.dataCompleteness.text, /Enviar agora/);
   assert.match(open.dataCompleteness.text, /Nunca invente km\.$/);
   assert.ok(open.warnings.includes(open.dataCompleteness.text), 'it goes in the warnings the bot repeats');
+
+  // Past that margin nothing waits on the phone any longer: no warning, but the text still says that
+  // readings of a stretch without network were lost and never to invent km.
+  const later = computeBriefing({ trips: trips.slice(0, 2), fillups, ...window, now: soon + 60_000 });
+  assert.equal(later.dataCompleteness.mayBeMissingTrips, false);
+  assert.match(later.dataCompleteness.text, /nada mais dessa janela vai chegar/);
+  assert.match(later.dataCompleteness.text, /Nunca invente km\./);
+  assert.ok(!later.warnings.includes(later.dataCompleteness.text));
 
   // A trip that ended after the window: nothing of it can still be on the phone.
   const closed = computeBriefing({ trips, fillups, from: nov(3), to: nov(5), now: Date.parse(nov(9)) });
   assert.equal(closed.dataCompleteness.mayBeMissingTrips, false);
   assert.equal(closed.dataCompleteness.tripsInPeriod, 1);
-  assert.match(closed.dataCompleteness.text, /O servidor já tem viagem que terminou depois do fim da janela/);
+  assert.match(closed.dataCompleteness.text, /O servidor já tem leituras de depois do fim da janela/);
   assert.deepEqual(closed.warnings, closed.summary.warnings);
 
   // No trip after the window, but the phone delivered later: a sync sends the whole queue, oldest
@@ -818,12 +831,13 @@ test('computeBriefing says whether the phone already sent everything, instead of
   assert.equal(synced.dataCompleteness.mayBeMissingTrips, false);
   assert.equal(synced.dataCompleteness.lastTripReceivedAt, nov(9));
   assert.equal(synced.dataCompleteness.minutesSinceLastTripReceived, 24 * 60);
-  assert.match(synced.dataCompleteness.text, /O celular já enviou viagens depois do fim da janela/);
+  assert.match(synced.dataCompleteness.text, /O celular já mandou viagem nova depois do fim da janela/);
 
   // A window that goes up to now is still open: there may be a drive in progress.
   const live = computeBriefing({ trips, fillups, from: nov(1), to: nov(20), now: Date.parse(nov(20)) });
   assert.equal(live.dataCompleteness.mayBeMissingTrips, true);
-  assert.match(live.dataCompleteness.text, /A janela vai até agora, então pode haver viagem em andamento ou ainda não enviada\.$/);
+  assert.match(live.dataCompleteness.text, /A janela vai até agora, então pode haver viagem em andamento: ela já aparece aqui/);
+  assert.match(live.dataCompleteness.text, /O celular enviou leituras pela última vez/);
 
   // An empty server: it says so, and the route has no km (never a 0 to launch).
   const empty = computeBriefing({ trips: [], fillups: [], ...NOVEMBER, now: Date.parse(nov(9)) });
@@ -843,29 +857,30 @@ test('computeBriefing says whether the phone already sent everything, instead of
 test('computeBriefing: a correction of an old trip is not a delivery from the phone', () => {
   const { trips, fillups } = scenarioTwoFullTanks();
   const window = { from: nov(6), to: nov(8) }; // the two trips of this scenario ended on Nov 2 and Nov 4
-  const now = Date.parse(nov(10));
+  const now = Date.parse(window.to) + 10 * 60_000; // still within the margin in which readings arrive
+  const fixedAt = new Date(Date.parse(window.to) + 5 * 60_000).toISOString();
 
-  // The bot corrects both old trips on Nov 9: receivedAt moves, firstReceivedAt does not.
-  const corrected = trips.slice(0, 2).map((t) => ({ ...t, receivedAt: nov(9) }));
+  // The bot corrects both old trips right after the window: receivedAt moves, firstReceivedAt does not.
+  const corrected = trips.slice(0, 2).map((t) => ({ ...t, receivedAt: fixedAt }));
   const b = computeBriefing({ trips: corrected, fillups, ...window, now });
-  assert.equal(b.dataCompleteness.mayBeMissingTrips, true, 'the phone may still be holding the trips of the window');
+  assert.equal(b.dataCompleteness.mayBeMissingTrips, true, 'readings of the window may still be on their way');
   assert.equal(b.dataCompleteness.lastTripReceivedAt, nov(4), 'the last delivery, not the last write');
-  assert.equal(b.dataCompleteness.minutesSinceLastTripReceived, 6 * 24 * 60);
-  assert.match(b.dataCompleteness.text, /Ajustes → Integração → Enviar agora/);
+  assert.equal(b.dataCompleteness.minutesSinceLastTripReceived, 4 * 24 * 60 + 10);
+  assert.match(b.dataCompleteness.text, /consulte de novo em alguns minutos/);
   assert.ok(b.warnings.includes(b.dataCompleteness.text), 'the bot still repeats the warning');
 
   // A trip that arrived for the first time after the window still closes it: the queue goes out
   // oldest first, so everything that had ended was already in.
-  const delivered = [...corrected, trip(nov(3), 40, 3.5, { firstReceivedAt: nov(9), receivedAt: nov(9) })];
+  const delivered = [...corrected, trip(nov(3), 40, 3.5, { firstReceivedAt: fixedAt, receivedAt: fixedAt })];
   const synced = computeBriefing({ trips: delivered, fillups, ...window, now });
   assert.equal(synced.dataCompleteness.mayBeMissingTrips, false);
-  assert.equal(synced.dataCompleteness.lastTripReceivedAt, nov(9));
+  assert.equal(synced.dataCompleteness.lastTripReceivedAt, fixedAt);
 
   // A trip stored before firstReceivedAt existed falls back to its receivedAt: the only arrival that
   // record ever kept (the server fills the field on load, so this is what reaches here).
   const legacy = corrected.map(({ firstReceivedAt, ...t }) => t);
   const old = computeBriefing({ trips: legacy, fillups, ...window, now });
-  assert.equal(old.dataCompleteness.lastTripReceivedAt, nov(9));
+  assert.equal(old.dataCompleteness.lastTripReceivedAt, fixedAt);
 });
 
 test('computeBriefing closing a route: the car km, what was driven without the app and what to ask', () => {
