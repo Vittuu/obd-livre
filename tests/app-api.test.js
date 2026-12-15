@@ -1,15 +1,19 @@
-// The app and the API in one process, over real HTTP: the two halves that only ever ran apart.
+// The app and the real OBD Livre API (server/) in one process, over real HTTP: the readings contract
+// (POST /trips/{id}/readings, docs/API.md) end to end, the two halves that only ever ran apart.
 //
-// The phone collects a route with no network (the trips pile up in the queue), and the queue is
-// emptied when the app comes back to the front — which is also the moment the recording with the
-// screen off is started again, so one cue drives both. On the server side what reads that delivery
-// is `dataCompleteness` of GET /briefing, and it goes by each trip's *first* arrival
-// (firstReceivedAt): a later rewrite of the same id — which the app itself does, since endDrive
-// queues the trip before clearing the saved drive and recoverDrive queues the same id again — must
-// not pass for a new delivery from the phone.
+// The phone collects a route with no network: the readings wait in memory only, and the server's
+// /briefing says the window may still be missing trips. Coming back to the front with network is the
+// cue that sends them (and that starts the service of the screen off again, so one cue drives both):
+// each drive arrives once under its own id, the batch whose answer was lost on the way back is sent
+// again with the same seq and becomes a duplicate (no reading stored twice), and the trips the server
+// builds have the km and litres the app showed on screen for the same readings.
 //
-// The real App (no DOM beyond what the toasts need: boot() only runs in a page) against a real
-// server on a free port with a temporary data folder.
+// Time: one manual clock drives the app (Date.now and the streamer's timers) and the server (its
+// receipt times, its trip closing). It only moves when the test moves it, so no step depends on the
+// machine being idle. tests/virtual-clock.js is not used here on purpose: it moves time on its own at
+// every turn of the event loop, and with real sockets in flight it would run the 15 s timeout of a
+// request before the answer arrives (its header says so). Waiting for an answer is waiting for I/O,
+// turn by turn (setImmediate), never for a slice of real time.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fsp from 'node:fs/promises';
@@ -17,7 +21,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { startServer } from '../server/server.js';
 import { App } from '../js/main.js';
-import { saveSyncConfig, queueTrip, pendingTrips } from '../js/data/sync.js';
+import { saveSyncConfig } from '../js/data/sync.js';
 import { onAppVisibility } from '../js/transport/android.js';
 
 // The briefing's ready-made sentences carry dates in the server's time zone (see server.test.js).
@@ -37,7 +41,35 @@ globalThis.localStorage = {
 
 const realNow = Date.now;
 const realFetch = globalThis.fetch;
-let clock = T0;
+const realSetTimeout = globalThis.setTimeout;
+const realClearTimeout = globalThis.clearTimeout;
+
+/** Clock driven by the test: `advance(ms)` moves time and runs the timers that came due, in order. */
+function manualClock(start) {
+  let now = start;
+  let seq = 0;
+  const timers = new Set();
+  return {
+    now: () => now,
+    setTimeout(fn, ms) {
+      const timer = { at: now + Math.max(1, Number(ms) || 0), seq: seq++, fn };
+      timers.add(timer);
+      return timer;
+    },
+    clearTimeout(timer) { timers.delete(timer); },
+    advance(ms) {
+      const until = now + ms;
+      for (;;) {
+        const due = [...timers].filter((t) => t.at <= until).sort((a, b) => a.at - b.at || a.seq - b.seq)[0];
+        if (!due) break;
+        timers.delete(due);
+        now = Math.max(now, due.at);
+        due.fn();
+      }
+      now = until;
+    },
+  };
+}
 
 /** Enough DOM for the toasts of ui/dom.js, so the real paths can be exercised. */
 function installFakeDom() {
@@ -90,10 +122,10 @@ function installBridge() {
     },
     start() {
       calls.push('start');
-      setTimeout(() => {
+      setImmediate(() => {
         bridge.running = true;
         globalThis.__obdNative?.('background-state', { running: true });
-      }, 1);
+      });
       return JSON.stringify({ ok: true });
     },
     stop() {
@@ -107,35 +139,63 @@ function installBridge() {
   return bridge;
 }
 
-/** Lets the pending promises and native events settle (several turns: one step can start the next). */
-const settle = async (turns = 12) => {
-  for (let i = 0; i < turns; i++) await new Promise((resolve) => setTimeout(resolve, 2));
+/** Lets pending promises, native events and socket I/O move on: turns of the event loop, no time. */
+const settle = async (turns = 20) => {
+  for (let i = 0; i < turns; i++) await new Promise((resolve) => setImmediate(resolve));
 };
 
 /**
- * Waits for `cond`. Sending is real HTTP and the page's cues give nothing to await, so a fixed
- * slice of time would be a guess — and the suite runs its files in parallel, which makes the guess
- * wrong on a loaded machine.
+ * Safety net in REAL time, never the test's clock: sending is real HTTP to the real server, so how
+ * many turns of the event loop an answer takes depends on the machine. Nothing here waits for it
+ * to pass; it only turns a hang into a failure instead of a cancelled test.
  */
-async function waitFor(cond, what) {
-  for (let i = 0; i < 600; i++) {
-    if (cond()) return;
-    await new Promise((resolve) => setTimeout(resolve, 5));
+const REAL_LIMIT_MS = 10_000;
+
+/**
+ * `promise`, or a failure naming `what` if REAL_LIMIT_MS of real time pass with no progress: the
+ * limit restarts whenever `progress()` changes (one more batch reached the server), so a slow
+ * machine sending many batches never trips it; only a hang does.
+ */
+async function within(promise, what, progress = () => 0) {
+  let timer;
+  const limit = new Promise((_, reject) => {
+    let seen = progress();
+    let last = performance.now();
+    const check = () => {
+      if (progress() !== seen) {
+        seen = progress();
+        last = performance.now();
+      }
+      if (performance.now() - last > REAL_LIMIT_MS) reject(new Error(`esperando: ${what}`));
+      else timer = realSetTimeout(check, 100);
+    };
+    timer = realSetTimeout(check, 100);
+  });
+  try {
+    return await Promise.race([promise, limit]);
+  } finally {
+    realClearTimeout(timer);
   }
-  assert.fail(`esperando: ${what}`);
 }
 
-/** One poll cycle `everyMs` after the previous one, with the car's own counter (0x31) advancing. */
-function sample(app, everyMs, speedKmh, counterKm) {
-  clock += everyMs;
-  app.onSample(clock, new Map([[0x0D, speedKmh], [0x0C, 2200], [0x0B, 45], [0x0F, 30], [0x31, counterKm]]));
+/** Waits for `cond`, turn by turn, however many turns the I/O needs (up to REAL_LIMIT_MS). */
+async function waitFor(cond, what) {
+  const deadline = performance.now() + REAL_LIMIT_MS;
+  while (!cond()) {
+    if (performance.now() > deadline) assert.fail(`esperando: ${what}`);
+    await new Promise((resolve) => setImmediate(resolve));
+  }
 }
 
-/** `seconds` of driving at `speedKmh`, sampled every second, as the real car reports it. */
-function driveFor(app, { seconds, speedKmh = 60, startKm = 40000 }) {
-  const carKm = (ms) => startKm + (speedKmh * ms) / 3600000;
-  sample(app, 1000, speedKmh, carKm(0));
-  for (let ms = 1000; ms <= seconds * 1000; ms += 1000) sample(app, 1000, speedKmh, carKm(ms));
+/** One poll cycle 1 s after the previous one, with the car's own counter (0x31) advancing. */
+function sample(app, clock, speedKmh, counterKm) {
+  clock.advance(1000);
+  app.onSample(clock.now(), new Map([[0x0D, speedKmh], [0x0C, 2200], [0x0B, 45], [0x0F, 30], [0x31, counterKm], [0x1001, 13.9]]));
+}
+
+/** `seconds` of driving at `speedKmh`, one cycle a second, as the real car reports it. */
+function driveFor(app, clock, { seconds, speedKmh = 60, startKm = 40000 }) {
+  for (let s = 0; s <= seconds; s++) sample(app, clock, speedKmh, startKm + (speedKmh * s) / 3600);
 }
 
 const servers = [];
@@ -147,11 +207,11 @@ test.after(async () => {
   globalThis.fetch = realFetch;
 });
 
-/** A server on a free port with its own data folder; `api(route)` calls it with its token. */
-async function startApi() {
+/** The real API on a free port with its own data folder and the test's clock; `api(route)` calls it. */
+async function startApi(clock) {
   const dataDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'obd-app-api-test-'));
   tempDirs.push(dataDir);
-  const handle = await startServer({ port: 0, host: '127.0.0.1', dataDir, token: TOKEN, log: () => {} });
+  const handle = await startServer({ port: 0, host: '127.0.0.1', dataDir, token: TOKEN, log: () => {}, clock });
   servers.push(handle);
   return {
     ...handle,
@@ -164,92 +224,157 @@ async function startApi() {
   };
 }
 
-test('route with no network: coming back to the front delivers it, and a later rewrite is not a new delivery', async (t) => {
+const r3 = (x) => Math.round(x * 1000) / 1000;
+
+test('route with no network: the briefing waits; back in front, each drive arrives once and matches the app', async (t) => {
   installFakeDom();
   dropPendingTimers(t);
   store.clear();
-  clock = T0;
-  Date.now = () => clock;
-  const server = await startApi();
+  const clock = manualClock(T0);
+  Date.now = clock.now;
+  const server = await startApi(clock);
   const bridge = installBridge();
-  // The phone has no network on the road and gets it back when the app is opened again: a real
-  // fetch to a real server, failing the way a phone without network fails.
+
+  // The phone has no network on the road and gets it back when the app is opened again. A real
+  // fetch to the real server, failing the way a phone without network fails; once online, the
+  // answer to the first batch is lost on the way back (the server stored it, the phone never knew).
   let online = false;
-  globalThis.fetch = (...args) => (online ? realFetch(...args) : Promise.reject(new TypeError('Failed to fetch')));
-  saveSyncConfig({ url: server.origin, token: TOKEN, auto: true });
+  let loseNextAnswer = false;
+  const posts = []; // every readings POST that reached the server: [tripId, seq, duplicate|null]
+  globalThis.fetch = async (url, init) => {
+    if (!online) throw new TypeError('Failed to fetch');
+    const res = await realFetch(url, init);
+    const text = await res.text();
+    const m = /\/trips\/([^/]+)\/readings$/.exec(new URL(url).pathname);
+    if (m && init?.method === 'POST') {
+      const body = JSON.parse(init.body);
+      posts.push([decodeURIComponent(m[1]), body.seq, res.status === 200 ? JSON.parse(text).duplicate : res.status]);
+      if (loseNextAnswer) {
+        loseNextAnswer = false;
+        throw new TypeError('Failed to fetch');
+      }
+    }
+    return { status: res.status, redirected: res.redirected, url: res.url, text: async () => text };
+  };
+  saveSyncConfig({ url: server.origin, token: TOKEN });
 
   const app = new App();
+  app.streamer.timers = clock; // batches every 5 s of the test's clock
+  app.streamer.now = clock.now;
   const off = onAppVisibility((visible) => {
     if (visible) {
       app.autoSync();
       app.retryBackgroundRecording();
-    } else app.saveTrip();
+    }
   });
   t.after(off);
 
-  // --- the route, with the phone in the pocket and the screen off
+  // --- the route, with the phone in the pocket and the screen off: two drives of 4 min (a
+  // transient read error in between), which fit in the 10 minutes the memory keeps.
   app.beginDrive();
+  const idA = app.drive.id;
   await waitFor(() => bridge.running, 'o serviço subir para a viagem');
-  driveFor(app, { seconds: 600 });
+  driveFor(app, clock, { seconds: 240 });
+  const appA = { ...app.trip.state };
   app.setStatus('connected'); // what onPollError looks at to decide the ignition went off
-
-  // A transient read error: the drive ends, the service is held through the recovery (issue #5).
   app.onPollError({ code: 'NO_DATA', message: 'O carro não respondeu (NO DATA).' });
   await settle();
+  assert.equal(app.drive, null, 'a viagem A acabou');
   assert.equal(bridge.running, true, 'a coleta sobreviveu ao erro de leitura');
-  assert.equal(pendingTrips().length, 1, 'sem rede, a viagem ficou na fila');
 
-  sample(app, 1000, 60, 40010); // the car answers again: a new drive, still collecting
-  assert.ok(app.drive, 'a viagem nova começou');
-  driveFor(app, { seconds: 600, startKm: 40010 });
-  const [tripA, tripB] = [pendingTrips()[0], app.endDrive()];
+  app.resetTrip(); // the app's figures for B start with B, as the server's trip does
+  driveFor(app, clock, { seconds: 240, startKm: 40004 }); // the car answers again: drive B
+  const idB = app.streamer.trip.id;
+  assert.notEqual(idB, idA);
+  const appB = { ...app.trip.state };
+  app.endDrive();
   await settle();
-  assert.equal(pendingTrips().length, 2, 'as duas viagens esperam na fila');
   assert.equal(bridge.running, false, 'a viagem acabou: o serviço caiu');
-  assert.ok(tripA.distanceKm > 1 && tripB.distanceKm > 1, 'as duas mediram a rota');
+  const routeEnd = clock.now();
+  const waiting = app.streamer.status();
+  assert.equal(waiting.state, 'error');
+  assert.equal(waiting.bufferedCycles, 241 + 241, 'tudo na memória, nada no disco');
+  assert.equal(posts.length, 0, 'sem rede, nada chegou');
+  for (const key of store.keys()) assert.ok(!/drive|trip|queue|sync-state|rejected/.test(key), `guardado no aparelho: ${key}`);
 
-  // --- the window of the route is over and nothing arrived: the server says so
-  const from = new Date(T0).toISOString();
-  const to = new Date(T0 + 30 * MIN).toISOString();
-  const route = `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
-  clock = T0 + 40 * MIN; // 10 min after the window: within the margin in which readings still arrive
+  // --- 5 minutes after the route the readings are still only on the phone: the server says so.
+  clock.advance(5 * MIN);
+  await settle();
+  const route = `from=${encodeURIComponent(new Date(T0).toISOString())}&to=${encodeURIComponent(new Date(routeEnd).toISOString())}`;
   const before = await server.api(`/briefing?${route}`);
   assert.equal(before.status, 200);
-  assert.equal(before.json.dataCompleteness.mayBeMissingTrips, true, 'a rota ainda está no celular');
-  clock = T0 + 60 * MIN;
+  assert.equal(before.json.dataCompleteness.mayBeMissingTrips, true, 'a janela terminou há menos de 15 min');
 
-  // --- the app comes back to the front, with network: one cue empties the queue and asks the
-  // service back (the drive is over, so there is nothing to start).
+  // --- back to the front, with network: one cue sends everything.
   online = true;
+  loseNextAnswer = true;
   globalThis.__obdNative?.('app-state', { visible: true });
-  await waitFor(() => pendingTrips().length === 0, 'a volta ao primeiro plano entregar a rota');
+  // The lost answer holds the first batch for one retry (5 s of the app's clock).
+  for (let i = 0; i < 20 && (app.streamer.active || app.streamer.status().pendingBatches); i++) {
+    // The send in progress is a promise: wait for it, not for a number of turns.
+    if (app.streamer._flushing) await within(app.streamer._flushing, 'o envio em andamento terminar', () => posts.length);
+    if (app.streamer.queue.length) clock.advance(5000);
+  }
+  await waitFor(() => !app.streamer.active, 'a volta ao primeiro plano entregar a rota');
+  await settle();
   assert.deepEqual(bridge.calls, ['start', 'stop'], 'sem viagem em andamento, nada é religado');
+  const st = app.streamer.status();
+  assert.equal(st.state, 'idle');
+  assert.equal(st.dropped + st.rejected, 0);
 
+  // The batch whose answer was lost went twice with the same seq; the second time a duplicate.
+  assert.deepEqual(posts[0], [idA, 0, false]);
+  assert.deepEqual(posts[1], [idA, 0, true], 'o reenvio do mesmo seq virou duplicate');
+  const once = posts.slice(1).map(([id, seq]) => `${id}/${seq}`);
+  assert.equal(new Set(once).size, once.length, 'nada mais foi enviado duas vezes');
+  assert.ok(posts.findIndex(([id]) => id === idB) > posts.findLastIndex(([id]) => id === idA), 'A inteira antes de B');
+
+  // --- the server: the readings, once each, and the trips it built from them.
+  for (const [id, n] of [[idA, 241], [idB, 241]]) {
+    const read = await server.api(`/trips/${id}/readings`);
+    assert.equal(read.status, 200, id);
+    assert.equal(read.json.samples.length, n, `${id}: nenhuma leitura duplicada`);
+    assert.equal(new Set(read.json.samples.map((s) => s.t)).size, n);
+  }
   const listed = await server.api('/trips');
   assert.equal(listed.json.count, 2);
-  for (const id of [tripA.id, tripB.id]) {
-    const stored = await server.api(`/trips/${id}`);
-    assert.equal(stored.status, 200, id);
-    assert.equal(stored.json.firstReceivedAt, new Date(T0 + 60 * MIN).toISOString(), `${id}: primeira chegada`);
-    assert.equal(stored.json.receivedAt, stored.json.firstReceivedAt, `${id}: nada reescreveu ainda`);
+  const trips = new Map(listed.json.trips.map((trip) => [trip.id, trip]));
+  for (const [id, app] of [[idA, appA], [idB, appB]]) {
+    const trip = trips.get(id);
+    assert.ok(trip, `${id} em /trips com o mesmo id`);
+    t.diagnostic(`${id === idA ? 'A' : 'B'}: app ${app.distanceKm.toFixed(4)} km / ${app.fuelUsed.toFixed(4)} L · servidor ${trip.distanceKm} km / ${trip.fuelUsed} L`);
+    assert.ok(Math.abs(trip.distanceKm - r3(app.distanceKm)) <= 0.001, `${id}: ${trip.distanceKm} km ≠ ${app.distanceKm}`);
+    assert.ok(Math.abs(trip.fuelUsed - r3(app.fuelUsed)) <= 0.001, `${id}: ${trip.fuelUsed} L ≠ ${app.fuelUsed}`);
+    assert.ok(trip.distanceKm > 3.9, 'a rota foi medida');
+    assert.ok(Date.parse(trip.firstReceivedAt) >= routeEnd + 5 * MIN, 'chegou na volta ao primeiro plano');
   }
+
   const after = await server.api(`/briefing?${route}`);
   assert.equal(after.json.dataCompleteness.mayBeMissingTrips, false, 'a entrega fechou a janela');
-  assert.equal(after.json.dataCompleteness.lastTripReceivedAt, new Date(T0 + 60 * MIN).toISOString());
+  app.streamer.dispose();
+});
 
-  // --- the app sends the same id again, which is a rewrite and not a new delivery: endDrive queues
-  // the trip before clearing the saved drive, so an app killed in between queues the same id at the
-  // next start (recoverDrive). The window must answer exactly as it did above.
-  clock = T0 + 120 * MIN;
-  queueTrip(tripA);
-  app.autoSync();
-  await waitFor(() => pendingTrips().length === 0, 'o reenvio sair');
-  const rewritten = await server.api(`/trips/${tripA.id}`);
-  assert.equal(rewritten.json.receivedAt, new Date(T0 + 120 * MIN).toISOString(), 'esta versão do registro');
-  assert.equal(rewritten.json.firstReceivedAt, new Date(T0 + 60 * MIN).toISOString(), 'a primeira chegada não se move');
-  const again = await server.api(`/briefing?${route}`);
-  assert.equal(again.json.dataCompleteness.mayBeMissingTrips, false);
-  assert.equal(again.json.dataCompleteness.lastTripReceivedAt, new Date(T0 + 60 * MIN).toISOString(),
-    'a frase do briefing fala da entrega do celular, não da reescrita');
-  assert.equal((await server.api('/trips')).json.count, 2, 'o reenvio substituiu, não duplicou');
+test('the simulator never reaches the server, even configured and online', async (t) => {
+  store.clear();
+  const clock = manualClock(T0);
+  Date.now = clock.now;
+  const server = await startApi(clock);
+  const posts = [];
+  globalThis.fetch = (url, init) => {
+    if (init?.method === 'POST') posts.push(String(url));
+    return realFetch(url, init);
+  };
+  saveSyncConfig({ url: server.origin, token: TOKEN });
+  const app = new App();
+  app.streamer.timers = clock;
+  app.streamer.now = clock.now;
+  t.after(() => app.streamer.dispose());
+  app.transport = { kind: 'sim' };
+  app.beginDrive();
+  driveFor(app, clock, { seconds: 60 });
+  app.endDrive();
+  app.streamer.retryNow();
+  await settle();
+  assert.deepEqual(posts, []);
+  assert.equal((await server.api('/trips')).json.count, 0);
 });
