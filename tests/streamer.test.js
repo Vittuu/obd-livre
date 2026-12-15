@@ -7,6 +7,7 @@ import {
   ReadingStreamer, readingsOf, isDefinitiveRejection, describeStreamStatus,
   BATCH_EVERY_MS, MAX_BATCH_CYCLES, BUFFER_MAX_MS,
 } from '../js/data/streamer.js';
+import { buildTrip } from '../server/readings.js';
 import { SyncError } from '../js/data/sync.js';
 
 const T0 = Date.UTC(2026, 11, 5, 8, 0, 0);
@@ -107,12 +108,12 @@ const allTimes = (calls) => calls.flatMap((c) => c.body.samples.map((s) => s.t))
 
 // ------------------------------------------------------------------ what goes in a cycle
 
-test('readingsOf: real numeric PIDs keyed by pidKey, the voltage goes, derived ones and non-numbers do not', () => {
+test('readingsOf: real PIDs preserve numbers and failed readings, excluding derived and invalid values', () => {
   assert.deepEqual(readingsOf(new Map([
     [0x0D, 42], [0x0C, 1800.5], [0x1001, 12.6], [0xA6, 123456.7],
     [0x2001, 3.2], [0x2002, 14.1], [0x2003, 1.5], // consumption, km/L, trip distance: the app's own
     [0x05, null], [0x03, 'malha fechada'], [0x0F, NaN], [0x11, Infinity], [0x42, undefined],
-  ])), { '0D': 42, '0C': 1800.5, 1001: 12.6, A6: 123456.7 });
+  ])), { '0D': 42, '0C': 1800.5, 1001: 12.6, A6: 123456.7, '05': null });
   assert.equal(readingsOf(new Map([[0x2001, 3]])), null, 'nada real no ciclo');
   assert.equal(readingsOf(new Map()), null);
   assert.equal(readingsOf(undefined), null);
@@ -393,4 +394,105 @@ test('describeStreamStatus: what the Integração card and the top bar say', () 
   assert.match(describeStreamStatus({ ...base, tripId: null, pendingBatches: 2 }).line, /^Terminando de enviar/);
   const lost = describeStreamStatus({ ...base, dropped: 1, rejected: 2 });
   assert.equal(lost.warning, '1 leitura descartada porque o celular ficou tempo demais sem alcançar o servidor (a memória guarda só os últimos 10 minutos). 2 leituras recusadas pelo servidor.');
+});
+
+for (const ended of [false, true]) {
+  test(`413 preserves queued configuration order and sequence allocation (${ended ? 'ended' : 'active'})`, async () => {
+    let online = false;
+    let context = CONTEXT;
+    const { server, streamer, clock, driveSeconds } = setup({
+      configured: () => online,
+      context: () => context,
+      answer: ({ body }) => body.samples.length > 2
+        ? new SyncError('Too large', 'INVALID', 413) : undefined,
+    });
+    try {
+      streamer.startTrip('split-order', clock.now());
+      await driveSeconds(5);
+      context = { ...CONTEXT, config: { ...CONTEXT.config, fuel: 'gasoline', pricePerUnit: 8 } };
+      await driveSeconds(5);
+      if (ended) streamer.endTrip();
+      online = true;
+      streamer.retryNow();
+      await settle();
+      if (!ended) {
+        await driveSeconds(5);
+        streamer.endTrip();
+        await settle();
+      }
+      const accepted = server.calls.filter((call) => call.ok);
+      assert.deepEqual(seqs(accepted), accepted.map((_, i) => i), 'unique, chronological sequences, including future batches');
+      const times = allTimes(accepted);
+      assert.deepEqual(times, Array.from({ length: ended ? 10 : 15 }, (_, i) => T0 + (i + 1) * 1000));
+      assert.equal(accepted.filter((call) => call.body.final).length, 1);
+      assert.equal(accepted.at(-1).body.final, true);
+      const stored = buildTrip('split-order', accepted.map((call) => call.body));
+      assert.equal(stored.fuel, 'gasoline', 'older split parts cannot override the latest configuration');
+      assert.equal(streamer.status().pendingBatches, 0);
+    } finally {
+      streamer.dispose();
+    }
+  });
+}
+
+test('explicit failed readings reach the server without refreshing cached speed', async () => {
+  const { server, streamer, clock } = setup();
+  try {
+    streamer.startTrip('failed-speed', clock.now());
+    streamer.push(clock.now(), new Map([[0x0D, 72]]));
+    for (let i = 0; i < 19; i++) {
+      await clock.advance(1000);
+      streamer.push(clock.now(), new Map([[0x0D, null]]));
+    }
+    streamer.endTrip();
+    await settle();
+    const accepted = server.calls.filter((call) => call.ok);
+    assert.equal(accepted.flatMap((call) => call.body.samples).filter((sample) => sample.v['0D'] === null).length, 19);
+    assert.ok(Math.abs(buildTrip('failed-speed', accepted.map((call) => call.body)).distanceKm - 0.1) < 1e-9);
+  } finally {
+    streamer.dispose();
+  }
+});
+
+
+test('splitting an ended trip leaves the next trip sequences intact and retries a lost answer unchanged', async () => {
+  let online = false;
+  let lostAnswer = false;
+  const { server, streamer, clock, driveSeconds } = setup({
+    configured: () => online,
+    answer: ({ tripId, body }) => {
+      if (body.samples.length > 2) return new SyncError('Too large', 'INVALID', 413);
+      if (tripId === 'first' && body.seq === 1 && !lostAnswer) {
+        lostAnswer = true;
+        return offline();
+      }
+      return undefined;
+    },
+  });
+  try {
+    streamer.startTrip('first', clock.now());
+    await driveSeconds(5);
+    streamer.endTrip();
+    streamer.startTrip('second', clock.now());
+    await driveSeconds(2);
+    online = true;
+    streamer.retryNow();
+    await settle();
+    const failed = server.calls.at(-1);
+    assert.equal(lostAnswer, true);
+    streamer.retryNow();
+    await settle();
+    const retried = server.calls[server.calls.indexOf(failed) + 1];
+    assert.deepEqual(retried.body, failed.body, 'a potentially accepted batch keeps its idempotency key and content');
+    streamer.endTrip();
+    await settle();
+    for (const id of ['first', 'second']) {
+      const accepted = server.calls.filter((call) => call.ok && call.tripId === id);
+      assert.deepEqual(seqs(accepted), accepted.map((_, i) => i));
+      assert.equal(accepted.at(-1).body.final, true);
+    }
+    assert.equal(streamer.status().pendingBatches, 0);
+  } finally {
+    streamer.dispose();
+  }
 });

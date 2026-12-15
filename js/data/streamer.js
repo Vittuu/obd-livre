@@ -29,17 +29,17 @@ const OUTDATED_SERVER = 'O servidor respondeu, mas não recebe as leituras ao vi
 const FIRST_DERIVED_PID = 0x2000;
 
 /**
- * The readings of one cycle as the API takes them: { "0D": 42, "1001": 12.6 }, numbers only, without
+ * The readings of one cycle as the API takes them: { "0D": 42, "1001": 12.6 }, numbers or explicit null failures, without
  * the PIDs the app derives itself; null when nothing is left.
  * @param {Map<number, unknown>|Iterable<[number, unknown]>} values
- * @returns {Record<string, number>|null}
+ * @returns {Record<string, number|null>|null}
  */
 export function readingsOf(values) {
   const out = {};
   let any = false;
   for (const [pid, v] of values ?? []) {
     if (!Number.isInteger(pid) || pid < 0 || pid >= FIRST_DERIVED_PID) continue;
-    if (typeof v !== 'number' || !Number.isFinite(v)) continue;
+    if (v !== null && (typeof v !== 'number' || !Number.isFinite(v))) continue;
     out[pidKey(pid)] = v;
     any = true;
   }
@@ -112,8 +112,6 @@ export class ReadingStreamer {
     this.trip = null;
     /** @type {Batch[]} closed batches, oldest first */
     this.queue = [];
-    /** Next seq of the drives already ended that still have batches waiting (a split needs one). */
-    this.nextSeqs = new Map();
     /** @type {Batch|null} */
     this.inFlight = null;
     this.lastSentAt = null;
@@ -225,7 +223,6 @@ export class ReadingStreamer {
       const last = i + this.maxBatchCycles >= cycles.length;
       this.queue.push(this._batch(trip.id, trip.startedAt, trip.nextSeq++, final && last, samples, ctx));
     }
-    if (final) this.nextSeqs.set(trip.id, trip.nextSeq);
   }
 
   _context() {
@@ -239,14 +236,6 @@ export class ReadingStreamer {
     if (ctx.appVersion) body.appVersion = ctx.appVersion;
     body.samples = samples;
     return { tripId, seq, final, startedAt, body };
-  }
-
-  /** A new seq for a drive (the one in progress or one already ended). */
-  _takeSeq(tripId) {
-    if (this.trip?.id === tripId) return this.trip.nextSeq++;
-    const seq = this.nextSeqs.get(tripId) ?? 0;
-    this.nextSeqs.set(tripId, seq + 1);
-    return seq;
   }
 
   /** The same batch without its readings (a final marker must still reach the server). */
@@ -362,7 +351,6 @@ export class ReadingStreamer {
         this.lastError = null;
         this.failures = 0;
         this.retryAt = 0;
-        this._forgetEnded(batch.tripId);
         continue;
       }
       if (isDefinitiveRejection(error)) {
@@ -386,8 +374,16 @@ export class ReadingStreamer {
       const half = Math.ceil(samples.length / 2);
       const ctx = { vehicle: batch.body.vehicle, config: batch.body.config, appVersion: batch.body.appVersion };
       // Nothing was kept under this seq (a refused batch is refused whole), so the first half reuses it.
+      // Only the head has been sent. Make room before all later, unsent batches of this trip.
+      for (const pending of this.queue) {
+        if (pending.tripId === batch.tripId && pending.seq > batch.seq) {
+          pending.seq++;
+          pending.body.seq = pending.seq;
+        }
+      }
+      if (this.trip?.id === batch.tripId) this.trip.nextSeq++;
       const first = this._batch(batch.tripId, batch.startedAt, batch.seq, false, samples.slice(0, half), ctx);
-      const second = this._batch(batch.tripId, batch.startedAt, this._takeSeq(batch.tripId), batch.final, samples.slice(half), ctx);
+      const second = this._batch(batch.tripId, batch.startedAt, batch.seq + 1, batch.final, samples.slice(half), ctx);
       this.queue.splice(0, 1, first, second);
       return;
     }
@@ -396,14 +392,7 @@ export class ReadingStreamer {
     this.lastError = `o servidor recusou ${formatNumberBR(samples.length)} ${samples.length === 1 ? 'leitura' : 'leituras'}: ${reason}`;
     this.onLog('error', `Envio ao vivo: ${this.lastError}`);
     if (batch.final && samples.length) this.queue[0] = this._emptied(batch);
-    else {
-      this.queue.shift();
-      this._forgetEnded(batch.tripId);
-    }
-  }
-
-  _forgetEnded(tripId) {
-    if (this.trip?.id !== tripId && !this.queue.some((b) => b.tripId === tripId)) this.nextSeqs.delete(tripId);
+    else this.queue.shift();
   }
 }
 
