@@ -935,8 +935,8 @@ function parseSample(sample, at) {
     if (!PID_KEY_REGEX.test(key)) {
       throw invalid(`${at}.v`, `A chave "${key.slice(0, 20)}" em ${at}.v não é um PID: use hexadecimal maiúsculo, de 2 a 4 dígitos, como "0D" ou "1001".`);
     }
-    if (typeof value !== 'number' || !Number.isFinite(value) || Math.abs(value) > MAX_NUMBER) {
-      throw invalid(`${at}.v.${key}`, `O valor de ${at}.v.${key} deve ser um número (valores que não são números não vão nas leituras).`);
+    if (value !== null && (typeof value !== 'number' || !Number.isFinite(value) || Math.abs(value) > MAX_NUMBER)) {
+      throw invalid(`${at}.v.${key}`, `O valor de ${at}.v.${key} deve ser um número ou null quando a leitura falhou.`);
     }
     values[key] = value;
   }

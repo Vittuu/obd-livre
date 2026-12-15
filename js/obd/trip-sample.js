@@ -36,13 +36,14 @@ export class TripSampleBuilder {
   /**
    * Feeds one cycle and returns the sample for TripComputer#update.
    * @param {number} t epoch ms of the cycle
-   * @param {Map<number, unknown>} values PID → value read in this cycle (null/non-numbers ignored)
+   * @param {Map<number, unknown>} values PID → value read in this cycle (null/non-numbers invalidate the cached reading)
    * @param {{ flex?: boolean }} [options] flex: the ethanol % (PID 52) is used only for flex fuel
    * @returns {import('./fuel.js').TripSample}
    */
   push(t, values, { flex = false } = {}) {
     for (const [pid, v] of values) {
       if (isNum(v)) this.latest.set(pid, { value: v, t });
+      else this.latest.delete(pid);
     }
     const get = (pid) => {
       const v = values.get(pid);

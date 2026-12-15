@@ -14,11 +14,13 @@
  * - A last line cut short by a crash in the middle of a write is never acknowledged: it is ignored
  *   when reading and cut off before the next append, so it never corrupts the next batch.
  * - File names escape every character other than a-z, 0-9, - and _ as %XX (":" is not allowed on
- *   Windows, and "A"/"a" would be the same file on a case-insensitive disk).
+ *   Windows, and "A"/"a" would be the same file on a case-insensitive disk). Names that would exceed
+ *   the 255-byte component limit use a SHA-256 name; startup recovers the id from the stored batch.
  *
  * Each trip has its own queue: batches, closing and deletion of one trip never overlap, and the seq
  * index (which batches are stored) is rebuilt from the file the first time the trip is touched.
  */
+import { createHash } from 'node:crypto';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { TripComputer } from '../js/obd/fuel.js';
@@ -37,13 +39,16 @@ const PID = Object.freeze({ SPEED: 0x0d, CAR_DISTANCE: 0x31, ODOMETER: 0xa6 });
 const DATA_SUFFIX = '.ndjson';
 const CLOSED_SUFFIX = '.closed';
 
-/** File-name-safe, case-safe and reversible form of a trip id. */
+/** Case-safe trip file name, bounded for every id accepted by the API. */
 export function fileNameFor(id) {
-  return id.replace(/[^a-z0-9_-]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`);
+  const escaped = id.replace(/[^a-z0-9_-]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`);
+  if (escaped.length + Math.max(DATA_SUFFIX.length, CLOSED_SUFFIX.length) <= 255) return escaped;
+  return `~${createHash('sha256').update(id).digest('hex')}`;
 }
 
-/** Trip id of a file name made by {@link fileNameFor} (without the extension), or null. */
-export function idFromFileName(name) {
+/** Decode legacy names, or verify a hashed name against the id stored in its first valid batch. */
+export function idFromFileName(name, storedId = null) {
+  if (name.startsWith('~')) return typeof storedId === 'string' && fileNameFor(storedId) === name ? storedId : null;
   try {
     return decodeURIComponent(name);
   } catch {
@@ -56,7 +61,7 @@ export function idFromFileName(name) {
  * is too short to be a trip. Pure: same batches, same record.
  * @param {string} id
  * @param {Array<{ seq: number, startedAt: string, vehicle?: object|null, config?: object|null,
- *   appVersion?: string|null, samples: Array<{ t: number, v: Record<string, number> }> }>} batches
+ *   appVersion?: string|null, samples: Array<{ t: number, v: Record<string, number|null> }> }>} batches
  *   in the order they arrived (the first one gives startedAt)
  * @returns {Record<string, unknown>|null}
  */
@@ -87,14 +92,14 @@ export function buildTrip(id, batches) {
     computer.update(builder.push(t, values, { flex }));
     lastT = lastT === null ? t : Math.max(lastT, t);
     const speed = values.get(PID.SPEED);
-    if (speed !== undefined && speed >= 0 && (maxSpeed === null || speed > maxSpeed)) maxSpeed = speed;
+    if (typeof speed === 'number' && speed >= 0 && (maxSpeed === null || speed > maxSpeed)) maxSpeed = speed;
     const distance = values.get(PID.CAR_DISTANCE);
-    if (distance !== undefined && distance >= 0) {
+    if (typeof distance === 'number' && distance >= 0) {
       counters.carDistanceStartKm ??= distance;
       counters.carDistanceEndKm = distance;
     }
     const odometer = values.get(PID.ODOMETER);
-    if (odometer !== undefined && odometer >= 0) {
+    if (typeof odometer === 'number' && odometer >= 0) {
       counters.odometerStartKm ??= odometer;
       counters.odometerEndKm = odometer;
     }
@@ -237,20 +242,26 @@ export class LiveTrips {
       if (!name.endsWith(DATA_SUFFIX)) continue;
       const base = name.slice(0, -DATA_SUFFIX.length);
       if (closed.has(base)) continue;
-      const id = idFromFileName(base);
-      if (id === null || fileNameFor(id) !== base) {
-        this.#log(`Atenção: arquivo de leituras com nome inesperado ignorado: ${name}`);
-        continue;
-      }
+      let id = null;
       try {
+        let storedId = null;
+        if (base.startsWith('~')) {
+          const read = await readBatches(path.join(this.#dir, name));
+          storedId = read?.batches[0]?.tripId;
+        }
+        id = idFromFileName(base, storedId);
+        if (id === null || fileNameFor(id) !== base) {
+          this.#log(`Atenção: arquivo de leituras com nome inesperado ignorado: ${name}`);
+          continue;
+        }
         await this.#run(id, async (entry) => {
           await this.#load(entry);
           const idleFor = this.#now() - (entry.lastReceivedAt ?? 0);
-          if (idleFor >= IDLE_CLOSE_MS) await this.#finish(entry);
+          if (idleFor >= IDLE_CLOSE_MS) await this.#finishLogged(entry);
           else this.#schedule(entry, IDLE_CLOSE_MS - idleFor);
         });
       } catch (err) {
-        this.#log(`Erro ao fechar a viagem ${id} que estava aberta: ${err?.stack ?? err}`);
+        this.#log(`Erro ao fechar a viagem ${id ?? name} que estava aberta: ${err?.stack ?? err}`);
       }
     }
   }
@@ -259,7 +270,7 @@ export class LiveTrips {
    * Stores one batch (already validated) and updates the trip.
    * @param {string} id
    * @param {{ seq: number, startedAt: string, final: boolean, vehicle: object|null, config: object|null,
-   *   appVersion: string|null, samples: Array<{ t: number, v: Record<string, number> }> }} batch
+   *   appVersion: string|null, samples: Array<{ t: number, v: Record<string, number|null> }> }} batch
    * @returns {Promise<{ duplicate: boolean, stored: number }>} resolves once the batch is on disk
    */
   addBatch(id, batch) {
@@ -478,7 +489,7 @@ export class LiveTrips {
       const work = this.#run(entry.id, async (current) => {
         await this.#load(current);
         if (current.closed || current.timer !== null) return; // reopened or rescheduled meanwhile
-        await this.#finish(current);
+        await this.#finishLogged(current);
       }).catch((err) => {
         this.#log(`Erro ao fechar a viagem ${entry.id} por inatividade: ${err?.stack ?? err}`);
       });

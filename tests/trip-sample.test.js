@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { TripComputer } from '../js/obd/fuel.js';
 import { TripSampleBuilder, STALE_MS, pidKey, pidFromKey } from '../js/obd/trip-sample.js';
 
 const cycle = (entries) => new Map(entries);
@@ -25,6 +26,28 @@ describe('TripSampleBuilder', () => {
     const b = new TripSampleBuilder();
     assert.equal(b.push(0, cycle([[0x52, 60]])).ethanolPct, undefined);
     assert.equal(b.push(1, cycle([[0x0D, null]]), { flex: true }).speedKmh, undefined);
+  });
+
+  it('explicit failed readings invalidate cached values until a new reading arrives', () => {
+    for (const failed of [null, undefined, NaN, Infinity, 'failed']) {
+      const b = new TripSampleBuilder();
+      b.push(0, cycle([[0x0D, 72], [0x0F, 30]]));
+      const sample = b.push(1000, cycle([[0x0D, failed], [0x0F, failed]]));
+      assert.equal(sample.speedKmh, undefined);
+      assert.equal(sample.iatC, undefined);
+      assert.equal(b.push(2000, cycle([])).speedKmh, undefined);
+      assert.equal(b.push(3000, cycle([[0x0D, 36]])).speedKmh, 36);
+    }
+  });
+
+  it('explicit failed speed readings leave only the trip computer five-second hold', () => {
+    const b = new TripSampleBuilder();
+    const computer = new TripComputer();
+    computer.update(b.push(0, cycle([[0x0D, 72]])));
+    for (let second = 1; second < 20; second++) {
+      computer.update(b.push(second * 1000, cycle([[0x0D, null]])));
+    }
+    assert.ok(Math.abs(computer.state.distanceKm - 72 * 5 / 3600) < 1e-9);
   });
 
   it('detects deceleration fuel cut-off from this cycle only', () => {

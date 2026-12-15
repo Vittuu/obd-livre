@@ -191,8 +191,9 @@ da viagem em `/trips`.
 ```
 - **`t`** é o instante do ciclo em milissegundos desde 1970. **`v`** tem um valor por PID: a chave é o
   PID em hexadecimal maiúsculo, de 2 a 4 dígitos (`"0D"` velocidade, `"0C"` rotação, `"31"` contador de
-  km da central, `"A6"` hodômetro, `"1001"`…), e o valor é um número. O app manda todos os PIDs
-  numéricos lidos no ciclo, menos os que ele mesmo calcula (consumo instantâneo, km/L, distância).
+  km da central, `"A6"` hodômetro, `"1001"`…), e o valor é um número ou `null` quando a leitura falhou.
+  Um PID omitido não foi consultado naquele ciclo. O app manda os valores e as falhas explícitas,
+  menos os PIDs que ele mesmo calcula (consumo instantâneo, km/L, distância).
 - **Lote inválido é recusado inteiro** (`400 validation_error`, com `field` apontando o problema, por
   exemplo `samples[3].v.0D`). Corpo de no máximo 1 MB, como o resto da API.
 - **Resposta:** `200 { "ok": true, "tripId": "…", "seq": 0, "duplicate": false, "stored": 12 }`, só
@@ -221,11 +222,13 @@ como qualquer outra viagem.
   `id`, sem duplicar.
 - **Viagem curta demais** (menos de 0,1 km **e** menos de 2 minutos, a mesma regra do app) não entra em
   `/trips`, mas as leituras ficam guardadas.
-- **Onde ficam:** fora do `db.json`, em `readings/<tripId>.ndjson` dentro da pasta de dados, uma linha
+- **Onde ficam:** fora do `db.json`, em `readings/<nome seguro>.ndjson` dentro da pasta de dados, uma linha
   por lote, só acrescentando (o nome do arquivo troca por `%XX` os caracteres que o Windows não aceita e
-  as letras maiúsculas). O arquivo `<tripId>.closed` marca uma viagem já fechada. Se o servidor cair no
+  as letras maiúsculas). O arquivo `<nome seguro>.closed` marca uma viagem já fechada. Se o servidor cair no
   meio de uma gravação, a última linha, incompleta, é ignorada e descartada na leitura seguinte: aquele
   lote nunca foi confirmado ao app, que o reenvia.
+  Nomes que excederiam 255 bytes usam SHA-256. O `tripId` gravado no lote permite recuperar a viagem
+  na inicialização.
 
 ### `GET /trips/{tripId}/readings?from=&to=`
 As leituras guardadas da viagem: `{ "tripId": "…", "startedAt": "…", "samples": [ { "t": …, "v": { … } } ] }`,

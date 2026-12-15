@@ -596,9 +596,9 @@ export function createOpenApiDocument({ version = API_VERSION, serverUrl = API_B
               type: 'object',
               description:
                 'Valores lidos no ciclo: chave = PID em hexadecimal maiúsculo, de 2 a 4 dígitos ("0D" velocidade, "0C" rotação, ' +
-                '"1001"…), valor = número. Vão todos os PIDs numéricos lidos, menos os que o próprio app calcula.',
+                '"1001"…), valor = número ou null se a leitura falhou. PIDs omitidos não foram consultados neste ciclo. Os PIDs calculados pelo app ficam de fora.',
               propertyNames: { pattern: READING_KEY_PATTERN },
-              additionalProperties: { type: 'number' },
+              additionalProperties: { type: ['number', 'null'] },
               examples: [{ '0D': 42, '0C': 1800, '0B': 38.5, 1001: 12.6 }],
             },
           },

@@ -28,7 +28,7 @@ import {
 } from '../server/server.js';
 import { ROUTES, parseIsoDate } from '../server/api.js';
 import { createOpenApiDocument, API_VERSION, FUEL_CODES, TRIP_METHODS } from '../server/openapi.js';
-import { IDLE_CLOSE_MS, LIVE_UPDATE_MS, READINGS_DIR, buildTrip, fileNameFor } from '../server/readings.js';
+import { IDLE_CLOSE_MS, LIVE_UPDATE_MS, READINGS_DIR, buildTrip, fileNameFor, LiveTrips } from '../server/readings.js';
 import { TripComputer } from '../js/obd/fuel.js';
 import { TripSampleBuilder, pidFromKey } from '../js/obd/trip-sample.js';
 
@@ -1747,7 +1747,7 @@ test('POST /readings refuses an invalid batch whole, with the field and a messag
     [batch(0, [{ t: DRIVE_START, v: { SPEED: 42 } }]), 'samples[0].v'],
     [batch(0, [{ t: DRIVE_START, v: { 12345: 1 } }]), 'samples[0].v'],
     [batch(0, [{ t: DRIVE_START, v: { '0D': '42' } }]), 'samples[0].v.0D'],
-    [batch(0, [{ t: DRIVE_START, v: { '0D': null } }]), 'samples[0].v.0D'],
+    [batch(0, [{ t: DRIVE_START, v: { '0D': false } }]), 'samples[0].v.0D'],
     [batch(0, Array.from({ length: 1001 }, (_, i) => ({ t: DRIVE_START + i, v: {} }))), 'samples'],
     [{ ...batch(0, good), config: { fuel: 'diesel' } }, 'config.fuel'],
     [{ ...batch(0, good), config: { method: 'chute' } }, 'config.method'],
@@ -1997,4 +1997,102 @@ test('a last line cut short by a crash is ignored and cut off; the server starts
   assert.equal((await server.api(path1)).json.samples.length, 60);
   assert.ok(server.lines.some((l) => /incompleta/.test(l)), 'the cut is logged');
   assert.equal((await server.api(`/trips/${encodeURIComponent(id)}`)).json.distanceKm, appFigures(samples).distanceKm);
+});
+
+
+test('retry idle closure after a transient write failure, including startup recovery', async (t) => {
+  for (const recovery of [false, true]) {
+    const clock = manualClock(DRIVE_START + 200_000);
+    const dir = path.join(await makeDataDir(), READINGS_DIR);
+    const records = [];
+    let fail = false;
+    const writeTrip = async (record) => {
+      if (fail) { fail = false; throw new Error('temporary disk failure'); }
+      records.push(record);
+    };
+    let live = new LiveTrips({ dir, writeTrip, now: clock.now, timers: clock });
+    t.after(() => live.close());
+    await live.start();
+    const id = 'idle-retry';
+    const samples = driveSamples({ seconds: 180 });
+    await live.addBatch(id, batch(0, samples.slice(0, 150)));
+    clock.advance(1000);
+    await live.addBatch(id, batch(1, samples.slice(150)));
+    fail = true;
+    if (recovery) {
+      await live.close();
+      clock.advance(IDLE_CLOSE_MS);
+      live = new LiveTrips({ dir, writeTrip, now: clock.now, timers: clock });
+      await live.start();
+    } else {
+      clock.advance(IDLE_CLOSE_MS);
+      await live.flush();
+    }
+    assert.equal(fs.existsSync(path.join(dir, `${fileNameFor(id)}.closed`)), false);
+    assert.equal(clock.pending, 1, 'retry remains scheduled after the failed closure');
+    clock.advance(IDLE_CLOSE_MS);
+    await live.flush();
+    assert.equal(records.at(-1).distanceKm, appFigures(samples).distanceKm);
+    assert.ok(fs.existsSync(path.join(dir, `${fileNameFor(id)}.closed`)));
+    assert.equal(clock.pending, 0);
+    await live.close();
+  }
+});
+
+test('long trip IDs support readings, recovery, duplicate batches and deletion', async () => {
+  const clock = manualClock(DRIVE_START + 200_000);
+  const dataDir = await makeDataDir();
+  const one = await start({ clock, dataDir });
+  const ids = ['A'.repeat(128), 'a'.repeat(128), 'A' + ':'.repeat(127)];
+  const samples = driveSamples({ seconds: 30 });
+  for (const id of ids) {
+    const route = `/trips/${encodeURIComponent(id)}/readings`;
+    assert.equal((await one.api(route, { method: 'POST', body: batch(0, samples.slice(0, 15)) })).status, 200);
+    assert.equal((await one.api(route, { method: 'POST', body: batch(1, samples.slice(15)) })).status, 200);
+    assert.ok(Buffer.byteLength(path.basename(readingsFile(one, id))) <= 255);
+    assert.equal((await one.api(route)).json.samples.length, 30);
+  }
+  assert.equal(new Set(ids.map((id) => fileNameFor(id).toLowerCase())).size, ids.length);
+  for (const id of ids) await fsp.appendFile(readingsFile(one, id), '{"tripId":');
+  await one.close();
+  clock.advance(IDLE_CLOSE_MS);
+  const two = await start({ clock, dataDir });
+  for (const id of ids) {
+    const route = `/trips/${encodeURIComponent(id)}`;
+    assert.equal((await two.api(route)).json.distanceKm, appFigures(samples).distanceKm);
+    assert.ok(fs.existsSync(closedFile(two, id)));
+    const again = await two.api(`${route}/readings`, { method: 'POST', body: batch(1, samples.slice(15)) });
+    assert.equal(again.json.duplicate, true);
+    assert.equal((await two.api(route, { method: 'DELETE' })).status, 200);
+    assert.equal((await two.api(`${route}/readings`)).status, 404);
+    assert.equal(fs.existsSync(readingsFile(two, id)), false);
+    assert.equal(fs.existsSync(closedFile(two, id)), false);
+  }
+});
+
+test('explicit failed readings survive the API and do not inflate a stored trip', async () => {
+  const server = await start({ clock: manualClock(DRIVE_START + 200_000) });
+  const samples = [{ t: DRIVE_START, v: { '0D': 72, 10: 8, 31: 100, A6: 1000 } }];
+  for (let second = 1; second <= 120; second++) {
+    samples.push({ t: DRIVE_START + second * 1000, v: { '0D': null, 10: null, 31: null, A6: null } });
+  }
+  const response = await server.api('/trips/failed-pids/readings', { method: 'POST', body: batch(0, samples, { final: true }) });
+  assert.equal(response.status, 200);
+  assert.deepEqual((await server.api('/trips/failed-pids/readings')).json.samples, samples);
+  const trip = (await server.api('/trips/failed-pids')).json;
+  assert.equal(trip.distanceKm, 0.1);
+  assert.equal(trip.maxSpeedKmh, 72);
+  assert.equal(trip.carDistanceStartKm, 100);
+  assert.equal(trip.carDistanceEndKm, 100);
+  assert.equal(trip.odometerStartKm, 1000);
+  assert.equal(trip.odometerEndKm, 1000);
+  const failedOnly = samples.slice(1);
+  assert.equal((await server.api('/trips/only-failed-pids/readings', {
+    method: 'POST', body: batch(0, failedOnly, { final: true }),
+  })).status, 200);
+  const only = (await server.api('/trips/only-failed-pids')).json;
+  assert.equal(only.distanceKm, 0);
+  assert.equal(only.maxSpeedKmh, null);
+  assert.equal(only.carDistanceStartKm, null);
+  assert.equal(only.carDistanceEndKm, null);
 });
